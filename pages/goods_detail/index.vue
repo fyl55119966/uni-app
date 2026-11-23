@@ -1,98 +1,109 @@
 <template>
 	<view class="page">
 		<view class="head">
-			<nav-bar title="商品详情" bg="transparent" />
+			<nav-bar title="商品详情" bg="transparent" color="#FFFFFF" back-icon="/static/icons/ic-back-cream.png"
+				:title-size="36" :fixed="false" />
 		</view>
 
-		<swiper v-if="detail" class="gallery" :indicator-dots="true" indicator-color="rgba(255,255,255,.6)"
-			indicator-active-color="#D9A133" :circular="true">
-			<swiper-item v-for="(img, index) in detail.images" :key="index">
-				<image class="gallery__img" :src="img" mode="aspectFill" />
-			</swiper-item>
-		</swiper>
+		<image v-if="detail" class="gallery" :src="detail.images[0]" mode="aspectFill" />
 
-		<view v-if="detail" class="info">
-			<view class="info__row">
-				<text class="info__title">{{ detail.title }}</text>
-				<text class="info__sold">已售{{ detail.sold || 0 }}件</text>
+		<view v-if="detail" class="detail">
+			<view class="detail__top">
+				<text class="detail__title">{{ detail.title }}</text>
+				<view class="detail__chip">
+					<image class="detail__chip-icon" src="/static/icons/ic-ship.png"
+						mode="aspectFit" />
+					<text class="detail__chip-text">{{ logged ? deliveryText : '登录后选择配送方式' }}</text>
+				</view>
 			</view>
-			<text class="info__sub">{{ detail.subtitle }}</text>
-			<view class="info__price">
-				<text class="info__sign">¥</text>
-				<text class="info__num">{{ totalText }}</text>
-				<text class="info__hint">含工费 {{ laborText }} 元/g</text>
-			</view>
-		</view>
+			<text v-if="detail.subtitle" class="detail__sub">{{ detail.subtitle }}</text>
 
-		<view v-if="detail" class="card">
-			<view class="card__head">
-				<text class="card__title">选择规格</text>
-				<text class="card__stock">库存 {{ detail.stock }} 件 · 单笔限购 {{ detail.limit }} 件</text>
-			</view>
-			<view class="grams">
-				<view v-for="g in specs" :key="g" class="grams__item" :class="{ 'is-active': g === gram }"
+			<view v-if="!logged" class="tip">商品信息与库存可直接查看，登录后获取服务端实时结算价并订购。</view>
+
+			<view class="detail__hr" />
+
+			<view class="spec">
+				<text class="spec__label">选择规格</text>
+				<view v-for="g in specs" :key="g" class="spec__pill" :class="{ 'is-active': g === gram }"
 					@click="selectGram(g)">
 					{{ g }}g
 				</view>
+				<text class="spec__hint">规格 {{ gram }}g</text>
 			</view>
-		</view>
 
-		<view v-if="detail" class="card">
-			<view class="line">
-				<text class="line__label">当前实时金价</text>
-				<text class="line__value">¥{{ priceText }} /g</text>
+			<view v-if="logged" class="price">
+				<view class="line">
+					<text class="line__label">当前实时金价</text>
+					<text class="line__value line__value--red">¥{{ priceText }}/g</text>
+				</view>
+				<view class="line">
+					<text class="line__label">下单商品款</text>
+					<text class="line__value">¥{{ goodsText }}</text>
+				</view>
+				<view class="line">
+					<text class="line__label">提货工费</text>
+					<text class="line__value">¥{{ laborText }}/g × {{ gram }}g = ¥{{ laborTotalText }}</text>
+				</view>
+				<view class="line line--total">
+					<text class="line__label">预计订单总额</text>
+					<text class="line__value">¥{{ totalText }}</text>
+				</view>
+				<view class="line line--pay">
+					<text class="line__label">本次下单支付</text>
+					<text class="line__value">¥{{ payText }}</text>
+				</view>
+				<view class="line">
+					<text class="line__label">可用库存</text>
+					<text class="line__value">{{ detail.stock }}件</text>
+				</view>
+				<view class="line">
+					<text class="line__label">单笔限购</text>
+					<text class="line__value">{{ detail.limit }}件</text>
+				</view>
+				<view class="line">
+					<text class="line__label">配送方式</text>
+					<text class="line__value">{{ deliveryText }}</text>
+				</view>
 			</view>
-			<view class="line">
-				<text class="line__label">下单商品款</text>
-				<text class="line__value">¥{{ goodsText }}</text>
-			</view>
-			<view class="line">
-				<text class="line__label">提货工费</text>
-				<text class="line__value">¥{{ laborText }}/g × {{ gram }}g = ¥{{ laborTotalText }}</text>
-			</view>
-			<view class="line line--total">
-				<text class="line__label">预计订单总额</text>
-				<text class="line__value">¥{{ totalText }}</text>
-			</view>
-			<view class="line line--pay">
-				<text class="line__label">本次支付定金（10%）</text>
-				<text class="line__value">¥{{ depositText }}</text>
-			</view>
-		</view>
 
-		<view v-if="detail" class="card">
-			<view class="card__head">
-				<text class="card__title">提货方式</text>
-			</view>
-			<view class="delivery">
-				<view v-for="item in detail.delivery" :key="item" class="delivery__item">{{ item }}</view>
-			</view>
-		</view>
-
-		<view v-if="detail" class="rules">
-			<view class="rules__head" @click="showRules = !showRules">
-				<text class="rules__title">订购规则</text>
-				<text class="rules__toggle">{{ showRules ? '收起' : '展开' }}</text>
-			</view>
-			<view v-if="showRules" class="rules__body">
-				<text>1. 下单支付 10% 定金，提货前补齐尾款。</text>
-				<text>2. 30 天内提货，逾期定金不退。</text>
-				<text>3. 金价随行就市，以支付时价格为准。</text>
+			<view v-else class="price">
+				<view class="line">
+					<text class="line__label">定价方式</text>
+					<text class="line__value">实时金价计价</text>
+				</view>
+				<view class="line">
+					<text class="line__label">商品工费</text>
+					<text class="line__value">¥{{ laborText }}/g</text>
+				</view>
+				<view class="line">
+					<text class="line__label">可用库存</text>
+					<text class="line__value">{{ detail.stock }}件</text>
+				</view>
+				<view class="line">
+					<text class="line__label">单笔限购</text>
+					<text class="line__value">{{ detail.limit }}件</text>
+				</view>
+				<view class="line">
+					<text class="line__label">配送方式</text>
+					<text class="line__value">登录后选择配送方式</text>
+				</view>
 			</view>
 		</view>
 
 		<view class="hold" />
 
 		<view v-if="detail" class="bar">
-			<view class="bar__icon" @click="openService">
-				<image class="bar__img" src="/static/icons/ic-search.png" mode="aspectFit" />
-				<text class="bar__text">客服</text>
-			</view>
-			<view class="bar__icon" @click="toggleFav">
-				<image class="bar__img" :class="{ 'is-fav': favorite }" src="/static/icons/m-star.png" mode="aspectFit" />
-				<text class="bar__text">{{ favorite ? '已收藏' : '收藏' }}</text>
-			</view>
+			<view class="bar__rules" @click="showRules = true">订购规则</view>
 			<view class="bar__buy" @click="buy">立即订购</view>
+		</view>
+
+		<view v-if="showRules" class="buy-tip">
+			<view class="buy-tip__mask" @click="showRules = false" />
+			<view class="buy-tip__dialog">
+				<text class="buy-tip__title">购买说明</text>
+				<text class="buy-tip__text">下单时支付商品款；黄金商品工费在提货环节另行支付，最终金额和状态以后端为准。</text>
+				<view class="buy-tip__btn" @click="showRules = false">确定</view>
+			</view>
 		</view>
 	</view>
 </template>
@@ -103,8 +114,7 @@ import { getFavorites, toggleFavorite } from '@/utils/favorite.js'
 import { isLoggedIn } from '@/utils/guard.js'
 import { getBar } from '@/api/coins.js'
 import { getProduct } from '@/api/shop.js'
-import { calcPrice, depositOf } from '@/utils/price.js'
-import { requireLogin, hasRealname, canBuyNow } from '@/utils/guard.js'
+import { requireLogin, canBuyNow } from '@/utils/guard.js'
 
 export default {
 	components: { navBar },
@@ -119,30 +129,36 @@ export default {
 		}
 	},
 	computed: {
+		logged() {
+			return isLoggedIn()
+		},
 		specs() {
-			return this.detail ? this.detail.specs || [this.detail.gram] : []
+			if (!this.detail) return []
+			const raw = this.detail.specs || [this.detail.gram]
+			return raw
+				.map((g) => Number(String(g).replace(/[^\d.]/g, '')))
+				.filter((g) => g > 0)
 		},
 		priceText() {
-			return Number(this.detail ? this.detail.price : 0).toFixed(2)
+			return Number(this.unitPrice).toFixed(2)
+		},
+		unitPrice() {
+			if (!this.detail) return 0
+			return Number(this.detail.unit || this.detail.price || 0)
 		},
 		laborText() {
 			return Number(this.detail ? this.detail.labor : 0).toFixed(2)
 		},
 		goods() {
 			if (!this.detail) return 0
-			return Number(this.detail.gram) > 0 ? Number(this.gram) * Number(this.detail.price) : Number(this.detail.price)
+			return Number(this.gram) > 0 ? Number(this.gram) * this.unitPrice : this.unitPrice
 		},
 		laborTotal() {
-			if (!this.detail || Number(this.detail.gram) <= 0) return 0
+			if (!this.detail) return 0
 			return Number(this.gram) * Number(this.detail.labor)
 		},
 		total() {
-			if (!this.detail) return 0
-			if (Number(this.detail.gram) > 0) return calcPrice(this.gram, this.detail.price, this.detail.labor)
-			return Number(this.detail.price)
-		},
-		deposit() {
-			return depositOf(this.total)
+			return this.goods + this.laborTotal
 		},
 		goodsText() {
 			return this.goods.toFixed(2)
@@ -153,8 +169,11 @@ export default {
 		totalText() {
 			return this.total.toFixed(2)
 		},
-		depositText() {
-			return this.deposit.toFixed(2)
+		payText() {
+			return this.goods.toFixed(2)
+		},
+		deliveryText() {
+			return (this.detail && this.detail.delivery ? this.detail.delivery : []).join('、')
 		},
 		favorite() {
 			return this.favorites.includes(String(this.detail && this.detail.id))
@@ -196,19 +215,6 @@ export default {
 		},
 		buy() {
 			if (!requireLogin(`/pages/goods_detail/index?type=${this.type}&id=${this.id}&gram=${this.gram}`)) return
-			if (!hasRealname()) {
-				uni.showModal({
-					title: '需要实名认证',
-					content: '完成实名认证后才可下单',
-					confirmText: '去实名',
-					success: (res) => {
-						if (res.confirm) {
-							uni.navigateTo({ url: '/pages/realname/index' })
-						}
-					}
-				})
-				return
-			}
 			if (!canBuyNow()) {
 				uni.showToast({ title: '现在休市中', icon: 'none' })
 				return
@@ -224,8 +230,8 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
-	background: $gold-cream-50;
+	padding-bottom: calc(142rpx + env(safe-area-inset-bottom));
+	background: #F5F4F0;
 }
 
 .head {
@@ -234,210 +240,167 @@ export default {
 	right: 0;
 	top: 0;
 	z-index: 10;
+	background: rgba(0, 0, 0, 0.47);
 }
 
 .gallery {
-	height: 750rpx;
+	display: block;
+	width: 100%;
+	height: 648rpx;
 	background: $gold-cream-200;
-
-	&__img {
-		width: 100%;
-		height: 100%;
-	}
 }
 
-.info {
-	margin: -40rpx 24rpx 0;
+.detail {
 	position: relative;
-	padding: 32rpx;
+	z-index: 2;
+	margin: -5rpx 29rpx 0;
+	padding: 26rpx 26rpx 24rpx;
 	background: #fff;
 	border-radius: $gold-radius-lg;
 
-	&__row {
+	&__top {
 		display: flex;
-		align-items: flex-start;
+		align-items: center;
 	}
 
 	&__title {
 		flex: 1;
-		font-size: 34rpx;
+		font-size: 38rpx;
 		font-weight: 700;
 		color: $gold-ink-900;
 	}
 
-	&__sold {
-		margin-left: 20rpx;
-		font-size: 22rpx;
-		color: $gold-ink-300;
+	&__chip {
+		display: flex;
+		align-items: center;
+		flex: none;
+		height: 52rpx;
+		margin-left: 16rpx;
+		padding: 0 16rpx;
+		border: 1rpx solid #E8D3A8;
+		border-radius: 10rpx;
+	}
+
+	&__chip-icon {
+		width: 26rpx;
+		height: 26rpx;
+		margin-right: 8rpx;
+	}
+
+	&__chip-text {
+		font-size: 24rpx;
+		color: #A87820;
 	}
 
 	&__sub {
 		display: block;
 		margin-top: 10rpx;
-		font-size: 24rpx;
+		font-size: 26rpx;
 		color: $gold-ink-400;
 	}
 
-	&__price {
-		display: flex;
-		align-items: baseline;
-		margin-top: 22rpx;
+	&__hr {
+		height: 1rpx;
+		margin-top: 34rpx;
+		background: $gold-line;
+	}
+}
+
+
+.tip {
+	margin-top: 20rpx;
+	padding: 20rpx 22rpx;
+	background: #F9F4EA;
+	border-radius: 10rpx;
+	font-size: 24rpx;
+	line-height: 1.6;
+	color: #827C74;
+}
+
+.spec {
+	display: flex;
+	align-items: center;
+	height: 126rpx;
+
+	&__label {
+		font-size: 27rpx;
+		color: $gold-ink-800;
 	}
 
-	&__sign {
+	&__pill {
+		height: 76rpx;
+		margin-left: 18rpx;
+		padding: 0 16rpx;
+		border: 2rpx solid #ECD199;
+		border-radius: 8rpx;
 		font-size: 26rpx;
-		color: $gold-600;
-	}
+		line-height: 72rpx;
+		color: #A87820;
 
-	&__num {
-		font-size: 52rpx;
-		font-weight: 800;
-		color: $gold-600;
+		&.is-active {
+			border-color: #ECD199;
+			background: #FFF4D9;
+		}
 	}
 
 	&__hint {
-		margin-left: 16rpx;
-		font-size: 22rpx;
-		color: $gold-ink-300;
-	}
-}
-
-.card {
-	margin: 24rpx 24rpx 0;
-	padding: 28rpx 32rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
-
-	&__head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	&__title {
-		font-size: 30rpx;
-		font-weight: 700;
-		color: $gold-ink-900;
-	}
-
-	&__stock {
-		font-size: 22rpx;
-		color: $gold-ink-300;
-	}
-}
-
-.grams {
-	display: flex;
-	margin-top: 22rpx;
-
-	&__item {
-		flex: 1;
-		min-width: 0;
-		height: 64rpx;
-		margin-right: 12rpx;
-		padding: 0 8rpx;
-		border: 2rpx solid $gold-line;
-		border-radius: 10rpx;
+		margin-left: auto;
 		font-size: 26rpx;
-		line-height: 60rpx;
-		text-align: center;
-		color: $gold-ink-500;
-
-		&:last-child {
-			margin-right: 0;
-		}
-
-		&.is-active {
-			border-color: $gold-500;
-			background: $gold-100;
-			color: $gold-600;
-			font-weight: 600;
-		}
+		color: $gold-ink-300;
 	}
+}
+
+.price {
+	margin-bottom: 0;
+	padding: 21rpx 22rpx;
+	border: 2rpx solid #F1E9D9;
+	background: #FFFAF0;
+	border-radius: 12rpx;
 }
 
 .line {
 	display: flex;
 	align-items: flex-start;
 	justify-content: space-between;
-	padding: 14rpx 0;
+	padding: 13.5rpx 0;
 
 	&__label {
-		font-size: 26rpx;
-		color: $gold-ink-500;
+		font-size: 27rpx;
+		color: #6F6860;
 	}
 
 	&__value {
-		max-width: 460rpx;
+		max-width: 470rpx;
 		text-align: right;
-		font-size: 26rpx;
-		color: $gold-ink-900;
+		font-size: 27rpx;
+		color: #6F6860;
+	}
+
+	&__value--red {
+		color: #D74842;
 	}
 
 	&--total {
-		border-top: 1rpx solid $gold-line;
+		margin-top: 4rpx;
+		padding-top: 18rpx;
+		border-top: 1rpx solid #EFE7D6;
 
 		.line__label,
 		.line__value {
-			padding-top: 14rpx;
+			font-size: 30rpx;
 			font-weight: 700;
+			color: #A87820;
+		}
+
+		.line__value {
+			font-size: 40rpx;
 		}
 	}
-
-	&--pay .line__value {
-		color: $gold-600;
-		font-weight: 700;
-	}
 }
 
-.delivery {
-	display: flex;
-	margin-top: 20rpx;
-
-	&__item {
-		margin-right: 18rpx;
-		padding: 12rpx 26rpx;
-		background: $gold-100;
-		border-radius: 10rpx;
-		font-size: 24rpx;
-		color: $gold-600;
-	}
-}
-
-.rules {
-	margin: 24rpx 24rpx 0;
-	padding: 26rpx 32rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
-
-	&__head {
-		display: flex;
-		justify-content: space-between;
-	}
-
-	&__title {
-		font-size: 28rpx;
-		font-weight: 600;
-		color: $gold-ink-900;
-	}
-
-	&__toggle {
-		font-size: 24rpx;
-		color: $gold-ink-400;
-	}
-
-	&__body {
-		display: flex;
-		flex-direction: column;
-		margin-top: 16rpx;
-		font-size: 24rpx;
-		line-height: 40rpx;
-		color: $gold-ink-500;
-	}
-}
-
+/* 底部操作栏 */
 .hold {
-	height: 40rpx;
+	height: calc(150rpx + env(safe-area-inset-bottom));
 }
 
 .bar {
@@ -448,45 +411,92 @@ export default {
 	z-index: 20;
 	display: flex;
 	align-items: center;
-	height: calc(120rpx + env(safe-area-inset-bottom));
+	height: calc(118rpx + env(safe-area-inset-bottom));
 	padding: 0 24rpx env(safe-area-inset-bottom);
-	background: #fff;
-	border-top: 1rpx solid $gold-line;
+	background: #FAF8F4;
+	box-sizing: border-box;
 
-	&__icon {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		width: 96rpx;
+	&__rules,
+	&__buy {
+		flex: 1;
+		height: 86rpx;
+		line-height: 86rpx;
+		text-align: center;
+		font-size: 32rpx;
+		border-radius: 11rpx;
 	}
 
-	&__img {
-		width: 40rpx;
-		height: 40rpx;
-	}
-
-	&__text {
-		margin-top: 4rpx;
-		font-size: 20rpx;
-		color: $gold-ink-400;
+	&__rules {
+		margin-right: 20rpx;
+		color: #A87820;
+		background: #FFFFFF;
+		border: 1rpx solid #E8D3A8;
 	}
 
 	&__buy {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		height: 84rpx;
-		margin-left: 20rpx;
+		color: #352811;
 		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
-		font-size: 30rpx;
-		font-weight: 600;
-		color: #fff;
 	}
 }
 
-.is-fav {
-	opacity: 1;
+/* 购买说明弹窗 */
+.buy-tip {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 200;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+
+	&__mask {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background: rgba(0, 0, 0, 0.42);
+	}
+
+	&__dialog {
+		position: relative;
+		z-index: 2;
+		width: 660rpx;
+		padding: 46rpx 46rpx 38rpx;
+		background: #fff;
+		border-radius: 20rpx;
+		box-sizing: border-box;
+	}
+
+	&__title {
+		display: block;
+		text-align: center;
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #2B2B2B;
+	}
+
+	&__text {
+		display: block;
+		margin-top: 26rpx;
+		font-size: 30rpx;
+		line-height: 1.65;
+		text-align: center;
+		color: #4A4A4A;
+	}
+
+	&__btn {
+		margin-top: 40rpx;
+		height: 88rpx;
+		line-height: 88rpx;
+		text-align: center;
+		font-size: 32rpx;
+		color: #B07D18;
+		background: #F3F1EE;
+		border-radius: 12rpx;
+	}
 }
+
 </style>

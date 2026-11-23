@@ -1,0 +1,130 @@
+// 统一截图工具：一条命令完成「打开页面 → 可选点击 → 截图 → 断言样式 → 报告 hash」
+// 用法：
+//   node tools/shot.mjs --route /pages/mine/index --out .scratch/mine.png
+//   node tools/shot.mjs --route /pages/recycle/apply/index --seed logged --click .row --out .scratch/picker.png
+//   node tools/shot.mjs --route /pages/fans/index --assert ".nav|position|fixed" --assert ".tabs__line|height|6px"
+// 选项：--route 页面路径（#/ 后的部分）  --out 输出文件  --seed logged|guest|none（默认 logged）
+//       --click 选择器（可重复）  --assert "选择器|属性|期望值"（可重复）  --width 视口宽（默认 375）  --full 整页
+import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+
+const require = createRequire(import.meta.url)
+const CANDIDATES = [
+	'E:/npm-global/node_modules/@playwright/cli/node_modules/playwright-core',
+	'playwright-core'
+]
+let chromium
+for (const id of CANDIDATES) {
+	try {
+		chromium = require(id).chromium
+		break
+	} catch {}
+}
+if (!chromium) {
+	console.error('找不到 playwright-core，请先安装或用 npm i -D playwright-core')
+	process.exit(2)
+}
+
+const argv = process.argv.slice(2)
+const opt = { route: '', out: '', seed: 'logged', clicks: [], asserts: [], width: 375, full: false }
+for (let i = 0; i < argv.length; i++) {
+	const a = argv[i]
+	if (a === '--route') opt.route = argv[++i]
+	else if (a === '--out') opt.out = argv[++i]
+	else if (a === '--seed') opt.seed = argv[++i]
+	else if (a === '--click') opt.clicks.push(argv[++i])
+	else if (a === '--assert') opt.asserts.push(argv[++i])
+	else if (a === '--width') opt.width = Number(argv[++i])
+	else if (a === '--full') opt.full = true
+	else if (a === '--help' || a === '-h') {
+		console.log('用法见文件头部注释')
+		process.exit(0)
+	}
+}
+
+if (!opt.route) {
+	console.error('缺少 --route，例如 --route /pages/mine/index')
+	process.exit(2)
+}
+const out = opt.out || `.scratch/shot-${Date.now()}.png`
+const base = process.env.SHOT_BASE || 'http://localhost:8080'
+
+const browser = await chromium.launch({
+	executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+	headless: true
+})
+const page = await browser.newPage({
+	viewport: { width: opt.width, height: 812 },
+	deviceScaleFactor: 2
+})
+const pageErrors = []
+page.on('pageerror', (e) => pageErrors.push(e.message))
+
+await page.goto(base + '/', { waitUntil: 'networkidle' })
+await page.evaluate((seed) => {
+	localStorage.clear()
+	if (seed === 'logged' || seed === 'guest') {
+		localStorage.setItem('gold_token', seed === 'logged' ? 'mock-shot' : '')
+		localStorage.setItem('gold_user', JSON.stringify({
+			token: seed === 'logged' ? 'mock-shot' : '',
+			phone: '13800000000',
+			nickname: '用户3002',
+			memberNo: 'M2611073017816310',
+			avatar: '/static/images/gold/avatar.png'
+		}))
+	}
+	if (seed === 'guest') localStorage.removeItem('gold_token')
+}, opt.seed)
+
+const url = base + '/#' + (opt.route.startsWith('/') ? opt.route : '/' + opt.route)
+await page.goto(url, { waitUntil: 'networkidle' })
+await page.waitForTimeout(1200)
+
+for (const sel of opt.clicks) {
+	await page.click(sel)
+	await page.waitForTimeout(500)
+}
+
+// 编译失败遮罩 / 运行时报错
+const bodyText = await page.evaluate(() => document.body.innerText || '')
+const compileFailed = /Failed to compile/i.test(bodyText)
+if (compileFailed) {
+	console.error('页面编译失败（出现 "Failed to compile"），先跑 node tools/compile-check.mjs')
+	await page.screenshot({ path: out })
+	await browser.close()
+	process.exit(1)
+}
+
+const failures = []
+for (const rule of opt.asserts) {
+	const [sel, prop, want] = rule.split('|')
+	const got = await page.evaluate(([s, p]) => {
+		const el = document.querySelector(s)
+		if (!el) return '__missing__'
+		return getComputedStyle(el)[p]
+	}, [sel, prop])
+	if (got === '__missing__') failures.push(`${sel}: 元素不存在`)
+	else if (String(got).replace(/\s+/g, '') !== String(want).replace(/\s+/g, '')) {
+		failures.push(`${sel} ${prop}: 期望 ${want}，实际 ${got}`)
+	}
+}
+
+await page.screenshot({ path: out, fullPage: opt.full })
+await browser.close()
+
+const buf = await readFile(out)
+const hash = createHash('sha256').update(buf).digest('hex').slice(0, 12)
+console.log(`saved ${out} (sha ${hash})`)
+
+if (pageErrors.length) {
+	console.error('页面报错：')
+	for (const e of pageErrors.slice(0, 5)) console.error('  - ' + e)
+}
+if (failures.length) {
+	console.error('样式断言失败：')
+	for (const f of failures) console.error('  - ' + f)
+	process.exit(1)
+}
+if (pageErrors.length) process.exit(1)

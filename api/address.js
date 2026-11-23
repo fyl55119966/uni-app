@@ -4,10 +4,10 @@ const SEEDED = 'gold_addresses_seeded'
 export const DEFAULT_ADDRESSES = [
 	{
 		id: 'addr-1',
-		name: '张先生',
-		phone: '13800000000',
-		region: '上海市 黄浦区',
-		detail: '河南中路 99 号 上金所有金店',
+		name: '星辰',
+		phone: '13526589654',
+		region: '北京市顺义区',
+		detail: '光明街道阳光小区',
 		isDefault: true
 	}
 ]

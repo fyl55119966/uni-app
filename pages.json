@@ -66,6 +66,14 @@
 			}
 		},
 		{
+			"path": "pages/goods/cashier/index",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#F6F5F2"
+			}
+		},
+		{
 			"path": "pages/cashier/index",
 			"style": {
 				"navigationStyle": "custom",

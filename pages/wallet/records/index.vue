@@ -1,24 +1,25 @@
 <template>
 	<view class="page">
-		<nav-bar title="充值记录" />
+		<nav-bar title="充值记录" bg="#FBF7EE" back-icon="/static/icons/ic-back-dark.png" />
 
-		<view class="tabs">
-			<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
-				@click="active = tab.key">{{ tab.label }}</view>
+		<view class="filters">
+			<view v-for="tab in tabs" :key="tab.key" class="filters__item"
+				:class="{ 'is-active': active === tab.key }" @click="active = tab.key">{{ tab.label }}</view>
 		</view>
 
-		<view class="sync" @click="sync">同步支付状态</view>
+		<view class="sync-row">
+			<view class="sync" @click="sync">同步支付状态</view>
+		</view>
 
 		<view class="list">
 			<view v-for="item in filtered" :key="item.id" class="card">
-				<view class="card__body">
-					<text class="card__title">{{ item.title }}</text>
-					<text class="card__time">{{ item.createdAt }}</text>
+				<view class="card__head">
+					<text class="card__title" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
+					<text class="card__time">{{ fmtTime(item.createdAt) }}</text>
 				</view>
-				<view class="card__right">
-					<text class="card__amount">+¥{{ money(item.amount) }}</text>
-					<text class="card__status" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
-				</view>
+				<text class="card__amount">¥{{ money(item.amount) }}</text>
+				<view class="card__hr" />
+				<text class="card__foot" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
 			</view>
 		</view>
 
@@ -62,6 +63,14 @@ export default {
 		statusText(status) {
 			return { pending: '处理中', success: '成功', rejected: '交易拒绝', closed: '已关闭' }[status] || '处理中'
 		},
+		fmtTime(value) {
+			if (!value) return ''
+			const d = new Date(String(value).replace(/-/g, '/').replace('T', ' '))
+			if (isNaN(d.getTime())) return String(value)
+			const pad = (n) => (n < 10 ? '0' + n : '' + n)
+			return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' '
+				+ pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds())
+		},
 		money(value) {
 			return Number(value || 0).toFixed(2)
 		},
@@ -79,38 +88,51 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	background: $gold-cream-50;
+	padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 }
 
-.tabs {
+.filters {
 	display: flex;
-	white-space: nowrap;
-	overflow-x: auto;
-	padding: 12rpx 20rpx;
-	background: #fff;
+	align-items: center;
+	padding: 16rpx 24rpx 0;
 
 	&__item {
-		display: inline-block;
-		padding: 12rpx 22rpx;
+		flex: none;
+		height: 68rpx;
+		line-height: 64rpx;
+		padding: 0 22rpx;
+		margin-right: 14rpx;
+		border: 1rpx solid #EDEAE4;
+		border-radius: 999rpx;
+		background: #FFFFFF;
 		font-size: 26rpx;
-		color: $gold-ink-500;
+		color: #4A4A4A;
 
 		&.is-active {
-			color: $gold-600;
-			font-weight: 700;
-			border-bottom: 4rpx solid $gold-600;
+			border-color: #E7C98A;
+			background: #FBEFD9;
+			color: #A87820;
+			font-weight: 600;
 		}
 	}
 }
 
+.sync-row {
+	display: flex;
+	justify-content: flex-end;
+	padding: 18rpx 24rpx 0;
+}
+
 .sync {
-	margin: 20rpx 24rpx 0;
-	padding: 20rpx;
-	border: 1rpx solid $gold-400;
-	border-radius: $gold-radius;
-	text-align: center;
-	font-size: 24rpx;
-	color: $gold-600;
+	height: 64rpx;
+	line-height: 60rpx;
+	padding: 0 24rpx;
+	border: 1rpx solid #E7C98A;
+	border-radius: 999rpx;
+	background: linear-gradient(180deg, #FDF6E6 0%, #F8EACB 100%);
+	font-size: 26rpx;
+	color: #B08A45;
 }
 
 .list {
@@ -118,62 +140,84 @@ export default {
 }
 
 .card {
-	display: flex;
-	align-items: center;
-	margin-bottom: 16rpx;
-	padding: 26rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
+	margin-bottom: 20rpx;
+	padding: 26rpx 30rpx 22rpx;
+	background: #FFFFFF;
+	border-radius: 14rpx;
 
-	&__body {
-		flex: 1;
+	&__head {
 		display: flex;
-		flex-direction: column;
+		align-items: center;
+		justify-content: space-between;
 	}
 
 	&__title {
-		font-size: 26rpx;
-		color: $gold-ink-900;
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #2B2B2B;
+
+		&.is-rejected {
+			color: #E34D4D;
+		}
+
+		&.is-success {
+			color: #1E9E62;
+		}
+
+		&.is-pending {
+			color: #C89B3C;
+		}
+
+		&.is-closed {
+			color: #8A8A8A;
+		}
 	}
 
 	&__time {
-		margin-top: 6rpx;
-		font-size: 20rpx;
-		color: $gold-ink-300;
-	}
-
-	&__right {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
+		font-size: 24rpx;
+		color: #9A958C;
 	}
 
 	&__amount {
-		font-size: 30rpx;
+		display: block;
+		margin-top: 16rpx;
+		font-size: 48rpx;
 		font-weight: 700;
-		color: $gold-600;
+		color: #333333;
 	}
 
-	&__status {
-		margin-top: 6rpx;
-		font-size: 20rpx;
-		color: $gold-ink-300;
+	&__hr {
+		height: 1rpx;
+		margin: 20rpx 0 14rpx;
+		background: #F0EEE9;
+	}
 
-		&.is-success {
-			color: $gold-success;
-		}
+	&__foot {
+		font-size: 26rpx;
 
 		&.is-rejected {
-			color: $gold-danger;
+			color: #E34D4D;
+		}
+
+		&.is-success {
+			color: #1E9E62;
+		}
+
+		&.is-pending {
+			color: #C89B3C;
+		}
+
+		&.is-closed {
+			color: #8A8A8A;
 		}
 	}
 }
 
 .empty {
 	display: block;
-	padding: 120rpx 0;
+	padding: 160rpx 0;
 	text-align: center;
-	font-size: 24rpx;
-	color: $gold-ink-300;
+	font-size: 26rpx;
+	color: #9A958C;
 }
 </style>

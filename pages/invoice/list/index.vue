@@ -1,13 +1,14 @@
 <template>
 	<view class="page">
-		<nav-bar title="发票管理" />
+		<nav-bar title="发票管理" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
-		<scroll-view class="tabs" scroll-x :show-scrollbar="false">
-			<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
-				@click="active = tab.key">{{ tab.label }}</view>
+		<scroll-view class="chips" scroll-x :show-scrollbar="false">
+			<view class="chips__inner">
+				<view v-for="tab in tabs" :key="tab.key" class="chips__item" :class="{ 'is-active': active === tab.key }"
+					@click="active = tab.key">{{ tab.label }}</view>
+			</view>
 		</scroll-view>
-
-		<view class="sync" @click="sync">同步发票状态</view>
 
 		<view v-for="item in filtered" :key="item.id" class="card">
 			<view class="card__top">
@@ -20,7 +21,7 @@
 			<text v-if="item.status === 'sent'" class="card__hint">发票已由客服发送至预留邮箱，请注意查收</text>
 		</view>
 
-		<g-empty v-if="!filtered.length" text="暂无发票记录" desc="仅已完成订单可申请开票，抬头与税号由客服后台核对" action-text="申请开票" @action="apply" />
+		<text v-if="!filtered.length" class="empty">暂无发票记录</text>
 
 		<view class="bar">
 			<view class="bar__btn" @click="apply">申请开票</view>
@@ -30,11 +31,10 @@
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import gEmpty from '@/components/g-empty/index.vue'
-import { getInvoices, syncInvoices } from '@/api/promo.js'
+import { getInvoices } from '@/api/promo.js'
 
 export default {
-	components: { navBar, gEmpty },
+	components: { navBar },
 	data() {
 		return {
 			active: 'all',
@@ -68,11 +68,6 @@ export default {
 			const p = (n) => String(n).padStart(2, '0')
 			return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 		},
-		sync() {
-			const before = this.list.filter((i) => i.status !== 'sent').length
-			this.list = syncInvoices()
-			uni.showToast({ title: before ? '发票状态已更新' : '没有需要同步的发票', icon: 'none' })
-		},
 		apply() {
 			uni.navigateTo({ url: '/pages/invoice/apply/index' })
 		}
@@ -84,42 +79,54 @@ export default {
 .page {
 	min-height: 100vh;
 	padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
-	background: $gold-cream-50;
+	background: #F6F5F2;
 }
 
-.tabs {
-	display: flex;
+.chips {
 	box-sizing: border-box;
+	width: 100%;
 	white-space: nowrap;
-	padding: 0 20rpx;
-	background: #fff;
+	padding: 24rpx 26rpx 8rpx;
+
+	&__inner {
+		display: inline-flex;
+	}
 
 	&__item {
-		display: inline-block;
-		padding: 22rpx 26rpx;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 76rpx;
+		padding: 0 30rpx;
+		margin-right: 16rpx;
+		background: #fff;
+		border: 1rpx solid #EDEAE3;
+		border-radius: 999rpx;
 		font-size: 26rpx;
-		color: $gold-ink-500;
+		color: #756F66;
 
 		&.is-active {
-			color: $gold-600;
-			font-weight: 700;
-			border-bottom: 4rpx solid $gold-600;
+			background: #FFF4D9;
+			border-color: #EBD9AE;
+			color: #856213;
+			font-weight: 600;
 		}
 	}
 }
 
-.sync {
-	padding: 20rpx 30rpx;
+.empty {
+	display: block;
+	margin-top: 240rpx;
+	text-align: center;
 	font-size: 24rpx;
-	color: $gold-600;
-	text-align: right;
+	color: #756F66;
 }
 
 .card {
-	margin: 0 24rpx 20rpx;
+	margin: 20rpx 26rpx 0;
 	padding: 24rpx 28rpx;
 	background: #fff;
-	border-radius: $gold-radius-lg;
+	border-radius: 16rpx;
 
 	&__top {
 		display: flex;
@@ -170,24 +177,19 @@ export default {
 	left: 0;
 	right: 0;
 	bottom: 0;
-	display: flex;
-	align-items: center;
-	height: calc(120rpx + env(safe-area-inset-bottom));
-	padding: 0 24rpx env(safe-area-inset-bottom);
-	background: #fff;
-	border-top: 1rpx solid $gold-line;
+	padding: 14rpx 26rpx calc(20rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 
 	&__btn {
-		flex: 1;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		height: 84rpx;
+		height: 88rpx;
 		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
-		font-size: 30rpx;
+		border-radius: 12rpx;
+		font-size: 32rpx;
 		font-weight: 600;
-		color: #fff;
+		color: #352811;
 	}
 }
 </style>

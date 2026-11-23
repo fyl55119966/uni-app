@@ -1,97 +1,59 @@
 // +----------------------------------------------------------------------
-// | CRMEB [ CRMEB赋能开发者，助力企业发展 ]
+// | CRMEB 兼容请求层（本项目改为 Mock 版）
 // +----------------------------------------------------------------------
-// | Copyright (c) 2016~2024 https://www.crmeb.com All rights reserved.
-// +----------------------------------------------------------------------
-// | Licensed CRMEB并不是自由软件，未经许可不能去掉CRMEB相关版权
-// +----------------------------------------------------------------------
-// | Author: CRMEB Team <admin@crmeb.com>
+// | 原实现依赖 Vuex store（store.state.app.token）与 i18n（i18n.t），
+// | 本项目没有启用 Vuex/i18n，直接照搬会在模块加载阶段抛错。
+// | 这里保留 CRMEB 的 request.get / request.post 形态，数据统一走 mock，
+// | 只服务于遗留页面（如 pages/goods/cashier）的预览。
 // +----------------------------------------------------------------------
 
-import {
-	HTTP_REQUEST_URL,
-	HEADER,
-	TOKENNAME,
-	TIMEOUT
-} from '@/config/app';
-import {
-	toLogin,
-	checkLogin
-} from '../libs/login';
-import store from '../store';
-import i18n from './lang.js';
+import { USE_MOCK, BASE_URL, TOKEN_KEY } from '@/api/config.js'
 
-/**
- * 发送请求
- */
-function baseRequest(url, method, data, {
-	noAuth = false,
-	noVerify = false
-}) {
-	let Url = HTTP_REQUEST_URL,
-		header = HEADER;
-
-	if (!noAuth) {
-		//登录过期自动登录
-		if (!store.state.app.token && !checkLogin()) {
-			toLogin();
-			return Promise.reject({
-				msg: i18n.t(`未登录`)
-			});
-		}
+const MOCK_TABLE = {
+	// 客服长连接地址：遗留页面加载时就会调，给个空地址即可
+	get_workerman_url: { url: '', status: 200 },
+	basic_config: {
+		offline_pay_status: 1,
+		friend_pay_status: 0,
+		pay_price: '12468.48',
+		now_money: '5.00'
 	}
-	if (store.state.app.token) header[TOKENNAME] = 'Bearer ' + store.state.app.token;
-
-	return new Promise((reslove, reject) => {
-		if (uni.getStorageSync('locale')) {
-			header['Cb-lang'] = uni.getStorageSync('locale')
-		}
-		uni.request({
-			url: Url + '/api/' + url,
-			method: method || 'GET',
-			header: header,
-			data: data || {},
-			timeout: TIMEOUT,
-			success: (res) => {
-				if (noVerify)
-					reslove(res.data, res);
-				else if (res.data.status == 200)
-					reslove(res.data, res);
-				else if ([110002, 110003, 110004].indexOf(res.data.status) !== -1) {
-					toLogin();
-					reject(res.data);
-				} else if (res.data.status == 100103) {
-					uni.showModal({
-						title: i18n.t(`提示`),
-						content: res.data.msg,
-						showCancel: false,
-						confirmText: i18n.t(`我知道了`)
-					});
-				} else
-					reject(res.data.msg || i18n.t(`系统错误`));
-			},
-			fail: (msg) => {
-				let data = {
-					mag: i18n.t(`请求失败`),
-					status: 1 //1没网
-				}
-				// #ifdef APP-PLUS
-				reject(data);
-				// #endif
-				// #ifndef APP-PLUS
-				reject(i18n.t(`请求失败`));
-				// #endif
-			}
-		})
-	});
 }
 
-const request = {};
+function mockBody(url) {
+	const key = String(url || '').replace(/^\/+/, '').replace(/^api\//, '')
+	if (MOCK_TABLE[key]) return { status: 200, data: MOCK_TABLE[key] }
+	return { status: 200, data: {}, msg: 'mock' }
+}
 
-['options', 'get', 'post', 'put', 'head', 'delete', 'trace', 'connect'].forEach((method) => {
+function baseRequest(url, method, data, opt) {
+	if (USE_MOCK) {
+		return Promise.resolve(mockBody(url))
+	}
+	const { TOKENNAME = 'Authori-zation' } = {}
+	return new Promise((resolve, reject) => {
+		const token = uni.getStorageSync(TOKEN_KEY)
+		const header = { 'Content-Type': 'application/json' }
+		if (token) header[TOKENNAME] = 'Bearer ' + token
+		uni.request({
+			url: BASE_URL + '/api/' + url,
+			method: (method || 'GET').toUpperCase(),
+			header,
+			data: data || {},
+			timeout: 15000,
+			success: (res) => {
+				if (res.data && res.data.status === 200) resolve(res.data)
+				else reject((res.data && res.data.msg) || '系统错误')
+			},
+			fail: () => reject('请求失败')
+		})
+	})
+}
+
+const request = {}
+
+;['options', 'get', 'post', 'put', 'head', 'delete', 'trace', 'connect'].forEach((method) => {
 	request[method] = (api, data, opt) => baseRequest(api, method, data, opt || {})
-});
+})
 
-
-
-export default request;
+export default request

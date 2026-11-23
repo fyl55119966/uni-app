@@ -24,4 +24,22 @@
 	image {
 		box-sizing: border-box;
 	}
+
+	/* CRMEB 遗留页面使用的全局布局类 */
+	.acea-row {
+		display: flex;
+		align-items: center;
+	}
+
+	.row-between-wrapper {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.row-center-wrapper {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
 </style>

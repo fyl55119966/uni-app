@@ -1,9 +1,10 @@
 <template>
 	<view class="page">
-		<nav-bar title="我的银行卡" />
+		<nav-bar title="我的银行卡" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
 		<view v-if="!cards.length" class="empty">
-			<text class="empty__icon">▭</text>
+			<image class="empty__icon" src="/static/icons/ic-bank.png" mode="aspectFit" />
 			<text class="empty__title">暂无银行卡</text>
 			<text class="empty__desc">添加银行卡用于接收提现资金</text>
 		</view>
@@ -11,7 +12,7 @@
 		<view v-for="card in cards" :key="card.id" class="card">
 			<view class="card__top">
 				<text class="card__bank">{{ card.bank }}</text>
-				<text v-if="card.isDefault" class="card__default">默认</text>
+				<text v-if="card.isDefault" class="card__tag">默认</text>
 			</view>
 			<text class="card__num">**** **** **** {{ card.tail }}</text>
 			<view class="card__bottom">
@@ -23,9 +24,11 @@
 			</view>
 		</view>
 
-		<view class="add" @click="add">
-			<text class="add__plus">＋</text>
-			<text class="add__text">添加银行卡</text>
+		<view class="bar">
+			<view class="bar__btn" @click="add">
+				<text class="bar__plus">＋</text>
+				<text class="bar__text">添加银行卡</text>
+			</view>
 		</view>
 	</view>
 </template>
@@ -69,76 +72,82 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding: 24rpx;
-	background: $gold-cream-50;
+	padding: 0 26rpx calc(180rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 }
 
 .empty {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	padding: 120rpx 0 60rpx;
+	padding-top: 372rpx;
 
 	&__icon {
-		font-size: 80rpx;
-		color: $gold-200;
+		width: 150rpx;
+		height: 150rpx;
 	}
 
 	&__title {
-		margin-top: 16rpx;
-		font-size: 30rpx;
-		color: $gold-ink-800;
+		margin-top: 40rpx;
+		font-size: 28rpx;
+		color: #6F6A62;
 	}
 
 	&__desc {
-		margin-top: 10rpx;
+		margin-top: 12rpx;
 		font-size: 22rpx;
-		color: $gold-ink-300;
+		color: #A9A49C;
 	}
 }
 
 .card {
-	margin-bottom: 20rpx;
-	padding: 28rpx;
-	background: $gold-gradient;
-	border-radius: $gold-radius-lg;
-	color: #fff;
+	margin-top: 20rpx;
+	padding: 26rpx;
+	background: #fff;
+	border: 1rpx solid #F0ECE1;
+	border-radius: 18rpx;
 
 	&__top {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 	}
 
 	&__bank {
 		font-size: 30rpx;
-		font-weight: 700;
+		font-weight: 600;
+		color: #2B2B2B;
 	}
 
-	&__default {
+	&__tag {
+		margin-left: 12rpx;
 		padding: 4rpx 14rpx;
-		background: rgba(255, 255, 255, 0.25);
-		border-radius: $gold-radius-pill;
+		background: #FBF3E2;
+		border: 1rpx solid #E3C88F;
+		border-radius: 999rpx;
 		font-size: 20rpx;
+		color: #B8862B;
 	}
 
 	&__num {
 		display: block;
-		margin-top: 26rpx;
-		font-size: 40rpx;
-		letter-spacing: 4rpx;
+		margin-top: 16rpx;
+		font-size: 32rpx;
+		letter-spacing: 2rpx;
+		color: #4D4841;
 	}
 
 	&__bottom {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		margin-top: 24rpx;
+		margin-top: 20rpx;
+		padding-top: 18rpx;
+		border-top: 1rpx solid #F3EFE9;
 	}
 
 	&__name {
-		font-size: 22rpx;
-		opacity: 0.85;
+		font-size: 24rpx;
+		color: #8A857D;
 	}
 
 	&__actions {
@@ -146,33 +155,43 @@ export default {
 	}
 
 	&__link {
-		margin-left: 20rpx;
-		font-size: 22rpx;
-		color: #fff;
+		margin-left: 24rpx;
+		font-size: 24rpx;
+		color: #B8862B;
 
 		&.is-danger {
-			color: #FFE6E6;
+			color: #C0504D;
 		}
 	}
 }
 
-.add {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	height: 100rpx;
-	border: 2rpx dashed $gold-400;
-	border-radius: $gold-radius-lg;
+.bar {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	padding: 14rpx 26rpx calc(20rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
+
+	&__btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 88rpx;
+		background: $gold-gradient;
+		border-radius: 14rpx;
+	}
 
 	&__plus {
+		margin-right: 8rpx;
 		font-size: 32rpx;
-		color: $gold-600;
+		color: #352811;
 	}
 
 	&__text {
-		margin-left: 10rpx;
-		font-size: 26rpx;
-		color: $gold-600;
+		font-size: 30rpx;
+		font-weight: 600;
+		color: #352811;
 	}
 }
 </style>

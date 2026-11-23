@@ -1,11 +1,25 @@
 <template>
 	<view class="page">
-		<nav-bar title="粉丝" />
+		<nav-bar title="粉丝" back-icon="/static/icons/ic-back-dark.png" :hairline="true" />
 
-		<scroll-view class="tabs" scroll-x :show-scrollbar="false">
+		<view class="tabs">
 			<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
-				@click="switchTab(tab)">{{ tab.label }}</view>
-		</scroll-view>
+				@click="switchTab(tab)">
+				<text class="tabs__label">{{ tab.label }}</text>
+				<view v-if="active === tab.key" class="tabs__line"></view>
+			</view>
+		</view>
+
+		<view v-if="showDate" class="datebar">
+			<picker mode="date" :value="startDate || today" @change="onStartChange">
+				<view class="datebar__field" :class="{ 'is-ph': !startDate }">{{ startDate || '开始日期' }}</view>
+			</picker>
+			<text class="datebar__sep">至</text>
+			<picker mode="date" :value="endDate || today" @change="onEndChange">
+				<view class="datebar__field" :class="{ 'is-ph': !endDate }">{{ endDate || '结束日期' }}</view>
+			</picker>
+			<view class="datebar__btn" @click="applyDate">确定</view>
+		</view>
 
 		<view class="summary">
 			<view class="summary__cell">
@@ -26,15 +40,21 @@
 			</view>
 		</view>
 
-		<view class="search">
-			<image class="search__icon" src="/static/icons/ic-search.png" mode="aspectFit" />
-			<input v-model="keyword" class="search__input" placeholder="搜索姓名/手机号/会员号" />
-			<text class="search__btn" @click="keyword = keyword.trim()">搜索</text>
+		<view class="searchbar">
+			<view class="search">
+				<image class="search__icon" src="/static/icons/ic-search-grey.png" mode="aspectFit" />
+				<input v-model="keyword" class="search__input" placeholder="搜索姓名/手机号/会员号"
+					placeholder-class="search__ph" />
+			</view>
+			<text class="searchbar__btn" @click="keyword = keyword.trim()">搜索</text>
 		</view>
 
 		<view class="filters">
-			<text v-for="item in filters" :key="item.key" class="filters__item" :class="{ 'is-on': sort === item.key }"
-				@click="sort = item.key">{{ item.label }} <text class="filters__caret">⌄</text></text>
+			<view v-for="item in filters" :key="item.key" class="filters__item" :class="{ 'is-on': sort === item.key && sortAsc }"
+				@click="toggleSort(item.key)">
+				<text class="filters__label">{{ item.label }}</text>
+				<view class="filters__caret" :class="{ 'is-up': sort === item.key && sortAsc }"></view>
+			</view>
 		</view>
 
 		<view class="list">
@@ -56,19 +76,13 @@
 		</view>
 
 		<view v-if="!filtered.length" class="empty">
-			<image class="empty__icon" src="/static/images/gold/invite-coin.png" mode="aspectFit" />
+			<image class="empty__icon" src="/static/icons/fans-empty.png" mode="aspectFit" />
 			<text class="empty__text">暂无粉丝</text>
-			<view class="empty__btn" @click="showInvite = true">去邀请</view>
 		</view>
 
-		<view v-if="showInvite" class="mask" @click="showInvite = false">
-			<view class="dialog" @click.stop>
-				<text class="dialog__title">邀请好友</text>
-				<text class="dialog__desc">好友注册填写邀请码，首次订购后您可获得返佣</text>
-				<text class="dialog__code">{{ code }}</text>
-				<view class="dialog__btn" @click="copy">复制邀请码</view>
-				<text class="dialog__cancel" @click="showInvite = false">暂不邀请</text>
-			</view>
+		<view class="tabbar">
+			<image class="tabbar__icon" src="/static/icons/fans-me.png" mode="aspectFit" />
+			<text class="tabbar__text">我的粉丝</text>
 		</view>
 	</view>
 </template>
@@ -92,10 +106,15 @@ export default {
 			customDate: '',
 			keyword: '',
 			sort: 'time',
+			sortAsc: false,
 			list: [],
 			summary: { realname: 0, total: 0, earning: 0, consumed: 0, recharge: 0 },
 			code: '',
 			showInvite: false,
+			showDate: false,
+			startDate: '',
+			endDate: '',
+			today: '',
 			tabs: [
 				{ key: 'all', label: '全部' },
 				{ key: 'today', label: '今日' },
@@ -125,13 +144,18 @@ export default {
 			if (keyword) {
 				list = list.filter((item) => [item.name, item.phone, item.memberNo].some((value) => String(value || '').includes(keyword)))
 			}
-			if (this.sort === 'consumed') list.sort((a, b) => Number(b.consumed || 0) - Number(a.consumed || 0))
-			else if (this.sort === 'earning') list.sort((a, b) => Number(b.earning || 0) - Number(a.earning || 0))
-			else list.sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0))
+			const dir = this.sortAsc ? 1 : -1
+			if (this.sort === 'consumed') list.sort((a, b) => dir * (Number(a.consumed || 0) - Number(b.consumed || 0)))
+			else if (this.sort === 'earning') list.sort((a, b) => dir * (Number(a.earning || 0) - Number(b.earning || 0)))
+			else list.sort((a, b) => dir * (Number(a.ts || 0) - Number(b.ts || 0)))
 			return list
 		}
 	},
 	onShow() {
+		const d = new Date()
+		const mm = ('0' + (d.getMonth() + 1)).slice(-2)
+		const dd = ('0' + d.getDate()).slice(-2)
+		this.today = d.getFullYear() + '-' + mm + '-' + dd
 		this.load()
 	},
 	methods: {
@@ -143,29 +167,34 @@ export default {
 		},
 		switchTab(tab) {
 			if (tab.key === 'custom') {
-				uni.showModal({
-					title: '按日期筛选',
-					editable: true,
-					placeholderText: 'YYYY-MM-DD',
-					success: (res) => {
-						if (res.confirm && /^\d{4}-\d{2}-\d{2}$/.test(res.content || '')) {
-							this.customDate = res.content
-							this.active = 'custom'
-						}
-					}
-				})
+				this.showDate = !this.showDate
 				return
 			}
+			this.showDate = false
 			this.active = tab.key
+		},
+		onStartChange(e) {
+			this.startDate = e.detail.value
+			if (!this.endDate || this.endDate < this.startDate) this.endDate = this.startDate
+		},
+		onEndChange(e) {
+			this.endDate = e.detail.value
+			if (this.endDate < this.startDate) this.startDate = this.endDate
+		},
+		applyDate() {
+			this.customDate = this.startDate + '~' + this.endDate
+			this.active = 'custom'
+			this.showDate = false
 		},
 		money(value) {
 			return Number(value || 0).toFixed(2)
 		},
-		copy() {
-			uni.setClipboardData({
-				data: this.code,
-				success: () => uni.showToast({ title: '邀请码已复制', icon: 'none' })
-			})
+		toggleSort(key) {
+			if (this.sort === key) this.sortAsc = !this.sortAsc
+			else {
+				this.sort = key
+				this.sortAsc = true
+			}
 		}
 	}
 }
@@ -174,27 +203,84 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: 60rpx;
+	padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 	background: $gold-cream-50;
 }
 
 .tabs {
 	display: flex;
-	box-sizing: border-box;
-	white-space: nowrap;
 	background: #fff;
 
 	&__item {
-		display: inline-block;
-		padding: 22rpx 26rpx;
-		font-size: 26rpx;
-		color: $gold-ink-500;
+		position: relative;
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 88rpx;
+	}
 
-		&.is-active {
-			color: $gold-600;
-			font-weight: 700;
-			border-bottom: 4rpx solid $gold-600;
+	&__label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	&__item.is-active &__label {
+		color: #343F52;
+		font-weight: 700;
+	}
+
+	&__line {
+		position: absolute;
+		left: 50%;
+		bottom: 8rpx;
+		width: 44rpx;
+		height: 6rpx;
+		margin-left: -22rpx;
+		background: $gold-600;
+		border-radius: 3rpx;
+	}
+}
+
+.datebar {
+	display: flex;
+	align-items: center;
+	padding: 20rpx 24rpx;
+	background: #fff;
+
+	&__field {
+		width: 236rpx;
+		height: 60rpx;
+		line-height: 60rpx;
+		text-align: center;
+		font-size: 24rpx;
+		color: #4A4A4A;
+		background: #FFFCF4;
+		border: 1rpx solid #EFE3C8;
+		border-radius: 8rpx;
+
+		&.is-ph {
+			color: #B9B4AC;
 		}
+	}
+
+	&__sep {
+		margin: 0 16rpx;
+		font-size: 24rpx;
+		color: #8A8A8A;
+	}
+
+	&__btn {
+		flex: 1;
+		margin-left: 16rpx;
+		height: 60rpx;
+		line-height: 60rpx;
+		text-align: center;
+		font-size: 26rpx;
+		font-weight: 600;
+		color: #FFFFFF;
+		background: $gold-gradient;
+		border-radius: 8rpx;
 	}
 }
 
@@ -203,7 +289,8 @@ export default {
 	flex-wrap: wrap;
 	margin: 20rpx 24rpx 0;
 	padding: 12rpx 0;
-	background: $gold-cream-100;
+	background: linear-gradient(180deg, #FFF4DB 0%, #FFF9EE 100%);
+	border: 1rpx solid #F1E5C8;
 	border-radius: $gold-radius-lg;
 
 	&__cell {
@@ -211,68 +298,104 @@ export default {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		padding: 14rpx 0;
+		padding: 16rpx 0;
 	}
 
 	&__label {
-		font-size: 22rpx;
-		color: $gold-ink-400;
+		font-size: 24rpx;
+		color: #8A8A8A;
 	}
 
 	&__value {
-		margin-top: 8rpx;
-		font-size: 34rpx;
+		margin-top: 10rpx;
+		font-family: 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif;
+		font-size: 40rpx;
 		font-weight: 700;
-		color: $gold-ink-900;
+		color: #1F1F1F;
 	}
+}
+
+.searchbar {
+	display: flex;
+	align-items: center;
+	margin: 20rpx 24rpx 0;
 }
 
 .search {
 	display: flex;
 	align-items: center;
-	height: 72rpx;
-	margin: 20rpx 24rpx 0;
-	padding: 0 20rpx;
+	flex: 1;
+	height: 76rpx;
+	padding: 0 22rpx;
 	background: #fff;
 	border-radius: $gold-radius-pill;
 
 	&__icon {
-		width: 28rpx;
-		height: 28rpx;
-		margin-right: 10rpx;
+		width: 44rpx;
+		height: 44rpx;
+		margin-right: 14rpx;
 	}
 
 	&__input {
 		flex: 1;
-		font-size: 24rpx;
+		font-size: 26rpx;
+		color: $gold-ink-900;
 	}
 
-	&__btn {
-		font-size: 24rpx;
-		color: $gold-600;
+	&__ph {
+		font-size: 26rpx;
+		color: #808080;
 	}
+}
+
+.searchbar__btn {
+	margin-left: 22rpx;
+	font-size: 28rpx;
+	color: #303133;
 }
 
 .filters {
 	display: flex;
-	justify-content: space-around;
 	margin: 18rpx 24rpx 0;
-	padding: 18rpx 0;
+	padding: 20rpx 0;
 	background: #fff;
 	border-radius: $gold-radius;
 
 	&__item {
-		font-size: 24rpx;
-		color: $gold-ink-500;
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
 
-		&.is-on {
-			color: $gold-600;
-			font-weight: 600;
-		}
+	&__label {
+		font-size: 28rpx;
+		color: #666666;
+	}
+
+	&__item.is-on &__label {
+		color: $gold-600;
+		font-weight: 600;
 	}
 
 	&__caret {
-		font-size: 20rpx;
+		width: 10rpx;
+		height: 10rpx;
+		margin-left: 10rpx;
+		margin-top: -6rpx;
+		border-right: 2rpx solid #999999;
+		border-bottom: 2rpx solid #999999;
+		transform: rotate(45deg);
+		transition: transform 0.2s, margin 0.2s;
+
+		&.is-up {
+			margin-top: 4rpx;
+			transform: rotate(-135deg);
+		}
+	}
+
+	&__item.is-on &__caret {
+		border-color: $gold-600;
 	}
 }
 
@@ -346,88 +469,45 @@ export default {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	padding: 80rpx 0;
+	padding: 90rpx 0 60rpx;
 
 	&__icon {
-		width: 160rpx;
-		height: 160rpx;
-		opacity: 0.7;
+		width: 180rpx;
+		height: 180rpx;
 	}
 
 	&__text {
-		margin-top: 18rpx;
+		margin-top: 22rpx;
 		font-size: 26rpx;
-		color: $gold-ink-400;
-	}
-
-	&__btn {
-		margin-top: 24rpx;
-		padding: 16rpx 70rpx;
-		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
-		font-size: 28rpx;
-		font-weight: 600;
-		color: #fff;
+		color: #8A8A8A;
 	}
 }
 
-.mask {
+.tabbar {
 	position: fixed;
-	inset: 0;
-	z-index: 300;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background: rgba(0, 0, 0, 0.5);
-}
-
-.dialog {
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 100;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	width: 580rpx;
-	padding: 40rpx 36rpx 28rpx;
+	justify-content: center;
+	height: calc(110rpx + env(safe-area-inset-bottom));
+	padding-bottom: env(safe-area-inset-bottom);
 	background: #fff;
-	border-radius: 24rpx;
+	border-top: 1rpx solid #F1F1F1;
 
-	&__title {
-		font-size: 34rpx;
-		font-weight: 700;
-		color: $gold-ink-900;
+	&__icon {
+		width: 44rpx;
+		height: 44rpx;
 	}
 
-	&__desc {
-		margin-top: 12rpx;
-		font-size: 22rpx;
-		line-height: 32rpx;
-		color: $gold-ink-400;
-		text-align: center;
-	}
-
-	&__code {
-		margin-top: 28rpx;
-		font-size: 44rpx;
-		font-weight: 700;
-		letter-spacing: 4rpx;
-		color: $gold-600;
-	}
-
-	&__btn {
-		width: 100%;
-		margin-top: 30rpx;
-		padding: 20rpx 0;
-		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
-		font-size: 28rpx;
-		font-weight: 600;
-		color: #fff;
-		text-align: center;
-	}
-
-	&__cancel {
-		margin-top: 18rpx;
-		font-size: 22rpx;
-		color: $gold-ink-300;
+	&__text {
+		margin-top: 4rpx;
+		font-size: 24rpx;
+		color: #28344B;
 	}
 }
+
 </style>

@@ -1,11 +1,15 @@
 <template>
-	<view class="nav" :class="{ 'nav--fixed': fixed }" :style="{ background: bg }">
-		<view v-if="back" class="nav__back" @click="goBack">
-			<image class="nav__back-icon" src="/static/icons/ic-back.png" mode="aspectFit" />
-		</view>
-		<text class="nav__title">{{ title }}</text>
-		<view class="nav__right">
-			<slot name="right" />
+	<view class="nav-root">
+		<view v-if="fixed" class="nav__hold" :style="{ height: 'calc(88rpx + ' + statusBarHeight + 'px)' }"></view>
+		<view class="nav" :class="{ 'nav--fixed': fixed, 'nav--hairline': hairline }"
+			:style="{ background: bg, paddingTop: statusBarHeight + 'px', borderBottomColor: hairlineColor }">
+			<view v-if="back" class="nav__back" @click="goBack">
+				<image class="nav__back-icon" :src="backIcon" mode="aspectFit" />
+			</view>
+			<text class="nav__title" :style="{ fontSize: titleSize + 'rpx', color: color || '' }">{{ title }}</text>
+			<view class="nav__right">
+				<slot name="right" />
+			</view>
 		</view>
 	</view>
 </template>
@@ -17,7 +21,21 @@ export default {
 		title: { type: String, default: '' },
 		back: { type: Boolean, default: true },
 		bg: { type: String, default: 'transparent' },
-		fixed: { type: Boolean, default: false }
+		backIcon: { type: String, default: '/static/icons/ic-back.png' },
+		titleSize: { type: Number, default: 34 },
+		color: { type: String, default: '' },
+		fixed: { type: Boolean, default: true },
+		hairline: { type: Boolean, default: false },
+		hairlineColor: { type: String, default: '#F1EADB' }
+	},
+	data() {
+		return {
+			statusBarHeight: 0
+		}
+	},
+	created() {
+		const info = uni.getSystemInfoSync()
+		this.statusBarHeight = info.statusBarHeight || 0
 	},
 	methods: {
 		goBack() {
@@ -33,12 +51,15 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.nav-root {
+	position: relative;
+}
+
 .nav {
 	position: relative;
 	display: flex;
 	align-items: center;
 	height: 88rpx;
-	padding-top: var(--status-bar-height);
 	box-sizing: content-box;
 
 	&--fixed {
@@ -47,6 +68,14 @@ export default {
 		top: 0;
 		right: 0;
 		left: 0;
+	}
+
+	&__hold {
+		width: 100%;
+	}
+
+	&--hairline {
+		border-bottom: 1rpx solid #F1EADB;
 	}
 
 	&__back {
@@ -73,6 +102,7 @@ export default {
 		font-size: 34rpx;
 		font-weight: 700;
 		color: $gold-ink-900;
+		pointer-events: none;
 	}
 
 	&__right {

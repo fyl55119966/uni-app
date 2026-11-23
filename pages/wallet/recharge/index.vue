@@ -1,56 +1,67 @@
 <template>
 	<view class="page">
-		<nav-bar title="充值" />
+		<nav-bar title="充值" bg="#FDF9F1" back-icon="/static/icons/ic-back-dark.png" />
 
-		<view class="record" @click="records">
-			<text class="record__text">转账记录</text>
+		<view class="card card--record" @click="records">
+			<view class="record">
+				<image class="record__icon" src="/static/icons/wal-record.png" mode="aspectFit" />
+				<text class="record__text">转账记录</text>
+			</view>
 			<text class="record__arrow">›</text>
 		</view>
 
-		<view class="card">
+		<view class="card card--amount">
 			<text class="card__label">金额</text>
 			<view class="amount">
 				<text class="amount__sign">¥</text>
-				<input v-model="amount" class="amount__input" type="digit" placeholder="请输入金额" />
+				<input v-model="amount" class="amount__input" type="digit" placeholder="请输入金额"
+					placeholder-class="amount__ph" />
+				<image class="amount__scan" src="/static/icons/wal-scan.png" mode="aspectFit" @click="scanAmount" />
 			</view>
 		</view>
 
 		<view class="card">
-			<text class="card__label">选择支付方式</text>
-			<view v-for="item in methods" :key="item.key" class="method" @click="method = item.key">
-				<view class="method__icon" :class="'is-' + item.key">{{ item.key === 'alipay' ? '支' : '汇' }}</view>
+			<text class="card__label">请选择支付方式</text>
+			<view v-for="item in methods" :key="item.key" class="method"
+				:class="{ 'is-disabled': isDisabled(item.key) }" @click="chooseMethod(item.key)">
+				<image class="method__icon" :class="{ 'is-wide': item.wide }" :src="item.icon" mode="aspectFit" />
 				<text class="method__name">{{ item.name }}</text>
 				<text v-if="item.tag" class="method__tag">{{ item.tag }}</text>
 				<view class="method__radio" :class="{ 'is-on': method === item.key }" />
 			</view>
-			<text class="card__note">单笔 50,000 元以内请使用支付宝支付</text>
+			<text class="card__note">{{ bigOnly ? '超过 50,000 元请使用大额转账' : '单笔 50,000 元以内请使用支付宝支付' }}</text>
 		</view>
 
-		<view class="tips">资金安全有保障，充值过程中如有问题，可联系客服协助处理。</view>
+		<view class="tips">
+			<image class="tips__icon" src="/static/icons/wal-shield.png" mode="aspectFit" />
+			<text class="tips__text">资金安全有保障，充值过程中如有问题，可联系客服协助处理。</text>
+		</view>
 
 		<view class="bar">
 			<view class="bar__btn" :class="{ 'is-disabled': !canSubmit }" @click="submit">确认充值</view>
 		</view>
 
 		<view v-if="showGuide" class="mask" @click="showGuide = false">
-			<view class="dialog" @click.stop>
-				<text class="dialog__title">使用说明</text>
-				<scroll-view class="dialog__body" scroll-y>
-					<text class="dialog__h">余额提交说明</text>
-					<text class="dialog__p">1. 请确认数额及账户信息，确保正确无误！</text>
-					<text class="dialog__p">2. 提交完成后操作无法撤销，请确认无误后再执行，以免发生不必要的损失。</text>
-					<text class="dialog__p">3. 支付宝充值提交成功后余额实时到账；如遇特殊情况未到账，请及时联系客服处理。</text>
-					<text class="dialog__p">4. 大额转账（单笔超过 5 万元）为线下汇款，非实时到账；请按页面展示的收款信息完成转账，并填写订单专属附言，财务核对银行流水后（通常为工作日）余额才会更新。</text>
-					<text class="dialog__h">提现说明</text>
-					<text class="dialog__p">提现需支付 3 + 1% 的手续费，请结合自身实际情况按需使用。</text>
+			<view class="sheet" @click.stop>
+				<text class="sheet__title">使用说明</text>
+				<scroll-view class="sheet__body" scroll-y>
+					<text class="sheet__h">一、余额提交说明</text>
+					<text class="sheet__p">1、请确认数额及账户信息，确保正确无误！</text>
+					<text class="sheet__p">2、提交完成后，操作是无法撤销的，因此请在确认无误后再执行，以免发生不必要的损失</text>
+					<text class="sheet__p">3、支付宝充值提交成功后，余额实时到账；如遇特殊情况未到账，请及时联系客服处理，感谢您的理解与支持！</text>
+					<text class="sheet__p">4、大额转账（单笔超过 5 万元）为线下汇款，非实时到账：请按订单页面展示的收款信息完成转账，并务必填写订单专属的转账附言，财务核对银行流水确认到账后（通常为工作日审核），余额才会更新到账。</text>
+					<text class="sheet__h">二、提现说明</text>
+					<text class="sheet__p">1、提现需支付 3+1% 的手续费，请结合自身实际情况按需使用！</text>
 				</scroll-view>
-				<view class="dialog__agree" @click="agreed = !agreed">
-					<view class="dialog__box" :class="{ 'is-on': agreed }" />
-					<text class="dialog__agree-text">我已知晓并接受上述说明</text>
+				<view class="sheet__agree" @click="agreed = !agreed">
+					<view class="sheet__box" :class="{ 'is-on': agreed }">
+						<text v-if="agreed" class="sheet__tick">✓</text>
+					</view>
+					<text class="sheet__agree-text">我已知晓并接受上述说明</text>
 				</view>
-				<view class="dialog__actions">
-					<view class="dialog__ghost" @click="showGuide = false">取消</view>
-					<view class="dialog__primary" @click="confirmPay">确定</view>
+				<view class="sheet__actions">
+					<view class="sheet__ghost" @click="showGuide = false">取消</view>
+					<view class="sheet__primary" :class="{ 'is-disabled': !agreed }" @click="confirmPay">确定</view>
 				</view>
 			</view>
 		</view>
@@ -68,8 +79,8 @@ export default {
 			amount: '',
 			method: 'alipay',
 			methods: [
-				{ key: 'alipay', name: '支付宝支付' },
-				{ key: 'transfer', name: '大额转账', tag: '大额' }
+				{ key: 'alipay', name: '支付宝支付', icon: '/static/images/gold/alipay.png' },
+				{ key: 'transfer', name: '大额转账', tag: '大额', icon: '/static/images/gold/unionpay.png', wide: true }
 			],
 			showGuide: false,
 			agreed: false
@@ -78,11 +89,35 @@ export default {
 	computed: {
 		canSubmit() {
 			return Number(this.amount) > 0
+		},
+		bigOnly() {
+			return Number(this.amount) > 50000
+		}
+	},
+	watch: {
+		bigOnly(val) {
+			this.method = val ? 'transfer' : 'alipay'
 		}
 	},
 	methods: {
+		isDisabled(key) {
+			return this.bigOnly ? key === 'alipay' : key === 'transfer'
+		},
+		chooseMethod(key) {
+			if (this.isDisabled(key)) return
+			this.method = key
+		},
 		records() {
 			uni.navigateTo({ url: '/pages/wallet/records/index' })
+		},
+		scanAmount() {
+			if (typeof uni.scanCode !== 'function') {
+				return uni.showToast({ title: '请手动输入金额', icon: 'none' })
+			}
+			uni.scanCode({
+				success: () => uni.showToast({ title: '请手动输入金额', icon: 'none' }),
+				fail: () => uni.showToast({ title: '请手动输入金额', icon: 'none' })
+			})
 		},
 		submit() {
 			if (!this.canSubmit) return uni.showToast({ title: '请输入充值金额', icon: 'none' })
@@ -94,7 +129,7 @@ export default {
 			this.showGuide = true
 		},
 		confirmPay() {
-			if (!this.agreed) return uni.showToast({ title: '请先勾选知晓说明', icon: 'none' })
+			if (!this.agreed) return
 			const tx = recharge(this.amount, this.method)
 			this.showGuide = false
 			uni.showToast({ title: tx.status === 'success' ? '充值成功' : '已提交，等待财务确认', icon: 'none' })
@@ -109,134 +144,184 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
-	background: $gold-cream-50;
+	padding-bottom: calc(200rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
+}
+
+.card {
+	margin: 22rpx 24rpx 0;
+	padding: 22rpx 26rpx;
+	background: #FFFFFF;
+	border-radius: 14rpx;
+
+	&--amount {
+		padding: 30rpx 26rpx;
+	}
+
+	&--record {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 92rpx;
+		padding: 0 26rpx;
+		box-sizing: border-box;
+	}
+
+	&__label {
+		display: block;
+		font-size: 28rpx;
+		line-height: 40rpx;
+		color: #2B2B2B;
+	}
+
+	&__note {
+		display: block;
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #B9B4AC;
+	}
 }
 
 .record {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	margin: 20rpx 24rpx 0;
-	padding: 26rpx 28rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
+
+	&__icon {
+		width: 36rpx;
+		height: 36rpx;
+		margin-right: 12rpx;
+	}
 
 	&__text {
 		font-size: 28rpx;
-		color: $gold-ink-900;
+		color: #4A4A4A;
 	}
 
 	&__arrow {
 		font-size: 30rpx;
-		color: $gold-ink-300;
-	}
-}
-
-.card {
-	margin: 20rpx 24rpx 0;
-	padding: 28rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
-
-	&__label {
-		font-size: 26rpx;
-		color: $gold-ink-800;
-	}
-
-	&__note {
-		display: block;
-		margin-top: 18rpx;
-		font-size: 22rpx;
-		color: $gold-ink-300;
+		color: #C9C4BA;
 	}
 }
 
 .amount {
 	display: flex;
 	align-items: center;
-	margin-top: 24rpx;
-	padding-bottom: 16rpx;
-	border-bottom: 1rpx solid $gold-line;
+	margin-top: 26rpx;
 
 	&__sign {
-		font-size: 44rpx;
-		font-weight: 700;
-		color: $gold-600;
+		margin-right: 12rpx;
+		font-size: 54rpx;
+		font-weight: 500;
+		line-height: 1;
+		color: #B07D18;
 	}
 
 	&__input {
 		flex: 1;
+		height: 64rpx;
+		font-size: 36rpx;
+		font-weight: 400;
+		color: #2B2B2B;
+	}
+
+	&__ph {
+		font-size: 36rpx;
+		font-weight: 400;
+		color: #808080;
+	}
+
+	&__scan {
+		width: 44rpx;
+		height: 44rpx;
 		margin-left: 16rpx;
-		font-size: 44rpx;
-		font-weight: 700;
-		color: $gold-ink-900;
 	}
 }
 
 .method {
 	display: flex;
 	align-items: center;
-	padding: 24rpx 0;
-	border-bottom: 1rpx solid $gold-line;
-
-	&:last-of-type {
-		border-bottom: 0;
-	}
+	padding: 26rpx 0;
 
 	&__icon {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 48rpx;
-		height: 48rpx;
-		border-radius: 10rpx;
-		font-size: 24rpx;
-		color: #fff;
+		width: 52rpx;
+		height: 52rpx;
+		margin-right: 16rpx;
+		border-radius: 12rpx;
 
-		&.is-alipay {
-			background: #1677FF;
-		}
-
-		&.is-transfer {
-			background: $gold-600;
+		&.is-wide {
+			padding: 8rpx;
+			background: #FFFFFF;
+			border: 1rpx solid #EDEDED;
+			box-sizing: border-box;
 		}
 	}
 
 	&__name {
-		margin-left: 16rpx;
-		font-size: 28rpx;
-		color: $gold-ink-900;
+		flex: 1;
+		font-size: 30rpx;
+		color: #2B2B2B;
 	}
 
 	&__tag {
-		margin-left: 12rpx;
+		margin-right: 12rpx;
 		padding: 2rpx 10rpx;
-		border: 1rpx solid $gold-400;
 		border-radius: 6rpx;
+		background: #FFF3E0;
 		font-size: 20rpx;
-		color: $gold-600;
+		color: #B07D18;
+	}
+
+	&.is-disabled {
+		.method__icon {
+			opacity: 0.32;
+		}
+
+		.method__name {
+			color: #B9B4AC;
+		}
+
+		.method__tag {
+			opacity: 0.45;
+		}
+
+		.method__radio {
+			border-color: #E8E6E1;
+		}
 	}
 
 	&__radio {
 		width: 36rpx;
 		height: 36rpx;
-		margin-left: auto;
-		border: 2rpx solid $gold-ink-300;
+		border: 2rpx solid #D8D8D8;
 		border-radius: 50%;
+		box-sizing: border-box;
 
 		&.is-on {
-			border-color: $gold-600;
-			background: radial-gradient(circle, $gold-600 0 45%, transparent 46%);
+			border-color: #07A88B;
+			background: radial-gradient(circle, #07A88B 0 9rpx, transparent 9rpx);
 		}
 	}
 }
 
 .tips {
-	margin: 20rpx 32rpx 0;
-	font-size: 22rpx;
-	line-height: 32rpx;
-	color: $gold-ink-300;
+	display: flex;
+	align-items: flex-start;
+	margin: 24rpx 24rpx 0;
+
+	&__icon {
+		flex: none;
+		width: 28rpx;
+		height: 28rpx;
+		margin-right: 10rpx;
+		margin-top: 4rpx;
+	}
+
+	&__text {
+		flex: 1;
+		font-size: 22rpx;
+		line-height: 1.6;
+		color: #8A7A5A;
+	}
 }
 
 .bar {
@@ -244,100 +329,110 @@ export default {
 	left: 0;
 	right: 0;
 	bottom: 0;
-	display: flex;
-	align-items: center;
-	height: calc(120rpx + env(safe-area-inset-bottom));
-	padding: 0 24rpx env(safe-area-inset-bottom);
-	background: #fff;
-	border-top: 1rpx solid $gold-line;
+	padding: 16rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 
 	&__btn {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		height: 84rpx;
+		height: 92rpx;
+		line-height: 92rpx;
+		text-align: center;
+		border-radius: 12rpx;
 		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
-		font-size: 30rpx;
-		font-weight: 600;
-		color: #fff;
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #352811;
 
 		&.is-disabled {
-			opacity: 0.5;
+			background: #E5E1D8;
+			color: #B9B4AC;
 		}
 	}
 }
 
 .mask {
 	position: fixed;
-	inset: 0;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
 	z-index: 300;
 	display: flex;
-	align-items: center;
-	justify-content: center;
-	background: rgba(0, 0, 0, 0.5);
+	align-items: flex-end;
+	background: rgba(0, 0, 0, 0.45);
 }
 
-.dialog {
-	display: flex;
-	flex-direction: column;
-	width: 620rpx;
-	max-height: 80vh;
-	padding: 36rpx;
-	background: #fff;
-	border-radius: 24rpx;
+.sheet {
+	width: 100%;
+	padding: 32rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
+	background: #FFFFFF;
+	border-radius: 24rpx 24rpx 0 0;
+	box-sizing: border-box;
 
 	&__title {
-		font-size: 32rpx;
-		font-weight: 700;
-		color: $gold-ink-900;
+		display: block;
 		text-align: center;
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #2B2B2B;
 	}
 
 	&__body {
-		max-height: 50vh;
-		margin-top: 20rpx;
+		max-height: 60vh;
+		margin-top: 24rpx;
 	}
 
 	&__h {
 		display: block;
-		margin: 16rpx 0 8rpx;
-		font-size: 26rpx;
-		font-weight: 600;
-		color: $gold-ink-900;
+		margin-top: 20rpx;
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #2B2B2B;
+
+		&:first-child {
+			margin-top: 0;
+		}
 	}
 
 	&__p {
 		display: block;
-		margin-top: 8rpx;
-		font-size: 22rpx;
-		line-height: 34rpx;
-		color: $gold-ink-500;
+		margin-top: 14rpx;
+		font-size: 28rpx;
+		line-height: 1.75;
+		color: #2B2B2B;
 	}
 
 	&__agree {
 		display: flex;
 		align-items: center;
-		margin-top: 20rpx;
+		margin-top: 24rpx;
 	}
 
 	&__box {
-		width: 30rpx;
-		height: 30rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 32rpx;
+		height: 32rpx;
 		margin-right: 12rpx;
-		border: 2rpx solid $gold-ink-300;
+		border: 2rpx solid #CFCCC5;
 		border-radius: 6rpx;
+		box-sizing: border-box;
 
 		&.is-on {
-			border-color: $gold-600;
-			background: $gold-600;
+			border-color: #D9A133;
+			background: #D9A133;
 		}
 	}
 
-	&__agree-text {
+	&__tick {
 		font-size: 22rpx;
-		color: $gold-ink-500;
+		font-weight: 700;
+		color: #FFFFFF;
+	}
+
+	&__agree-text {
+		font-size: 26rpx;
+		color: #4A4A4A;
 	}
 
 	&__actions {
@@ -348,24 +443,28 @@ export default {
 	&__ghost,
 	&__primary {
 		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		height: 80rpx;
-		border-radius: $gold-radius-pill;
-		font-size: 28rpx;
+		height: 88rpx;
+		line-height: 88rpx;
+		text-align: center;
+		border-radius: 12rpx;
+		font-size: 30rpx;
 	}
 
 	&__ghost {
-		margin-right: 20rpx;
-		border: 2rpx solid $gold-line;
-		color: $gold-ink-500;
+		margin-right: 16rpx;
+		background: #F2F1EF;
+		color: #4A4A4A;
 	}
 
 	&__primary {
 		background: $gold-gradient;
-		color: #fff;
+		color: #352811;
 		font-weight: 600;
+
+		&.is-disabled {
+			background: #EBE8E2;
+			color: #B9B4AC;
+		}
 	}
 }
 </style>

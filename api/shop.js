@@ -3,7 +3,7 @@ import { withMock } from './request.js'
 const CATEGORIES = ['全部', '黄金饰品', '白银饰品', '翡翠饰品']
 
 export const PRODUCTS = [
-	{ id: 1, category: '黄金饰品', image: '/static/images/gold/products/shop1.jpg', title: '福禄足金套链吊坠', sold: 12, fav: 0, gram: '16g', price: 15518.88, labor: 100 },
+	{ id: 1, category: '黄金饰品', image: '/static/images/gold/products/shop1.jpg', title: '福禄足金套链吊坠', subtitle: '足金套链吊坠，福禄双全。', sold: 12, fav: 0, gram: '16g', unit: 764.98, price: 15518.88, labor: 100 },
 	{ id: 2, category: '黄金饰品', image: '/static/images/gold/products/shop2.jpg', title: '古法平安扣吊坠', sold: 12, fav: 0, gram: '18g', price: 17458.74, labor: 100 },
 	{ id: 3, category: '黄金饰品', image: '/static/images/gold/products/shop3.jpg', title: '吉祥如意金锁吊坠', sold: 7, fav: 0, gram: '20g', price: 19398.4, labor: 100 },
 	{ id: 4, category: '黄金饰品', image: '/static/images/gold/products/shop4.jpg', title: '福禄葫芦金饰', sold: 6, fav: 0, gram: '30g', price: 29097.6, labor: 100 },

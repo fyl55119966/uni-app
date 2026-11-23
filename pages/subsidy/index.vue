@@ -1,6 +1,7 @@
 <template>
 	<view class="page">
-		<nav-bar title="平台补贴" />
+		<nav-bar title="平台补贴" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
 		<view class="hero">
 			<text class="hero__label">剩余可抵扣补贴</text>
@@ -16,7 +17,6 @@
 				<text class="stats__label">已发放</text>
 				<text class="stats__value">¥{{ money(subsidy.amount) }}</text>
 			</view>
-			<view class="stats__split" />
 			<view class="stats__item">
 				<text class="stats__label">已抵扣</text>
 				<text class="stats__value">¥{{ money(subsidy.used) }}</text>
@@ -25,15 +25,7 @@
 
 		<view class="rules">
 			<text class="rules__title">使用规则</text>
-			<view v-for="(rule, i) in subsidy.rules" :key="i" class="rules__item">
-				<text class="rules__index">{{ i + 1 }}</text>
-				<text class="rules__text">{{ rule }}</text>
-			</view>
-			<text class="rules__expire">有效期至 {{ subsidy.expireAt }}，过期作废</text>
-		</view>
-
-		<view class="bar">
-			<view class="bar__btn" @click="use">去使用</view>
+			<text v-for="(rule, i) in subsidy.rules" :key="i" class="rules__text">{{ rule }}</text>
 		</view>
 	</view>
 </template>
@@ -53,9 +45,6 @@ export default {
 	methods: {
 		money(value) {
 			return Number(value || 0).toFixed(2)
-		},
-		use() {
-			uni.reLaunch({ url: '/pages/coins/index' })
 		}
 	}
 }
@@ -64,152 +53,101 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
-	background: $gold-cream-50;
+	padding: 24rpx 26rpx 60rpx;
+	background: #F6F5F2;
 }
 
 .hero {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	margin: 24rpx;
-	padding: 44rpx 32rpx;
-	background: $gold-gradient;
-	border-radius: $gold-radius-lg;
+	padding: 40rpx 30rpx 34rpx;
+	background: linear-gradient(150deg, #FFF7E3 0%, #FFFCF4 100%);
+	border-radius: 16rpx;
 
 	&__label {
-		font-size: 24rpx;
-		color: rgba(255, 255, 255, 0.85);
+		font-size: 26rpx;
+		color: #8A7A5C;
 	}
 
 	&__amount {
 		display: flex;
 		align-items: baseline;
-		margin-top: 10rpx;
-		color: #fff;
+		margin-top: 12rpx;
+		color: #A87820;
 	}
 
 	&__sign {
-		font-size: 32rpx;
+		font-size: 44rpx;
+		font-weight: 600;
 	}
 
 	&__num {
-		font-size: 76rpx;
-		font-weight: 800;
+		font-size: 84rpx;
+		font-weight: 700;
+		letter-spacing: 1rpx;
 	}
 
 	&__status {
-		margin-top: 10rpx;
-		padding: 4rpx 18rpx;
-		background: rgba(255, 255, 255, 0.22);
-		border-radius: $gold-radius-pill;
-		font-size: 22rpx;
-		color: #fff;
+		margin-top: 18rpx;
+		padding: 8rpx 26rpx;
+		background: #FFF4D9;
+		border: 1rpx solid #EBD9AE;
+		border-radius: 999rpx;
+		font-size: 24rpx;
+		color: #B8862B;
 	}
 }
 
 .stats {
 	display: flex;
-	align-items: center;
-	margin: 0 24rpx;
-	padding: 28rpx 0;
-	background: #fff;
-	border-radius: $gold-radius-lg;
+	margin-top: 18rpx;
 
 	&__item {
 		flex: 1;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
+		padding: 20rpx 22rpx 22rpx;
+		background: #FFFBF2;
+		border-radius: 16rpx;
+
+		& + & {
+			margin-left: 18rpx;
+		}
 	}
 
 	&__label {
-		font-size: 22rpx;
-		color: $gold-ink-400;
+		font-size: 24rpx;
+		line-height: 1.2;
+		color: #8A7A5C;
 	}
 
 	&__value {
+		display: block;
 		margin-top: 8rpx;
 		font-size: 32rpx;
+		line-height: 1.2;
 		font-weight: 700;
-		color: $gold-ink-900;
-	}
-
-	&__split {
-		width: 1rpx;
-		height: 56rpx;
-		background: $gold-line;
+		color: #A87820;
 	}
 }
 
 .rules {
-	margin: 24rpx;
-	padding: 28rpx;
+	margin-top: 18rpx;
+	padding: 24rpx 28rpx 30rpx;
 	background: #fff;
-	border-radius: $gold-radius-lg;
+	border-radius: 16rpx;
 
 	&__title {
-		font-size: 28rpx;
+		font-size: 32rpx;
 		font-weight: 700;
-		color: $gold-ink-900;
-	}
-
-	&__item {
-		display: flex;
-		margin-top: 18rpx;
-	}
-
-	&__index {
-		flex-shrink: 0;
-		width: 32rpx;
-		height: 32rpx;
-		margin-right: 12rpx;
-		border-radius: 50%;
-		background: $gold-100;
-		font-size: 20rpx;
-		line-height: 32rpx;
-		text-align: center;
-		color: $gold-600;
+		color: #2B2B2B;
 	}
 
 	&__text {
-		flex: 1;
-		font-size: 22rpx;
-		line-height: 36rpx;
-		color: $gold-ink-500;
-	}
-
-	&__expire {
 		display: block;
-		margin-top: 20rpx;
-		font-size: 20rpx;
-		color: $gold-ink-300;
-	}
-}
-
-.bar {
-	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	display: flex;
-	align-items: center;
-	height: calc(120rpx + env(safe-area-inset-bottom));
-	padding: 0 24rpx env(safe-area-inset-bottom);
-	background: #fff;
-	border-top: 1rpx solid $gold-line;
-
-	&__btn {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		height: 84rpx;
-		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
-		font-size: 30rpx;
-		font-weight: 600;
-		color: #fff;
+		margin-top: 16rpx;
+		font-size: 24rpx;
+		line-height: 34rpx;
+		color: #6F6A62;
 	}
 }
 </style>

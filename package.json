@@ -3,7 +3,11 @@
   "version": "1.0.0",
   "scripts": {
     "test": "node --test tests/price.test.js tests/auth.test.js tests/settle.test.js tests/orderState.test.js tests/recycle.test.js tests/withdraw.test.js",
-    "check": "node tools/check.mjs && node --test tests/price.test.js tests/auth.test.js tests/settle.test.js tests/orderState.test.js tests/recycle.test.js tests/withdraw.test.js"
+    "check": "node tools/compile-check.mjs && node tools/check.mjs && node --test tests/price.test.js tests/auth.test.js tests/settle.test.js tests/orderState.test.js tests/recycle.test.js tests/withdraw.test.js",
+    "shot": "node tools/shot.mjs"
   },
-  "dependencies": {}
+  "devDependencies": {
+    "sass": "^1.77.8",
+    "vue-template-compiler": "^2.7.16"
+  }
 }

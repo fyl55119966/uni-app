@@ -1,35 +1,56 @@
 <template>
 	<view class="page">
-		<nav-bar title="余额" />
+		<nav-bar title="余额" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
-		<view class="hero">
-			<text class="hero__label">账户余额（元）</text>
-			<text class="hero__num">{{ money(wallet.balance) }}</text>
-			<view class="hero__meta">
-				<text class="hero__meta-item">总金额 ¥{{ money(wallet.total) }}</text>
-				<text class="hero__meta-item">已提现 ¥{{ money(wallet.withdrawn) }}</text>
+		<view class="wallet">
+			<text class="wallet__label">账户余额（元）</text>
+			<text class="wallet__num">{{ money(wallet.balance) }}</text>
+			<view class="wallet__meta">
+				<text class="wallet__meta-item">总金额：¥{{ money(wallet.total) }}</text>
+				<text class="wallet__meta-item wallet__meta-item--right">已提现：¥{{ money(wallet.withdrawn) }}</text>
 			</view>
-			<view class="hero__actions">
-				<view class="hero__btn is-primary" @click="recharge">充值</view>
-				<view class="hero__btn" @click="withdraw">提现</view>
+			<view class="wallet__actions">
+				<view class="wallet__btn wallet__btn--pay" @click="recharge">
+					<image class="wallet__btn-ico" src="/static/icons/wal-pay.png" mode="aspectFit" />
+					<text class="wallet__btn-text">充值</text>
+				</view>
+				<view class="wallet__btn" @click="withdraw">
+					<image class="wallet__btn-ico" src="/static/icons/wal-coin.png" mode="aspectFit" />
+					<text class="wallet__btn-text">提现</text>
+				</view>
 			</view>
 		</view>
 
-		<view class="panel">
-			<view class="panel__head">
-				<text class="panel__title">交易明细</text>
-				<picker mode="date" :value="date" @change="onDate">
-					<text class="panel__date">{{ date }} ›</text>
-				</picker>
-			</view>
+		<view class="section">
+			<text class="section__title">交易明细</text>
 
-			<view class="filter">
-				<text class="filter__label">类型</text>
-				<view class="filter__chips">
-					<text v-for="item in types" :key="item.key" class="filter__chip" :class="{ 'is-active': type === item.key }"
-						@click="type = item.key">{{ item.label }}</text>
+			<view class="dates">
+				<view class="dates__box">
+					<picker mode="date" :value="startDate" @change="startDate = $event.detail.value">
+						<view class="dates__inner">
+							<text class="dates__text">{{ startDate }}</text>
+							<image class="dates__ico" src="/static/icons/ic-cal.png" mode="aspectFit" />
+						</view>
+					</picker>
+				</view>
+				<text class="dates__sep">至</text>
+				<view class="dates__box">
+					<picker mode="date" :value="endDate" @change="endDate = $event.detail.value">
+						<view class="dates__inner">
+							<text class="dates__text">{{ endDate }}</text>
+							<image class="dates__ico" src="/static/icons/ic-cal.png" mode="aspectFit" />
+						</view>
+					</picker>
 				</view>
 			</view>
+
+			<picker class="type" mode="selector" :range="typeLabels" :value="typeIndex" @change="onType">
+				<view class="type__inner">
+					<text class="type__text">类型：{{ typeLabels[typeIndex] }}</text>
+					<text class="type__caret">⌄</text>
+				</view>
+			</picker>
 
 			<view class="sum">
 				<text class="sum__item">收入 ¥{{ money(income) }}</text>
@@ -39,7 +60,7 @@
 			<view v-for="item in filtered" :key="item.id" class="tx">
 				<view class="tx__body">
 					<text class="tx__title">{{ item.title }}</text>
-					<text class="tx__time">{{ item.createdAt }}</text>
+					<text class="tx__time">{{ fmtTime(item.createdAt) }}</text>
 				</view>
 				<text class="tx__amount" :class="item.direction === 'out' ? 'is-out' : ''">
 					{{ item.direction === 'out' ? '-' : '+' }}¥{{ money(item.amount) }}
@@ -60,36 +81,51 @@ export default {
 	data() {
 		return {
 			wallet: { balance: 0, total: 0, withdrawn: 0, transactions: [] },
-			date: '2026-11-11',
-			type: 'all',
-			types: [
-				{ key: 'all', label: '全部' },
-				{ key: 'in', label: '收入' },
-				{ key: 'out', label: '支出' }
-			]
+			startDate: '2026-01-01',
+			endDate: '2026-11-23',
+			typeIndex: 0,
+			typeLabels: ['全部', '收入', '支出']
 		}
 	},
 	computed: {
+		typeKey() {
+			return ['all', 'in', 'out'][this.typeIndex]
+		},
 		filtered() {
-			if (this.type === 'all') return this.wallet.transactions
-			return this.wallet.transactions.filter((t) => t.direction === this.type)
+			const list = this.wallet.transactions || []
+			if (this.typeKey === 'all') return list
+			return list.filter((t) => t.direction === this.typeKey)
 		},
 		income() {
-			return this.filtered.filter((t) => t.direction === 'in' && t.status === 'success').reduce((s, t) => s + Number(t.amount), 0)
+			return this.filtered
+				.filter((t) => t.direction === 'in' && t.status === 'success')
+				.reduce((s, t) => s + Number(t.amount), 0)
 		},
 		outcome() {
-			return this.filtered.filter((t) => t.direction === 'out' && t.status === 'success').reduce((s, t) => s + Number(t.amount), 0)
+			return this.filtered
+				.filter((t) => t.direction === 'out' && t.status === 'success')
+				.reduce((s, t) => s + Number(t.amount), 0)
 		}
 	},
 	onShow() {
 		this.wallet = getWallet()
 	},
 	methods: {
+		fmtTime(value) {
+			const raw = String(value || '').trim()
+			if (!raw) return ''
+			const text = raw.replace('T', ' ').replace(/(?:Z|[+-]\d{2}:?\d{2})$/, '')
+			const matched = text.match(/(\d{4})-(\d{2})-(\d{2})\s*(\d{2})?(:\d{2})?(:\d{2})?/)
+			if (!matched) return text
+			const [, y, m, d, hh, mm, ss] = matched
+			return `${y}-${m}-${d} ${hh || '00'}:${(mm || ':00').slice(1)}:${(ss || ':00').slice(1)}`
+		},
+
 		money(value) {
 			return Number(value || 0).toFixed(2)
 		},
-		onDate(event) {
-			this.date = event.detail.value
+		onType(event) {
+			this.typeIndex = Number(event.detail.value)
 		},
 		recharge() {
 			uni.navigateTo({ url: '/pages/wallet/recharge/index' })
@@ -104,43 +140,48 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: 60rpx;
-	background: $gold-cream-50;
+	padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 }
 
-.hero {
-	margin: 24rpx;
-	padding: 40rpx 32rpx;
-	background: $gold-gradient;
-	border-radius: $gold-radius-lg;
+.wallet {
+	margin: 26rpx 26rpx 0;
+	padding: 34rpx 30rpx 24rpx;
+	background: #fff;
+	border: 1rpx solid #F0ECE1;
+	border-radius: 18rpx;
 
 	&__label {
 		font-size: 24rpx;
-		color: rgba(255, 255, 255, 0.85);
+		color: #8A857D;
 	}
 
 	&__num {
 		display: block;
-		margin-top: 10rpx;
+		margin-top: 6rpx;
 		font-size: 72rpx;
-		font-weight: 800;
-		color: #fff;
+		font-weight: 700;
+		line-height: 1.1;
+		color: #A87820;
 	}
 
 	&__meta {
 		display: flex;
-		margin-top: 12rpx;
+		margin-top: 16rpx;
 	}
 
 	&__meta-item {
-		margin-right: 28rpx;
-		font-size: 22rpx;
-		color: rgba(255, 255, 255, 0.85);
+		font-size: 24rpx;
+		color: #6F6A62;
+
+		&--right {
+			margin-left: auto;
+		}
 	}
 
 	&__actions {
 		display: flex;
-		margin-top: 32rpx;
+		margin-top: 38rpx;
 	}
 
 	&__btn {
@@ -148,98 +189,130 @@ export default {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		height: 76rpx;
+		height: 78rpx;
 		margin-right: 20rpx;
-		border: 2rpx solid rgba(255, 255, 255, 0.8);
-		border-radius: $gold-radius-pill;
-		font-size: 28rpx;
-		color: #fff;
-
-		&.is-primary {
-			background: #fff;
-			color: $gold-600;
-			font-weight: 600;
-		}
+		background: #FFFAF0;
+		border: 1rpx solid #EBD9AE;
+		border-radius: 12rpx;
 
 		&:last-child {
 			margin-right: 0;
 		}
 	}
+
+	&__btn-ico {
+		width: 34rpx;
+		height: 34rpx;
+		margin-right: 10rpx;
+	}
+
+	&__btn--pay &__btn-ico {
+		width: 38rpx;
+		height: 26rpx;
+	}
+
+	&__btn-text {
+		font-size: 28rpx;
+		color: #A87820;
+	}
 }
 
-.panel {
-	margin: 0 24rpx;
-	padding: 28rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
-
-	&__head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
+.section {
+	margin-top: 34rpx;
+	padding: 0 26rpx;
 
 	&__title {
-		font-size: 30rpx;
+		font-size: 34rpx;
 		font-weight: 700;
-		color: $gold-ink-900;
-	}
-
-	&__date {
-		font-size: 24rpx;
-		color: $gold-ink-400;
+		color: #2B2B2B;
 	}
 }
 
-.filter {
+.dates {
 	display: flex;
 	align-items: center;
 	margin-top: 20rpx;
 
-	&__label {
-		font-size: 24rpx;
-		color: $gold-ink-400;
+	&__box {
+		flex: 1;
+		height: 68rpx;
+		background: #fff;
+		border: 1rpx solid #E8E2D4;
+		border-radius: 10rpx;
 	}
 
-	&__chips {
+	&__inner {
 		display: flex;
-		margin-left: 20rpx;
+		align-items: center;
+		height: 68rpx;
+		padding: 0 16rpx;
 	}
 
-	&__chip {
-		margin-right: 14rpx;
-		padding: 6rpx 20rpx;
-		border-radius: $gold-radius-pill;
-		background: $gold-cream-50;
-		font-size: 22rpx;
-		color: $gold-ink-500;
+	&__text {
+		flex: 1;
+		font-size: 26rpx;
+		text-align: center;
+		color: #6F6A62;
+	}
 
-		&.is-active {
-			background: $gold-100;
-			color: $gold-600;
-		}
+	&__ico {
+		width: 26rpx;
+		height: 26rpx;
+		margin-left: 10rpx;
+	}
+
+	&__sep {
+		flex: none;
+		margin: 0 16rpx;
+		font-size: 26rpx;
+		color: #6F6A62;
+	}
+}
+
+.type {
+	display: block;
+	margin-top: 16rpx;
+	background: #fff;
+	border: 1rpx solid #E8E2D4;
+	border-radius: 10rpx;
+
+	&__inner {
+		display: flex;
+		align-items: center;
+		height: 68rpx;
+		padding: 0 16rpx;
+	}
+
+	&__text {
+		flex: 1;
+		font-size: 26rpx;
+		color: #6F6A62;
+	}
+
+	&__caret {
+		font-size: 24rpx;
+		color: #A9A49C;
 	}
 }
 
 .sum {
 	display: flex;
-	margin-top: 20rpx;
-	padding: 16rpx 0;
-	border-top: 1rpx solid $gold-line;
-	border-bottom: 1rpx solid $gold-line;
+	margin-top: 18rpx;
+	padding-bottom: 16rpx;
+	border-bottom: 1rpx solid #EFE7D6;
 
 	&__item {
-		margin-right: 32rpx;
-		font-size: 22rpx;
-		color: $gold-ink-400;
+		margin-right: 34rpx;
+		font-size: 24rpx;
+		color: #8A857D;
 	}
 }
 
 .tx {
 	display: flex;
 	align-items: center;
-	padding: 24rpx 0;
-	border-bottom: 1rpx solid $gold-line;
+	padding: 22rpx 0;
+	border-bottom: 1rpx solid #EFE7D6;
 
 	&:last-child {
 		border-bottom: 0;
@@ -252,23 +325,23 @@ export default {
 	}
 
 	&__title {
-		font-size: 26rpx;
-		color: $gold-ink-900;
+		font-size: 28rpx;
+		color: #2B2B2B;
 	}
 
 	&__time {
-		margin-top: 6rpx;
-		font-size: 20rpx;
-		color: $gold-ink-300;
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: #A9A49C;
 	}
 
 	&__amount {
 		font-size: 30rpx;
-		font-weight: 700;
-		color: $gold-600;
+		font-weight: 600;
+		color: #46BE9B;
 
 		&.is-out {
-			color: $gold-ink-900;
+			color: #2B2B2B;
 		}
 	}
 }
@@ -278,6 +351,6 @@ export default {
 	padding: 80rpx 0;
 	text-align: center;
 	font-size: 24rpx;
-	color: $gold-ink-300;
+	color: #A9A49C;
 }
 </style>

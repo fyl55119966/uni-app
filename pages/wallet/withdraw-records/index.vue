@@ -1,13 +1,18 @@
 <template>
 	<view class="page">
-		<nav-bar title="提现记录" />
+		<nav-bar title="提现记录" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
-		<scroll-view class="tabs" scroll-x :show-scrollbar="false">
+		<view class="tabs">
 			<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
 				@click="active = tab.key">{{ tab.label }}</view>
-		</scroll-view>
+		</view>
 
-		<view class="sync" @click="sync">同步提现状态</view>
+		<view class="sync-wrap">
+			<view class="sync" @click="sync">
+				<text class="sync__text">同步提现状态</text>
+			</view>
+		</view>
 
 		<view v-for="item in filtered" :key="item.id" class="card">
 			<view class="card__top">
@@ -17,20 +22,19 @@
 			<view class="line"><text class="line__label">提现银行卡</text><text class="line__value">尾号 {{ item.cardTail }}</text></view>
 			<view class="line"><text class="line__label">服务费</text><text class="line__value">¥{{ money(item.fee) }}</text></view>
 			<view class="line"><text class="line__label">到账金额</text><text class="line__value">¥{{ money(item.arrival) }}</text></view>
-			<view class="line"><text class="line__label">申请时间</text><text class="line__value">{{ formatTime(item.createdAt) }}</text></view>
+			<view class="line line--last"><text class="line__label">申请时间</text><text class="line__value">{{ formatTime(item.createdAt) }}</text></view>
 		</view>
 
-		<g-empty v-if="!filtered.length" text="暂无提现记录" desc="提现后可在这里查看审核与到账进度" />
+		<text v-if="!filtered.length" class="empty">暂无提现记录</text>
 	</view>
 </template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import gEmpty from '@/components/g-empty/index.vue'
 import { getWithdrawals, syncWithdrawals } from '@/api/withdraw.js'
 
 export default {
-	components: { navBar, gEmpty },
+	components: { navBar },
 	data() {
 		return {
 			active: 'all',
@@ -62,7 +66,7 @@ export default {
 		formatTime(ts) {
 			const d = new Date(ts)
 			const p = (n) => String(n).padStart(2, '0')
-			return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+			return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 		},
 		sync() {
 			const before = this.list.filter((w) => w.status === 'reviewing').length
@@ -76,80 +80,120 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: 40rpx;
-	background: $gold-cream-50;
+	padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 }
 
 .tabs {
 	display: flex;
-	box-sizing: border-box;
-	white-space: nowrap;
-	padding: 0 20rpx;
-	background: #fff;
+	align-items: center;
+	padding: 22rpx 26rpx 0;
 
 	&__item {
-		display: inline-block;
-		padding: 22rpx 26rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 60rpx;
+		margin-right: 20rpx;
+		padding: 0 30rpx;
+		background: #fff;
+		border: 1rpx solid #EDEAE3;
+		border-radius: 999rpx;
 		font-size: 26rpx;
-		color: $gold-ink-500;
+		color: #6F6A62;
 
 		&.is-active {
-			color: $gold-600;
-			font-weight: 700;
-			border-bottom: 4rpx solid $gold-600;
+			background: #FBF3E2;
+			border-color: #E3C88F;
+			color: #B8862B;
+			font-weight: 600;
 		}
 	}
 }
 
+.sync-wrap {
+	display: flex;
+	justify-content: flex-end;
+	padding: 20rpx 26rpx 0;
+}
+
 .sync {
-	padding: 20rpx 30rpx;
+	display: flex;
+	align-items: center;
+	height: 68rpx;
+	padding: 0 28rpx;
+	background: #FBF3E2;
+	border: 1rpx solid #E9D5AA;
+	border-radius: 12rpx;
+
+	&__text {
+		font-size: 26rpx;
+		color: #B8862B;
+	}
+}
+
+.empty {
+	display: block;
+	margin-top: 220rpx;
 	font-size: 24rpx;
-	color: $gold-600;
-	text-align: right;
+	color: #A9A49C;
+	text-align: center;
 }
 
 .card {
-	margin: 0 24rpx 20rpx;
-	padding: 24rpx 28rpx;
+	margin: 20rpx 26rpx 0;
+	padding: 0 26rpx;
 	background: #fff;
-	border-radius: $gold-radius-lg;
+	border: 1rpx solid #F0ECE1;
+	border-radius: 18rpx;
 
 	&__top {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding-bottom: 14rpx;
+		height: 88rpx;
+		border-bottom: 1rpx solid #F3EFE9;
 	}
 
 	&__amount {
-		font-size: 36rpx;
-		font-weight: 700;
-		color: $gold-ink-900;
+		font-size: 30rpx;
+		font-weight: 600;
+		color: #2B2B2B;
 	}
 
 	&__status {
 		font-size: 24rpx;
-		color: $gold-600;
+		color: #B8862B;
+
+		&.is-paid {
+			color: #46BE9B;
+		}
 
 		&.is-failed {
-			color: $gold-danger;
+			color: #C0504D;
 		}
 	}
 }
 
 .line {
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
-	padding: 8rpx 0;
+	height: 68rpx;
+	border-bottom: 1rpx solid #F3EFE9;
+
+	&--last {
+		border-bottom: 0;
+	}
 
 	&__label {
-		font-size: 22rpx;
-		color: $gold-ink-400;
+		font-size: 24rpx;
+		color: #8A857D;
 	}
 
 	&__value {
-		font-size: 22rpx;
-		color: $gold-ink-800;
+		font-size: 24rpx;
+		color: #4D4841;
 	}
 }
 </style>

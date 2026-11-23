@@ -1,35 +1,33 @@
 <template>
 	<view class="page">
-		<nav-bar title="申请开票" />
+		<nav-bar title="申请开票" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
 		<view class="card">
 			<view class="row" @click="pick">
 				<text class="row__label">选择已完成订单</text>
 				<text class="row__value" :class="{ 'is-empty': !selected }">{{ selected ? selected.title : '未选择' }}</text>
-				<text class="row__arrow">›</text>
 			</view>
+			<view class="hr" />
 			<text class="note">这里只提交订单信息，发票内容由客服在管理台核对，页面不展示抬头、税号、邮箱或发票号码。</text>
 		</view>
 
-		<view v-if="orders.length" class="orders">
-			<view v-for="item in orders" :key="item.orderNo" class="order-row" :class="{ 'is-on': selected && selected.orderNo === item.orderNo }"
-				@click="selected = item">
-				<view class="order-row__body">
-					<text class="order-row__title">{{ item.title }}</text>
-					<text class="order-row__no">{{ item.orderNo }} · {{ formatTime(item.createdAt) }}</text>
-				</view>
-				<text class="order-row__amount">¥{{ money(item.total) }}</text>
-				<view class="order-row__radio" :class="{ 'is-on': selected && selected.orderNo === item.orderNo }" />
+		<view v-for="item in orders" :key="item.orderNo" class="order-row" :class="{ 'is-on': selected && selected.orderNo === item.orderNo }"
+			@click="selected = item">
+			<view class="order-row__body">
+				<text class="order-row__title">{{ item.title }}</text>
+				<text class="order-row__no">{{ item.orderNo }} · {{ formatTime(item.createdAt) }}</text>
 			</view>
+			<text class="order-row__amount">¥{{ money(item.total) }}</text>
+			<view class="order-row__radio" :class="{ 'is-on': selected && selected.orderNo === item.orderNo }" />
 		</view>
 
-		<view v-if="!orders.length" class="empty">
-			<text class="empty__text">暂无可申请开票的已完成订单</text>
+		<view v-if="!orders.length" class="card card--empty">
+			<text class="empty">暂无可以申请开票的已完成订单</text>
 		</view>
 
-		<view v-if="selected" class="summary">
+		<view v-if="selected" class="card">
 			<view class="line"><text class="line__label">订单号</text><text class="line__value">{{ selected.orderNo }}</text></view>
-			<view class="line"><text class="line__label">商品</text><text class="line__value">{{ selected.title }}</text></view>
 			<view class="line"><text class="line__label">开票金额</text><text class="line__value is-on">¥{{ money(selected.total) }}</text></view>
 		</view>
 
@@ -56,7 +54,7 @@ export default {
 			this.orders = await eligibleOrders()
 		},
 		pick() {
-			if (!this.orders.length) return uni.showToast({ title: '暂无可开票订单', icon: 'none' })
+			if (!this.orders.length) return
 			uni.showActionSheet({
 				itemList: this.orders.map((o) => `${o.title} ¥${this.money(o.total)}`),
 				success: (res) => {
@@ -73,7 +71,7 @@ export default {
 			return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 		},
 		async submit() {
-			if (!this.selected) return uni.showToast({ title: '请选择订单', icon: 'none' })
+			if (!this.selected) return
 			try {
 				await applyInvoice(this.selected.orderNo)
 				uni.showToast({ title: '已提交开票申请', icon: 'success' })
@@ -87,22 +85,77 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-.orders {
-	margin-top: 24rpx;
-	padding: 0 28rpx;
+.page {
+	min-height: 100vh;
+	padding: 24rpx 26rpx calc(180rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
+}
+
+.card {
+	padding: 0 28rpx 24rpx;
 	background: #fff;
-	border-radius: $gold-radius-lg;
+	border-radius: 18rpx;
+
+	& + & {
+		margin-top: 20rpx;
+	}
+
+	&--empty {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 84rpx;
+		padding: 0;
+	}
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	height: 88rpx;
+
+	&__label {
+		font-size: 28rpx;
+		color: #2B2B2B;
+	}
+
+	&__value {
+		flex: 1;
+		font-size: 26rpx;
+		color: #2B2B2B;
+		text-align: right;
+
+		&.is-empty {
+			color: #A9A49C;
+		}
+	}
+}
+
+.hr {
+	height: 1rpx;
+	background: #F3EFE9;
+}
+
+.note {
+	display: block;
+	padding-top: 16rpx;
+	font-size: 24rpx;
+	line-height: 38rpx;
+	color: #8A857D;
+}
+
+.empty {
+	font-size: 24rpx;
+	color: #A9A49C;
 }
 
 .order-row {
 	display: flex;
 	align-items: center;
-	padding: 24rpx 0;
-	border-bottom: 1rpx solid $gold-line;
-
-	&:last-child {
-		border-bottom: 0;
-	}
+	margin-top: 20rpx;
+	padding: 24rpx 28rpx;
+	background: #fff;
+	border-radius: 18rpx;
 
 	&__body {
 		flex: 1;
@@ -140,76 +193,6 @@ export default {
 	}
 }
 
-.page {
-	min-height: 100vh;
-	padding: 24rpx 24rpx calc(180rpx + env(safe-area-inset-bottom));
-	background: $gold-cream-50;
-}
-
-.card {
-	padding: 0 28rpx 24rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
-}
-
-.row {
-	display: flex;
-	align-items: center;
-	min-height: 100rpx;
-	border-bottom: 1rpx solid $gold-line;
-
-	&__label {
-		font-size: 26rpx;
-		color: $gold-ink-800;
-	}
-
-	&__value {
-		flex: 1;
-		font-size: 26rpx;
-		color: $gold-ink-900;
-		text-align: right;
-
-		&.is-empty {
-			color: $gold-ink-300;
-		}
-	}
-
-	&__arrow {
-		margin-left: 10rpx;
-		color: $gold-ink-300;
-	}
-}
-
-.note {
-	display: block;
-	margin-top: 18rpx;
-	font-size: 22rpx;
-	line-height: 34rpx;
-	color: $gold-ink-400;
-}
-
-.empty {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	height: 160rpx;
-	margin-top: 24rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
-
-	&__text {
-		font-size: 24rpx;
-		color: $gold-ink-300;
-	}
-}
-
-.summary {
-	margin-top: 24rpx;
-	padding: 20rpx 28rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
-}
-
 .line {
 	display: flex;
 	justify-content: space-between;
@@ -236,27 +219,23 @@ export default {
 	left: 0;
 	right: 0;
 	bottom: 0;
-	display: flex;
-	align-items: center;
-	height: calc(120rpx + env(safe-area-inset-bottom));
-	padding: 0 24rpx env(safe-area-inset-bottom);
-	background: #fff;
-	border-top: 1rpx solid $gold-line;
+	padding: 14rpx 26rpx calc(20rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 
 	&__btn {
-		flex: 1;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		height: 84rpx;
+		height: 88rpx;
 		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
-		font-size: 30rpx;
+		border-radius: 12rpx;
+		font-size: 32rpx;
 		font-weight: 600;
-		color: #fff;
+		color: #352811;
 
 		&.is-disabled {
-			opacity: 0.5;
+			background: #E9E5DC;
+			color: #B7B3AC;
 		}
 	}
 }

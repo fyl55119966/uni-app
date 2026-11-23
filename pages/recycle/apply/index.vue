@@ -1,154 +1,305 @@
 <template>
 	<view class="page">
-		<nav-bar title="回收申请" />
+		<view class="navwrap">
+			<nav-bar title="回收申请" back-icon="/static/icons/ic-back-dark.png" bg="#FFFAF0" />
+		</view>
 
 		<view class="steps">
-			<view v-for="(item, i) in steps" :key="item" class="step">
-				<view class="step__dot" :class="{ 'is-on': i === 0 }">{{ i + 1 }}</view>
-				<text class="step__text">{{ item }}</text>
+			<view v-for="(item, i) in steps" :key="item.label" class="steps__item">
+				<image class="steps__icon" :src="item.icon" mode="aspectFit" />
+				<text class="steps__label">{{ item.label }}</text>
+				<text v-if="i < steps.length - 1" class="steps__arrow">›</text>
 			</view>
 		</view>
 
 		<view class="chart">
-			<view class="chart__tabs">
-				<text v-for="(item, i) in periods" :key="item" class="chart__tab" :class="{ 'is-on': i === 0 }">{{ item }}</text>
+			<view class="periods">
+				<view v-for="item in periods" :key="item.key" class="periods__item"
+					:class="{ 'is-on': period === item.key }" @click="selectPeriod(item.key)">{{ item.label }}</view>
 			</view>
-			<image class="chart__img" src="/static/images/gold/coin-chart.png" mode="widthFix" />
+			<view class="chart__head">
+				<text class="chart__time">{{ clock }}</text>
+				<text class="chart__price">¥{{ live.toFixed(2) }}</text>
+			</view>
+			<coin-chart :points="chart.points" :x-labels="axisLabels" :height="420" :interactive="true"
+				:snap-to-labels="period !== 'today'" :time-labels="tipTimes" />
 		</view>
 
 		<view class="form">
-			<view class="row">
-				<text class="row__label">商品名称</text>
-				<picker class="row__value" :range="products" range-key="label" @change="onProduct">
-					<text>{{ products[productIndex].label }}</text>
-				</picker>
-			</view>
-			<view class="row">
-				<text class="row__label">克重（克）</text>
-				<input v-model="gram" class="row__input" type="digit" placeholder="请输入克重" />
-			</view>
-			<view class="row">
-				<text class="row__label">数量（件）</text>
-				<input v-model="quantity" class="row__input" type="number" placeholder="1" />
-			</view>
-			<view class="row">
-				<text class="row__label">成色</text>
-				<picker class="row__value" :range="form.grades" @change="gradeIndex = Number($event.detail.value)">
-					<text>{{ form.grades[gradeIndex] }}</text>
-				</picker>
-			</view>
-			<view class="row">
-				<text class="row__label">交货方式</text>
-				<view class="segment">
-					<text class="segment__item" :class="{ 'is-on': mode === 'ship' }" @click="mode = 'ship'">快递寄送</text>
-					<text class="segment__item" :class="{ 'is-on': mode === 'store' }" @click="mode = 'store'">到店交货</text>
+			<view class="row" @click="openPicker">
+				<text class="row__label">商品名称:</text>
+				<view class="row__value">
+					<text class="row__strong">{{ product ? product.label : '选择商品' }}</text>
+					<text class="row__chev">›</text>
 				</view>
 			</view>
-			<view v-if="mode === 'ship'" class="row">
-				<text class="row__label">寄回地址</text>
-				<picker class="row__value" :range="addressLabels" @change="addressIndex = Number($event.detail.value)">
-					<text>{{ addressLabels[addressIndex] }}</text>
-				</picker>
+			<view class="row">
+				<text class="row__label">数量（件）：</text>
+				<view class="stepper">
+					<view class="stepper__btn" :class="{ 'is-off': quantity <= 1 }" @click="dec">−</view>
+					<text class="stepper__num">{{ quantity }}</text>
+					<view class="stepper__btn is-plus" @click="inc">+</view>
+				</view>
 			</view>
-			<view v-else class="row">
-				<text class="row__label">交货门店</text>
-				<picker class="row__value" :range="storeLabels" @change="storeIndex = Number($event.detail.value)">
-					<text>{{ storeLabels[storeIndex] }}</text>
-				</picker>
+			<view class="row">
+				<text class="row__label">商品数量:</text>
+				<text class="row__strong">{{ weight }}g</text>
+			</view>
+			<view class="row row--stack">
+				<view class="row__top">
+					<text class="row__label">回收单价:</text>
+					<text class="row__strong">¥{{ unitPrice.toFixed(2) }}/克</text>
+				</view>
+				<text class="row__sub">实时金价 ¥{{ live.toFixed(2) }} − ¥0.5</text>
+			</view>
+			<view class="row row--stack">
+				<view class="row__top">
+					<text class="row__label">结算总额:</text>
+					<text class="row__strong">¥{{ total.toFixed(2) }}</text>
+				</view>
+				<text class="row__sub">回收单价 × 商品数量</text>
+			</view>
+			<view class="row row--stack">
+				<view class="row__top">
+					<text class="row__label">保证金（10%）:</text>
+					<text class="row__strong">¥{{ deposit.toFixed(2) }}</text>
+				</view>
+				<text class="row__sub">结算总额 × 10%，寄货前缴纳</text>
 			</view>
 		</view>
 
-		<view class="quote">
-			<view class="quote__row">
-				<text class="quote__label">回收单价</text>
-				<text class="quote__value">¥{{ quote.price.toFixed(2) }}/克</text>
-			</view>
-			<view class="quote__row">
-				<text class="quote__label">结算总额</text>
-				<text class="quote__value">¥{{ quote.total.toFixed(2) }}</text>
-			</view>
-			<view class="quote__row">
-				<text class="quote__label">保证金（10%）</text>
-				<text class="quote__value is-strong">¥{{ quote.deposit.toFixed(2) }}</text>
-			</view>
-			<text class="quote__note">回收价 = 实时金价 − ¥0.5/克，随金价实时变化；预约后按约定价结算。保证金寄货前缴纳，验收完成后随结算款一并退回余额。</text>
-		</view>
+		<text class="note">回收价 = 实时金价 − ¥0.5/克，随金价实时变化；预约后按约定价结算。</text>
 
-		<view class="agree" @click="agreed = !agreed">
-			<view class="agree__box" :class="{ 'is-on': agreed }" />
-			<text class="agree__text">阅读并签署</text>
-			<text class="agree__link" @click.stop="openContract">《投资金条回收电子合同》</text>
-		</view>
-
-		<view class="bar">
-			<view class="bar__sum">
-				<text class="bar__label">保证金</text>
-				<text class="bar__num">¥{{ quote.deposit.toFixed(2) }}</text>
+		<view class="footbar">
+			<view v-if="shortfall > 0" class="footbar__tip">
+				<text>余额不足，还需充值 ¥{{ shortfall.toFixed(2) }}（当前余额 ¥{{ balance.toFixed(2) }}）</text>
 			</view>
-			<view class="bar__btn" @click="submit">立即预约</view>
+			<view class="agree" @click="agreed = !agreed">
+				<view class="agree__box" :class="{ 'is-on': agreed }" />
+				<text class="agree__text">阅读并签署</text>
+				<text class="agree__link" @click.stop="openContract">《投资金条回收电子合同》</text>
+			</view>
+			<view class="submit" @click="submit">{{ shortfall > 0 ? '余额不足，去充值' : '立即预约' }}</view>
+		</view>
+		<view v-if="pickerVisible" class="picker-mask" @click="closePicker" />
+
+		<view v-if="pickerVisible" class="picker">
+			<view class="picker__handle" />
+			<text class="picker__title">选择回收商品</text>
+			<text class="picker__sub">选择常用商品，或在列表底部手动输入克重</text>
+			<scroll-view scroll-y class="picker__list">
+				<view v-for="item in products" :key="item.gram" class="picker__row" @click="pickGram = item.gram">
+					<view class="picker__radio" :class="{ 'is-on': pickGram === item.gram }" />
+					<image class="picker__thumb" :src="item.image" mode="aspectFill" />
+					<view class="picker__body">
+						<text class="picker__name">实物黄金</text>
+						<text class="picker__gram">克重：<text class="picker__gram-num">{{ item.gram }}g</text></text>
+					</view>
+					<text class="picker__dep">10%定金：<text class="picker__dep-num">¥{{ money(unitPrice * item.gram * 0.1) }}</text></text>
+				</view>
+				<view class="picker__row is-custom" @click="pickGram = 'custom'">
+					<view class="picker__radio" :class="{ 'is-on': pickGram === 'custom' }" />
+					<view class="picker__body">
+						<text class="picker__name">自定义克重</text>
+						<text class="picker__gram">没有对应商品时，可直接输入实际克重</text>
+					</view>
+					<view class="picker__input">
+						<input v-model="customGram" type="digit" placeholder="0.0" placeholder-class="picker__ph" />
+						<text class="picker__unit">g</text>
+					</view>
+				</view>
+			</scroll-view>
+			<view class="picker__actions">
+				<view class="picker__btn" @click="closePicker">关闭</view>
+				<view class="picker__btn is-main" @click="confirmProduct">确认选择</view>
+			</view>
 		</view>
 	</view>
 </template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { getRecycleForm, createRecycle } from '@/api/recycle.js'
-import { hasRealname } from '@/utils/guard.js'
-import { recycleQuote } from '@/utils/recycle.js'
-import { requireLogin } from '@/utils/guard.js'
+import { requireLogin, hasRealname } from '@/utils/guard.js'
+import { createRecycle } from '@/api/recycle.js'
+import coinChart from '@/components/coin-chart/index.vue'
+import { getCoinChart } from '@/api/coins.js'
+import { getMine } from '@/api/mine.js'
+
+const PRODUCTS = [
+	{ label: '实物黄金 1g', gram: 1, image: '/static/images/gold/recycle-1g.png' },
+	{ label: '实物黄金 5g', gram: 5, image: '/static/images/gold/recycle-5g.png' },
+	{ label: '实物黄金 15g', gram: 15, image: '/static/images/gold/recycle-15g.png' },
+	{ label: '实物黄金 30g', gram: 30, image: '/static/images/gold/recycle-30g.png' },
+	{ label: '实物黄金 100g', gram: 100, image: '/static/images/gold/recycle-100g.png' }
+]
 
 export default {
-	components: { navBar },
+	components: { navBar, coinChart },
 	data() {
 		return {
-			steps: ['选择商品', '缴纳保证金', '寄货验货', '交收结算'],
-			periods: ['今日', '近5日', '近7日', '近30日'],
-			products: [
-				{ label: '1g 投资金条', gram: 1 },
-				{ label: '5g 投资金条', gram: 5 },
-				{ label: '15g 投资金条', gram: 15 },
-				{ label: '30g 投资金条', gram: 30 },
-				{ label: '100g 投资金条', gram: 100 }
+			steps: [
+				{ label: '选择商品', icon: '/static/icons/rcy-pick.png' },
+				{ label: '缴纳保证金', icon: '/static/icons/rcy-deposit.png' },
+				{ label: '寄客验货交收', icon: '/static/icons/rcy-ship.png' },
+				{ label: '以约定价结算', icon: '/static/icons/rcy-settle.png' }
 			],
-			productIndex: 3,
-			gram: 30,
+			periods: [
+				{ key: 'today', label: '今日' },
+				{ key: '5d', label: '近5日' },
+				{ key: '7d', label: '近7日' },
+				{ key: '30d', label: '近30日' }
+			],
+			period: 'today',
+			chart: { points: [], xLabels: [], latest: { time: '--', price: 0 } },
+			axisLabels: [],
+			tipTimes: [],
+			clock: '',
+			live: 781.37,
+			balance: 0,
+			product: null,
+			products: PRODUCTS,
+			pickerVisible: false,
+			pickGram: 30,
+			customGram: '',
 			quantity: 1,
-			gradeIndex: 0,
-			mode: 'ship',
-			addressIndex: 0,
-			storeIndex: 0,
 			agreed: false,
-			form: { stores: [], addresses: [], grades: ['99.9%', '99.99%'] }
+			series: []
 		}
 	},
 	computed: {
-		quote() {
-			return recycleQuote(this.gram, this.quantity)
+		shortfall() {
+			const need = Number(this.deposit || 0)
+			const rest = Number(this.balance || 0)
+			return need > rest ? need - rest : 0
 		},
-		addressLabels() {
-			return (this.form.addresses || []).map((a) => `${a.name} ${a.region}`)
+		unitPrice() {
+			return Math.max(0, this.live - 0.5)
 		},
-		storeLabels() {
-			return (this.form.stores || []).map((s) => s.name)
+		weight() {
+			if (!this.product) return 0
+			return this.product.gram * this.quantity
+		},
+		total() {
+			return this.unitPrice * this.weight
+		},
+		deposit() {
+			return this.total * 0.1
 		}
 	},
 	onShow() {
+			this.loadBalance()
+
 		if (!requireLogin('/pages/recycle/apply/index')) return
-		this.load()
-		if (uni.getStorageSync('gold_contract_signed')) this.agreed = true
+	},
+	onReady() {
+		this.tickClock()
+		this._clockTimer = setInterval(() => this.tickClock(), 1000)
+		this.loadChart()
+		this._refresh = setInterval(() => this.loadChart(), 30000)
+	},
+	onUnload() {
+		clearInterval(this._refresh)
+		clearInterval(this._clockTimer)
 	},
 	methods: {
-		async load() {
-			this.form = await getRecycleForm()
+		tickClock() {
+			const now = new Date()
+			const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
+			this.clock = `${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
 		},
-		onProduct(e) {
-			this.productIndex = Number(e.detail.value)
-			this.gram = this.products[this.productIndex].gram
+		async loadBalance() {
+			try {
+				const res = await getMine()
+				const info = (res && res.user) || res || {}
+				this.balance = Number(info.balance || 0)
+			} catch (e) {
+				this.balance = 0
+			}
+		},
+		async loadChart() {
+			const chart = await getCoinChart({ period: this.period })
+			this.chart = chart
+			this.live = chart.latest.price || this.live
+			this.tipTimes = this.buildTipTimes(chart)
+			this.axisLabels = this.buildAxisLabels()
+		},
+		buildAxisLabels() {
+			const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
+			const now = new Date()
+			if (this.period === 'today') {
+				return ['00:00', '03:00', '06:00', '09:00', '12:00', `${pad(now.getHours())}:${pad(now.getMinutes())}`]
+			}
+			const count = 6
+			const days = this.period === '5d' ? 5 : this.period === '7d' ? 7 : 30
+			return new Array(count).fill(0).map((_, i) => {
+				const t = new Date(now.getTime() - ((days * (count - 1 - i)) / (count - 1)) * 86400000)
+				return `${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
+			})
+		},
+				buildTipTimes(chart) {
+			const count = (chart.points || []).length
+			const now = new Date()
+			const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
+			if (this.period === 'today') {
+				const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+				const span = now.getTime() - start
+				return new Array(count).fill(0).map((_, i) => {
+					const t = new Date(start + (span * i) / Math.max(1, count - 1))
+					return `${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`
+				})
+			}
+			const days = this.period === '5d' ? 5 : this.period === '7d' ? 7 : 30
+			return new Array(count).fill(0).map((_, i) => {
+				const t = new Date(now.getTime() - ((days - 1) * (count - 1 - i) * 86400000) / Math.max(1, count - 1))
+				return `${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
+			})
+		},
+		selectPeriod(key) {
+			if (this.period === key) return
+			this.period = key
+			this.loadChart()
+		},
+		openPicker() {
+			this.pickerVisible = true
+			this.pickGram = this.product ? this.product.gram : 30
+			this.customGram = this.product && this.product.custom ? String(this.product.gram) : ''
+		},
+		closePicker() {
+			this.pickerVisible = false
+		},
+		confirmProduct() {
+			if (this.pickGram === 'custom') {
+				const weight = Number(this.customGram)
+				if (!weight || weight <= 0) {
+					return uni.showToast({ title: '请输入克重', icon: 'none' })
+				}
+				this.product = { label: `自定义 ${weight}g`, gram: weight, custom: true }
+			} else {
+				this.product = this.products.find((item) => item.gram === this.pickGram) || null
+			}
+			this.pickerVisible = false
+		},
+		money(value) {
+			return Number(value || 0).toFixed(2)
+		},
+		inc() {
+			this.quantity += 1
+		},
+		dec() {
+			if (this.quantity > 1) this.quantity -= 1
 		},
 		openContract() {
 			uni.navigateTo({ url: '/pages/recycle/contract/index' })
 		},
 		async submit() {
+			if (!this.product) {
+				uni.showToast({ title: '请先选择回收商品', icon: 'none' })
+				this.openPicker()
+				return
+			}
+			if (this.shortfall > 0) {
+				return uni.navigateTo({ url: '/pages/wallet/recharge/index' })
+			}
 			if (!hasRealname()) {
 				return uni.showModal({
 					title: '需要实名认证',
@@ -160,27 +311,15 @@ export default {
 				})
 			}
 			if (!this.agreed) return uni.showToast({ title: '请先阅读并签署回收合同', icon: 'none' })
-			if (!(Number(this.gram) > 0)) return uni.showToast({ title: '请输入克重', icon: 'none' })
-			if (!(Number(this.quantity) > 0)) return uni.showToast({ title: '请输入数量', icon: 'none' })
-			if (this.mode === 'ship' && !this.form.addresses.length) {
-				return uni.showToast({ title: '请先添加寄回地址', icon: 'none' })
-			}
-			if (this.mode === 'store' && !this.form.stores.length) {
-				return uni.showToast({ title: '暂无可用门店', icon: 'none' })
-			}
-			const address = this.form.addresses[this.addressIndex] || {}
-			const store = this.form.stores[this.storeIndex] || {}
 			const recycle = await createRecycle({
 				type: 'bar',
-				gram: Number(this.gram),
-				quantity: Number(this.quantity),
-				grade: this.form.grades[this.gradeIndex],
-				mode: this.mode,
-				addressId: this.mode === 'ship' ? address.id : '',
-				storeId: this.mode === 'store' ? store.id : '',
-				price: this.quote.price,
-				total: this.quote.total,
-				deposit: this.quote.deposit
+				gram: this.product.gram,
+				quantity: this.quantity,
+				grade: '99.99%',
+				mode: 'ship',
+				price: this.unitPrice,
+				total: this.total,
+				deposit: this.deposit
 			})
 			uni.showToast({ title: '预约成功', icon: 'success' })
 			setTimeout(() => {
@@ -194,170 +333,244 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.navwrap {
+	margin: 0 -24rpx;
+}
+
 .page {
 	min-height: 100vh;
-	padding-bottom: calc(200rpx + env(safe-area-inset-bottom));
-	background: $gold-cream-50;
+	padding: 0 24rpx calc(300rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 }
 
 .steps {
+	margin-top: 18rpx;
 	display: flex;
-	justify-content: space-between;
-	padding: 24rpx 32rpx;
+	align-items: flex-start;
+	padding: 24rpx 8rpx;
+	background: #FFFFFF;
+	border-radius: 16rpx;
 
-	&__dot {
-		width: 36rpx;
-		height: 36rpx;
-		margin: 0 auto 8rpx;
-		border-radius: 50%;
-		background: $gold-200;
-		font-size: 20rpx;
-		line-height: 36rpx;
-		color: #fff;
-		text-align: center;
-
-		&.is-on {
-			background: $gold-600;
-		}
+	&__item {
+		position: relative;
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
 	}
 
-	&__text {
-		font-size: 20rpx;
-		color: $gold-ink-400;
+	&__icon {
+		width: 56rpx;
+		height: 56rpx;
+	}
+
+	&__label {
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #4A4A4A;
+	}
+
+	&__arrow {
+		position: absolute;
+		right: -8rpx;
+		top: 12rpx;
+		font-size: 26rpx;
+		color: #D6D3CC;
+	}
+}
+
+
+.periods {
+	display: flex;
+
+	&__item {
+		flex: 1;
+		height: 60rpx;
+		line-height: 60rpx;
+		margin: 0 6rpx;
+		text-align: center;
+		border: 1rpx solid #EEECE7;
+		border-radius: 999rpx;
+		font-size: 26rpx;
+		color: #6B6B6B;
+
+		&:first-child {
+			margin-left: 0;
+		}
+
+		&:last-child {
+			margin-right: 0;
+		}
+
+		&.is-on {
+			background: #F6C64B;
+			border-color: #F6C64B;
+			color: #FFFFFF;
+			font-weight: 600;
+		}
 	}
 }
 
 .chart {
-	margin: 0 24rpx;
-	padding: 20rpx 24rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
+	margin-top: 20rpx;
+	padding: 20rpx 24rpx 12rpx;
+	background: #FFFFFF;
+	border-radius: 16rpx;
 
-	&__tabs {
+
+	&__head {
 		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-top: 20rpx;
 	}
 
-	&__tab {
-		margin-right: 36rpx;
-		font-size: 24rpx;
-		color: $gold-ink-400;
-
-		&.is-on {
-			color: $gold-ink-900;
-			font-weight: 700;
-		}
+	&__time {
+		font-size: 28rpx;
+		color: #8A8A8A;
 	}
 
-	&__img {
-		width: 100%;
-		margin-top: 12rpx;
+	&__price {
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #20996B;
 	}
+
 }
 
 .form {
-	margin: 24rpx;
-	padding: 0 28rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
+	margin-top: 20rpx;
+	padding: 0 24rpx;
+	background: #FFFFFF;
+	border-radius: 16rpx;
 }
 
 .row {
 	display: flex;
 	align-items: center;
-	min-height: 92rpx;
-	border-bottom: 1rpx solid $gold-line;
+	min-height: 96rpx;
+	border-bottom: 1rpx solid #F2F1ED;
 
 	&:last-child {
 		border-bottom: 0;
 	}
 
+	&--stack {
+		display: block;
+		padding: 20rpx 0;
+	}
+
+	&__top {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+	}
+
 	&__label {
-		width: 190rpx;
-		font-size: 26rpx;
-		color: $gold-ink-500;
+		flex: 1;
+		font-size: 28rpx;
+		color: #4A4A4A;
 	}
 
 	&__value {
-		flex: 1;
 		display: flex;
-		justify-content: flex-end;
-		font-size: 26rpx;
-		color: $gold-ink-900;
+		align-items: center;
 	}
 
-	&__input {
-		flex: 1;
-		font-size: 26rpx;
+	&__strong {
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #1F1F1F;
+	}
+
+	&__chev {
+		margin-left: 8rpx;
+		font-size: 30rpx;
+		color: #C7C4BD;
+	}
+
+	&__sub {
+		display: block;
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #9A9791;
 		text-align: right;
 	}
 }
 
-.segment {
+.stepper {
 	display: flex;
+	align-items: center;
 
-	&__item {
-		margin-left: 16rpx;
-		padding: 8rpx 20rpx;
-		border: 2rpx solid $gold-line;
-		border-radius: $gold-radius-pill;
-		font-size: 22rpx;
-		color: $gold-ink-500;
+	&__btn {
+		width: 56rpx;
+		height: 56rpx;
+		line-height: 56rpx;
+		text-align: center;
+		font-size: 34rpx;
+		color: #8A8A8A;
+		background: #F4F3EF;
+		border-radius: 10rpx;
 
-		&.is-on {
-			border-color: $gold-600;
-			background: $gold-100;
-			color: $gold-600;
+		&.is-plus {
+			background: #F6C64B;
+			color: #FFFFFF;
 		}
+
+		&.is-off {
+			color: #CFCCC5;
+		}
+	}
+
+	&__num {
+		width: 80rpx;
+		text-align: center;
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #1F1F1F;
 	}
 }
 
-.quote {
-	margin: 24rpx;
-	padding: 24rpx 28rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
+.note {
+	display: block;
+	margin: 20rpx 4rpx 0;
+	font-size: 24rpx;
+	line-height: 36rpx;
+	color: #9A9791;
+}
 
-	&__row {
+.footbar {
+	position: fixed;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 20;
+	padding: 12rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+	background: #FAF8F4;
+
+	&__tip {
 		display: flex;
-		justify-content: space-between;
-		padding: 8rpx 0;
-	}
-
-	&__label {
+		justify-content: center;
+		margin-bottom: 4rpx;
+		padding: 14rpx 20rpx;
+		border-radius: 10rpx;
+		background: #FDF0F0;
 		font-size: 24rpx;
-		color: $gold-ink-500;
-	}
-
-	&__value {
-		font-size: 24rpx;
-		color: $gold-ink-900;
-
-		&.is-strong {
-			font-size: 28rpx;
-			font-weight: 700;
-			color: $gold-600;
-		}
-	}
-
-	&__note {
-		display: block;
-		margin-top: 14rpx;
-		font-size: 20rpx;
-		line-height: 30rpx;
-		color: $gold-ink-300;
+		color: #E5484D;
 	}
 }
 
 .agree {
 	display: flex;
 	align-items: center;
-	margin: 24rpx 32rpx 0;
+	margin-top: 8rpx;
+	padding: 16rpx 0;
 
 	&__box {
 		width: 32rpx;
 		height: 32rpx;
-		margin-right: 12rpx;
-		border: 2rpx solid $gold-ink-300;
+		margin-right: 14rpx;
+		border: 2rpx solid #CFCCC5;
 		border-radius: 6rpx;
 
 		&.is-on {
@@ -367,57 +580,204 @@ export default {
 	}
 
 	&__text {
-		font-size: 24rpx;
-		color: $gold-ink-500;
+		font-size: 26rpx;
+		color: #444444;
 	}
 
 	&__link {
-		font-size: 24rpx;
-		color: $gold-600;
+		font-size: 26rpx;
+		color: #B07D18;
+		font-weight: 600;
+		text-decoration: underline;
 	}
 }
 
-.bar {
+.submit {
+	height: 96rpx;
+	line-height: 96rpx;
+	text-align: center;
+	font-size: 32rpx;
+	font-weight: 700;
+	color: #FFFFFF;
+	background: $gold-gradient;
+	border-radius: 999rpx;
+}
+
+.picker-mask {
+	position: fixed;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	background: rgba(0, 0, 0, 0.45);
+	z-index: 299;
+}
+
+.picker {
 	position: fixed;
 	left: 0;
 	right: 0;
 	bottom: 0;
-	display: flex;
-	align-items: center;
-	height: calc(120rpx + env(safe-area-inset-bottom));
-	padding: 0 24rpx env(safe-area-inset-bottom);
-	background: #fff;
-	border-top: 1rpx solid $gold-line;
+	z-index: 300;
+	padding: 0 24rpx calc(20rpx + env(safe-area-inset-bottom));
+	background: #FFFFFF;
+	border-radius: 24rpx 24rpx 0 0;
 
-	&__sum {
+	&__handle {
+		width: 72rpx;
+		height: 8rpx;
+		margin: 16rpx auto 0;
+		border-radius: 999rpx;
+		background: #E2E2E2;
+	}
+
+	&__title {
+		display: block;
+		margin-top: 20rpx;
+		text-align: center;
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #2B2B2B;
+	}
+
+	&__sub {
+		display: block;
+		margin-top: 8rpx;
+		text-align: center;
+		font-size: 24rpx;
+		color: #999999;
+	}
+
+	&__list {
+		max-height: 62vh;
+		margin-top: 16rpx;
+	}
+
+	&__row {
+		display: flex;
+		align-items: center;
+		padding: 20rpx 0;
+		border-bottom: 1rpx solid #F2F2F2;
+
+		&.is-custom {
+			border-bottom: 0;
+		}
+	}
+
+	&__radio {
+		flex: none;
+		width: 34rpx;
+		height: 34rpx;
+		margin-right: 20rpx;
+		border: 2rpx solid #D8D8D8;
+		border-radius: 50%;
+		box-sizing: border-box;
+
+		&.is-on {
+			border-color: #E9AB17;
+			background: radial-gradient(circle, #E9AB17 0 9rpx, transparent 9rpx);
+		}
+	}
+
+	&__thumb {
+		flex: none;
+		width: 96rpx;
+		height: 96rpx;
+		margin-right: 20rpx;
+		border-radius: 12rpx;
+	}
+
+	&__body {
 		flex: 1;
 		display: flex;
-		align-items: baseline;
+		flex-direction: column;
 	}
 
-	&__label {
+	&__name {
+		font-size: 30rpx;
+		font-weight: 600;
+		color: #2B2B2B;
+	}
+
+	&__gram {
+		margin-top: 6rpx;
 		font-size: 24rpx;
-		color: $gold-ink-500;
+		color: #8A8A8A;
 	}
 
-	&__num {
-		margin-left: 10rpx;
-		font-size: 36rpx;
-		font-weight: 800;
-		color: $gold-600;
+	&__dep {
+		flex: none;
+		margin-left: 16rpx;
+		font-size: 24rpx;
+		color: #8A8A8A;
+	}
+
+	&__dep-num {
+		color: #E5484D;
+		font-weight: 600;
+	}
+
+	&__gram-num {
+		font-weight: 700;
+		color: #5F5F5F;
+	}
+
+	&__input {
+		flex: none;
+		display: flex;
+		align-items: center;
+		width: 180rpx;
+		height: 68rpx;
+		padding: 0 14rpx;
+		border: 2rpx solid #E8D3A8;
+		border-radius: 10rpx;
+		box-sizing: border-box;
+
+		input {
+			flex: 1;
+			width: 100%;
+			text-align: right;
+			font-size: 32rpx;
+			font-weight: 700;
+			color: #8C8C8C;
+		}
+	}
+
+	&__ph {
+		color: #8C8C8C;
+		font-weight: 700;
+	}
+
+	&__unit {
+		margin-left: 6rpx;
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #9C7A2E;
+	}
+
+	&__actions {
+		display: flex;
+		margin-top: 20rpx;
 	}
 
 	&__btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 260rpx;
-		height: 84rpx;
-		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
+		flex: 1;
+		height: 88rpx;
+		line-height: 88rpx;
+		text-align: center;
+		border: 1rpx solid #E8D3A8;
+		border-radius: 12rpx;
 		font-size: 30rpx;
-		font-weight: 600;
-		color: #fff;
+		color: #A87820;
+
+		&.is-main {
+			margin-left: 20rpx;
+			border-color: transparent;
+			background: linear-gradient(180deg, #F8D27E 0%, #E9AB17 100%);
+			color: #FFFFFF;
+			font-weight: 600;
+		}
 	}
 }
+
 </style>

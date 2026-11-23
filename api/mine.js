@@ -26,12 +26,12 @@ const RECYCLES = [
 ]
 
 const MENUS = [
-	{ key: 'sell', label: '立即出售', icon: '/static/icons/m-camera.png' },
-	{ key: 'subsidy', label: '平台补贴', icon: '/static/icons/m-star.png' },
-	{ key: 'coupon', label: '优惠券', icon: '/static/icons/m-ticket.png' },
-	{ key: 'bank', label: '银行卡', icon: '/static/icons/m-card.png' },
-	{ key: 'invoice', label: '发票管理', icon: '/static/icons/m-invoice.png' },
-	{ key: 'guide', label: '新手教程', icon: '/static/icons/nav-book.png' }
+	{ key: 'sell', label: '立即出售', icon: '/static/icons/menu-sell.png' },
+	{ key: 'subsidy', label: '平台补贴', icon: '/static/icons/menu-subsidy.png' },
+	{ key: 'coupon', label: '优惠券', icon: '/static/icons/menu-coupon.png' },
+	{ key: 'bank', label: '银行卡', icon: '/static/icons/menu-bank.png' },
+	{ key: 'invoice', label: '发票管理', icon: '/static/icons/menu-invoice.png' },
+	{ key: 'guide', label: '新手教程', icon: '/static/icons/menu-guide.png' }
 ]
 
 export function getMine() {

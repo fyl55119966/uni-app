@@ -1,28 +1,22 @@
 <template>
 	<view class="page">
-		<nav-bar title="新手教程" />
+		<nav-bar title="新手教程" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
-		<view class="contact" @click="service">
-			<image class="contact__img" src="/static/images/gold/kf.png" mode="aspectFit" />
-			<view class="contact__body">
-				<text class="contact__title">联系客服</text>
-				<text class="contact__desc">工作日 9:00–21:00，真人客服在线</text>
-			</view>
-			<text class="contact__arrow">›</text>
-		</view>
-
-		<view class="list">
-			<view v-for="item in guides" :key="item.id" class="guide" @click="open(item)">
-				<text class="guide__title">{{ item.title }}</text>
-				<view class="guide__meta">
-					<text class="guide__source">{{ item.source }}</text>
-					<text class="guide__reads">{{ item.reads }}阅读</text>
+		<view v-for="item in guides" :key="item.id" class="card" @click="open(item)">
+			<view class="card__body">
+				<text class="card__title">{{ item.title }}</text>
+				<view class="card__meta">
+					<text class="card__pill">官方</text>
+					<text class="card__reads">{{ item.reads }} 阅读</text>
 				</view>
-				<text class="guide__arrow">›</text>
+			</view>
+			<view class="card__thumb">
+				<image class="card__img" :src="item.image || '/static/images/gold/logo.png'" mode="aspectFit" />
 			</view>
 		</view>
 
-		<text class="more" @click="wiki">查看黄金百科 ›</text>
+		<view class="more" @click="wiki">查看黄金百科</view>
 	</view>
 </template>
 
@@ -42,9 +36,6 @@ export default {
 		open(item) {
 			uni.navigateTo({ url: `/pages/content/guide-detail/index?id=${item.id}` })
 		},
-		service() {
-			uni.navigateTo({ url: '/pages/service/index' })
-		},
 		wiki() {
 			uni.navigateTo({ url: '/pages/content/wiki/index' })
 		}
@@ -55,98 +46,84 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: 60rpx;
-	background: $gold-cream-50;
+	padding: 26rpx 26rpx 60rpx;
+	background: #F6F5F2;
 }
 
-.contact {
+.card {
 	display: flex;
 	align-items: center;
-	margin: 24rpx;
-	padding: 28rpx;
-	background: $gold-gradient;
-	border-radius: $gold-radius-lg;
-
-	&__img {
-		width: 64rpx;
-		height: 64rpx;
-		border-radius: 50%;
-		background: rgba(255, 255, 255, 0.9);
-	}
+	height: 194rpx;
+	margin-bottom: 30rpx;
+	padding: 0 24rpx 0 28rpx;
+	background: #fff;
+	border-radius: 16rpx;
 
 	&__body {
 		flex: 1;
 		display: flex;
 		flex-direction: column;
-		margin-left: 18rpx;
 	}
 
 	&__title {
-		font-size: 30rpx;
+		font-size: 32rpx;
 		font-weight: 700;
-		color: #fff;
-	}
-
-	&__desc {
-		margin-top: 6rpx;
-		font-size: 22rpx;
-		color: rgba(255, 255, 255, 0.85);
-	}
-
-	&__arrow {
-		font-size: 34rpx;
-		color: rgba(255, 255, 255, 0.8);
-	}
-}
-
-.list {
-	margin: 0 24rpx;
-	padding: 0 28rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
-}
-
-.guide {
-	position: relative;
-	padding: 28rpx 0;
-	border-bottom: 1rpx solid $gold-line;
-
-	&:last-child {
-		border-bottom: 0;
-	}
-
-	&__title {
-		font-size: 30rpx;
-		font-weight: 600;
-		color: $gold-ink-900;
+		color: #2B2B2B;
 	}
 
 	&__meta {
 		display: flex;
-		margin-top: 10rpx;
+		align-items: center;
+		margin-top: 18rpx;
+	}
+
+	&__pill {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 40rpx;
+		padding: 0 14rpx;
+		border: 1rpx solid #E8D3A8;
+		border-radius: 6rpx;
 		font-size: 22rpx;
-		color: $gold-ink-300;
+		line-height: 1;
+		color: #B8862B;
 	}
 
-	&__source {
-		margin-right: 18rpx;
+	&__reads {
+		margin-left: 18rpx;
+		font-size: 22rpx;
+		color: #8A857D;
 	}
 
-	&__arrow {
-		position: absolute;
-		right: 0;
-		top: 50%;
-		transform: translateY(-50%);
-		font-size: 32rpx;
-		color: $gold-ink-300;
+	&__thumb {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 202rpx;
+		height: 134rpx;
+		margin-left: 18rpx;
+		background: #F2EDE1;
+		border-radius: 10rpx;
+	}
+
+	&__img {
+		width: 186rpx;
+		height: 122rpx;
 	}
 }
 
 .more {
-	display: block;
-	margin-top: 30rpx;
-	font-size: 24rpx;
-	color: $gold-600;
-	text-align: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 82rpx;
+	margin-top: 44rpx;
+	background: #fff;
+	border: 1rpx solid #E0C88F;
+	border-radius: 12rpx;
+	font-size: 30rpx;
+	font-weight: 600;
+	color: #A87820;
 }
 </style>

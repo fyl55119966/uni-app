@@ -1,23 +1,32 @@
 // +----------------------------------------------------------------------
-// | CRMEB [ CRMEB赋能开发者，助力企业发展 ]
+// | 轻量 store（本项目未启用 Vuex）
 // +----------------------------------------------------------------------
-// | Copyright (c) 2016~2024 https://www.crmeb.com All rights reserved.
-// +----------------------------------------------------------------------
-// | Licensed CRMEB并不是自由软件，未经许可不能去掉CRMEB相关版权
-// +----------------------------------------------------------------------
-// | Author: CRMEB Team <admin@crmeb.com>
+// | CRMEB 遗留页面/工具会读 store.state.app.token 之类，这里给一个
+// | 无依赖的只读替身，保持同样的 state / getters / commit / dispatch 形态。
 // +----------------------------------------------------------------------
 
-import Vue from "vue";
-import Vuex from "vuex";
-import modules from "./modules";
-import getters from "./getters";
+import { getToken, getUser } from '@/utils/token.js'
 
-Vue.use(Vuex);
-const debug = process.env.NODE_ENV !== "production";
+const state = {
+	app: {
+		get token() {
+			return getToken() || ''
+		},
+		get user() {
+			return getUser() || null
+		}
+	}
+}
 
-export default new Vuex.Store({
-  modules,
-  getters,
-  strict: debug
-});
+const getters = {}
+
+export default {
+	state,
+	getters,
+	commit() {},
+	dispatch() {
+		return Promise.resolve()
+	},
+	watch() {},
+	subscribe() {}
+}

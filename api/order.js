@@ -98,3 +98,28 @@ export async function failOrder(orderNo, { method, stage, message }) {
 export async function timeoutOrder(orderNo) {
 	return update(orderNo, { type: 'PAY_TIMEOUT' })
 }
+
+// ---- CRMEB 收银台预览桩（临时） ----
+export function getCashierOrder(orderId) {
+	return withMock(() => ({
+		code: 200,
+		data: {
+			pay_price: '12468.48',
+			pay_postage: '0.00',
+			offline_postage: false,
+			invalid_time: Math.floor(Date.now() / 1000) + 1800,
+			now_money: '5.00',
+			oid: orderId || 202611230001,
+			is_gift: 0
+		}
+	}), { url: '/order/cashier', method: 'GET' })
+}
+
+export function orderPay() {
+	// 收银台预览桩：直接返回支付成功，页面会走 SUCCESS 分支
+	return withMock(() => ({
+		code: 200,
+		msg: '支付成功',
+		data: { status: 'SUCCESS', result: { order_id: 1 } }
+	}), { url: '/order/pay', method: 'POST' })
+}

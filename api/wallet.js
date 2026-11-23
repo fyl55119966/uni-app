@@ -35,8 +35,9 @@ export function getWallet() {
 	const income = list.filter((t) => t.direction === 'in' && t.status === 'success').reduce((s, t) => s + Number(t.amount), 0)
 	const outcome = list.filter((t) => t.direction === 'out' && t.status === 'success').reduce((s, t) => s + Number(t.amount), 0)
 	const user = getUser() || {}
+	const rawBalance = user.balance
 	return {
-		balance: Number(user.balance || 0),
+		balance: rawBalance === undefined || rawBalance === null ? income - outcome : Number(rawBalance),
 		total: income,
 		withdrawn: outcome,
 		transactions: list

@@ -265,9 +265,19 @@ export function getCategoryVersion(name) {
  * 
  */
 export function basicConfig(name) {
-	return request.get(`basic_config`, {}, {
-		noAuth: true
-	});
+	// CRMEB 收银台预览桩（临时）：原实现依赖 request.get，本项目 request 无该方法
+	return Promise.resolve({
+		code: 200,
+		data: {
+			pay_weixin_open: 1,
+			ali_pay_status: 1,
+			yue_pay_status: 1,
+			offline_pay_status: 0,
+			friend_pay_status: 0,
+			pay_price: '12468.48',
+			now_money: '5.00'
+		}
+	})
 }
 /**
  * 后台版本信息

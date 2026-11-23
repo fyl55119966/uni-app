@@ -1,67 +1,95 @@
 <template>
 	<view class="page">
-		<nav-bar title="设置" />
+		<nav-bar title="设置" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
 		<view class="group">
 			<text class="group__title">账户资料</text>
-			<view class="row" @click="go('/pages/profile/index')">
-				<text class="row__label">个人资料</text>
-				<text class="row__desc">头像、昵称与联系方式</text>
-				<text class="row__arrow">›</text>
-			</view>
-			<view class="row" @click="go('/pages/realname/index')">
-				<text class="row__label">实名认证</text>
-				<text class="row__desc">{{ realnameText }}</text>
-				<text class="row__arrow">›</text>
-			</view>
-			<view class="row" @click="go('/pages/address/list/index')">
-				<text class="row__label">收货地址</text>
-				<text class="row__desc">管理常用收货信息</text>
-				<text class="row__arrow">›</text>
+			<view class="card">
+				<view class="row" @click="go('/pages/profile/index')">
+					<image class="row__icon" src="/static/icons/set-person.png" mode="aspectFit" />
+					<view class="row__body">
+						<text class="row__label">个人资料</text>
+						<text class="row__desc">头像、昵称与联系方式</text>
+					</view>
+					<text class="row__arrow">›</text>
+				</view>
+				<view class="row" @click="go('/pages/realname/index')">
+					<image class="row__icon" src="/static/icons/set-verify.png" mode="aspectFit" />
+					<view class="row__body">
+						<text class="row__label">实名认证</text>
+						<text class="row__desc">{{ realnameText }}</text>
+					</view>
+					<text class="row__arrow">›</text>
+				</view>
+				<view class="row" @click="go('/pages/address/list/index')">
+					<image class="row__icon" src="/static/icons/set-address.png" mode="aspectFit" />
+					<view class="row__body">
+						<text class="row__label">收货地址</text>
+						<text class="row__desc">管理常用收货信息</text>
+					</view>
+					<text class="row__arrow">›</text>
+				</view>
 			</view>
 		</view>
 
 		<view class="group">
 			<text class="group__title">账户安全</text>
-			<view class="row" @click="go('/pages/security/reset/index')">
-				<text class="row__label">登录密码</text>
-				<text class="row__desc">短信验证码校验</text>
-				<text class="row__arrow">›</text>
-			</view>
-			<view class="row" @click="go('/pages/security/pay/index')">
-				<text class="row__label">支付密码</text>
-				<text class="row__desc">6 位数字密码</text>
-				<text class="row__arrow">›</text>
-			</view>
-			<view class="row" @click="go('/pages/security/cancel/index')">
-				<text class="row__label">注销账号</text>
-				<text class="row__desc">短信验证码校验</text>
-				<text class="row__arrow">›</text>
+			<view class="card">
+				<view class="row" @click="go('/pages/security/reset/index')">
+					<image class="row__icon" src="/static/icons/set-shield.png" mode="aspectFit" />
+					<view class="row__body">
+						<text class="row__label">登录密码</text>
+						<text class="row__desc">短信验证码校验</text>
+					</view>
+					<text class="row__arrow">›</text>
+				</view>
+				<view class="row" @click="go('/pages/security/pay/index')">
+					<image class="row__icon" src="/static/icons/set-shield-check.png" mode="aspectFit" />
+					<view class="row__body">
+						<text class="row__label">支付密码</text>
+						<text class="row__desc">6 位数字密码</text>
+					</view>
+					<text class="row__arrow">›</text>
+				</view>
+				<view class="row" @click="go('/pages/security/cancel/index')">
+					<image class="row__icon" src="/static/icons/set-close.png" mode="aspectFit" />
+					<view class="row__body">
+						<text class="row__label">注销账号</text>
+						<text class="row__desc">短信验证码校验</text>
+					</view>
+					<text class="row__arrow">›</text>
+				</view>
 			</view>
 		</view>
 
 		<view class="group">
 			<text class="group__title">服务与绑定</text>
-			<view class="row" @click="placeholder('邀请码', '邀请码与邀请奖励在票 19 实现')">
-				<text class="row__label">邀请码</text>
-				<text class="row__desc">查看邀请码与邀请奖励</text>
-				<text class="row__arrow">›</text>
-			</view>
-			<view class="row" @click="bindWechat">
-				<text class="row__label">微信绑定</text>
-				<text class="row__desc">{{ wechatBound ? '已绑定' : '未绑定' }}</text>
-				<text class="row__arrow">›</text>
+			<view class="card">
+				<view class="row" @click="placeholder('邀请码', '邀请码与邀请奖励在票 19 实现')">
+					<image class="row__icon" src="/static/icons/set-person.png" mode="aspectFit" />
+					<view class="row__body">
+						<text class="row__label">邀请码</text>
+						<text class="row__desc">查看邀请码与邀请奖励</text>
+					</view>
+					<text class="row__arrow">›</text>
+				</view>
+				<view class="row" @click="bindWechat">
+					<image class="row__icon" src="/static/icons/set-shield.png" mode="aspectFit" />
+					<view class="row__body">
+						<text class="row__label">微信绑定</text>
+						<text class="row__desc">{{ wechatBound ? '已绑定' : '未绑定' }}</text>
+					</view>
+					<text class="row__arrow">›</text>
+				</view>
 			</view>
 		</view>
-
-		<view class="logout" @click="logout">退出登录</view>
 	</view>
 </template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { getUser, clearSession } from '@/utils/token.js'
-import { logout } from '@/api/auth.js'
+import { getUser } from '@/utils/token.js'
 
 export default {
 	components: { navBar },
@@ -87,18 +115,6 @@ export default {
 		},
 		bindWechat() {
 			uni.showToast({ title: '微信绑定为 mock，待资质', icon: 'none' })
-		},
-		logout() {
-			uni.showModal({
-				title: '退出登录',
-				content: '退出后需重新登录，确认退出？',
-				success: async (res) => {
-					if (!res.confirm) return
-					await logout()
-					clearSession()
-					uni.reLaunch({ url: '/pages/login/index' })
-				}
-			})
 		}
 	}
 }
@@ -107,61 +123,77 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: 60rpx;
-	background: $gold-cream-50;
+	padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 }
 
 .group {
-	margin: 24rpx 24rpx 0;
-	padding: 8rpx 28rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
+	padding: 0 26rpx;
 
 	&__title {
 		display: block;
-		padding: 20rpx 0 8rpx;
+		padding: 40rpx 0 12rpx 12rpx;
 		font-size: 22rpx;
-		color: $gold-ink-300;
+		line-height: 1.4;
+		color: #918981;
 	}
+
+	&:first-child &__title {
+		padding-top: 18rpx;
+	}
+}
+
+.card {
+	background: #fff;
+	border-radius: 15rpx;
+	overflow: hidden;
 }
 
 .row {
 	display: flex;
 	align-items: center;
-	min-height: 100rpx;
-	border-bottom: 1rpx solid $gold-line;
+	height: 110rpx;
+	padding: 0 38rpx 0 26rpx;
+	border-bottom: 1rpx solid #F1ECE2;
 
 	&:last-child {
 		border-bottom: 0;
 	}
 
+	&__icon {
+		flex: none;
+		width: 41rpx;
+		height: 41rpx;
+		margin-right: 20rpx;
+	}
+
+	&__body {
+		flex: 1;
+		min-width: 0;
+	}
+
 	&__label {
-		width: 160rpx;
-		font-size: 28rpx;
-		color: $gold-ink-900;
+		display: block;
+		font-size: 27rpx;
+		font-weight: 600;
+		line-height: 1.3;
+		color: #2B2B2B;
 	}
 
 	&__desc {
-		flex: 1;
-		font-size: 22rpx;
-		color: $gold-ink-300;
-		text-align: right;
+		display: block;
+		margin-top: 4rpx;
+		font-size: 20rpx;
+		line-height: 1.3;
+		color: #9A948C;
 	}
 
 	&__arrow {
-		margin-left: 10rpx;
-		font-size: 30rpx;
-		color: $gold-ink-300;
+		flex: none;
+		margin-left: 12rpx;
+		font-size: 26rpx;
+		line-height: 1;
+		color: #C9C4BC;
 	}
-}
-
-.logout {
-	margin: 48rpx 24rpx 0;
-	padding: 28rpx;
-	border-radius: $gold-radius-lg;
-	background: #fff;
-	text-align: center;
-	font-size: 28rpx;
-	color: $gold-danger;
 }
 </style>

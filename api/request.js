@@ -5,10 +5,16 @@ const AUTH_CODES = [110002, 110003, 110004]
 let redirecting = false
 
 export class ApiError extends Error {
+	// 兼容两种调用：new ApiError('提示', 10001) 与 new ApiError(20001, '提示')
 	constructor(message, code) {
-		super(message)
+		if (typeof message === 'number') {
+			super(typeof code === 'string' && code ? code : '请求失败')
+			this.code = message
+		} else {
+			super(message)
+			this.code = code
+		}
 		this.name = 'ApiError'
-		this.code = code
 	}
 }
 
@@ -71,3 +77,7 @@ export async function withMock(mockFactory, options) {
 	if (USE_MOCK) return mockFactory()
 	return request(options)
 }
+
+// CRMEB 遗留模块用 request.get / request.post 形式，这里补最小兼容层
+request.get = (url, data = {}, options = {}) => request({ url, method: 'GET', data, ...options })
+request.post = (url, data = {}, options = {}) => request({ url, method: 'POST', data, ...options })

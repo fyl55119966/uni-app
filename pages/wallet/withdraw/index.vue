@@ -1,56 +1,52 @@
 <template>
 	<view class="page">
-		<nav-bar title="提现" />
+		<nav-bar title="提现" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
-		<view class="card">
-			<view class="to" @click="openCards">
-				<text class="to__label">提现到</text>
-				<text class="to__value" :class="{ 'is-empty': !card }">{{ card ? `${card.bank}（${card.tail}）` : '请设置默认银行卡' }}</text>
-				<text class="to__arrow">›</text>
-			</view>
-
-			<view class="amount">
-				<text class="amount__label">提现金额</text>
-				<view class="amount__row">
-					<text class="amount__sign">¥</text>
-					<input v-model="amount" class="amount__input" type="digit" placeholder="请输入提现金额" />
-				</view>
-				<view class="amount__meta">
-					<text class="amount__balance">可用余额 ¥{{ money(balance) }}</text>
-					<text class="amount__all" @click="amount = String(balance)">全部提现</text>
-				</view>
-			</view>
+		<view class="to" @click="openCards">
+			<text class="to__label">提现到</text>
+			<text class="to__value" :class="{ 'is-empty': !card }">{{ card ? `${card.bank}（${card.tail}）` : '请设置默认银行卡' }}</text>
+			<text class="to__arrow">›</text>
 		</view>
 
-		<view class="card info">
-			<view class="line"><text class="line__label">单日最高提现金额</text><text class="line__value">¥50000.00</text></view>
-			<view class="line"><text class="line__label">每日最多提现</text><text class="line__value">3 次（今日剩余 {{ Math.max(0, 3 - todayCount) }} 次）</text></view>
-			<view class="line"><text class="line__label">到账金额</text><text class="line__value is-on">¥{{ money(arrival) }}</text></view>
+		<view class="card card--amount">
+			<text class="amount__label">提现金额</text>
+			<view class="amount__row">
+				<text class="amount__sign">¥</text>
+				<input v-model="amount" class="amount__input" type="digit" placeholder="请输入提现金额"
+					placeholder-class="amount__ph" />
+			</view>
+			<view class="amount__hr"></view>
+			<view class="amount__meta">
+				<text class="amount__balance">可用余额 ¥{{ money(balance) }}</text>
+				<text class="amount__all" @click.stop="fillAll">全部提现</text>
+			</view>
+			<text class="amount__note">单日最高提现金额：¥50000.00　剩余可提额度：¥{{ money(quota) }}</text>
+			<text class="amount__note">每日最多提现 3 次，今日剩余 {{ remainCount }} 次</text>
+		</view>
+
+		<view class="card card--info">
+			<view class="line"><text class="line__label">到账金额</text><text class="line__value">¥{{ money(arrival) }}</text></view>
 			<view class="line"><text class="line__label">到账时间</text><text class="line__value">T+1（节假日除外）</text></view>
 			<view class="line"><text class="line__label">受理时间</text><text class="line__value">每日 9:00–22:00（法定节假日顺延）</text></view>
-			<view class="line"><text class="line__label">服务费</text><text class="line__value">¥{{ money(fee) }}（¥3.00 + 1%）</text></view>
+			<view class="line line--last"><text class="line__label">服务费</text><text class="line__value">¥{{ money(fee) }}（费率：¥3.00 + 1%）</text></view>
 		</view>
 
-		<view class="card notice">
-			<view class="notice__head" @click="showNotice = !showNotice">
-				<text class="notice__title">提现须知</text>
-				<text class="notice__toggle">{{ showNotice ? '收起' : '展开' }}</text>
-			</view>
-			<view v-if="showNotice" class="notice__body">
-				<text>1. 提现金额：最低 0.01 元，单笔最高 50000 元；每日累计提现上限 50000 元。</text>
-				<text>2. 提现次数：每日最多 3 次，被驳回的申请不占次数。</text>
-				<text>3. 提现时间：可全天提交，平台受理打款时间为每日 9:00–22:00。</text>
-				<text>4. 手续费：每笔收取固定服务费 3 元 + 提现金额 1%。</text>
-				<text>5. 到账时效：T+1 到账，实际到账时间以银行为准。</text>
-				<text>6. 提现账户：仅可提现至本人实名绑定的银行卡。</text>
-				<text>7. 提交后对应金额暂时冻结，打款完成即解冻。</text>
-			</view>
+		<view class="card card--notice">
+			<text class="notice__title">提现须知</text>
+			<text v-for="(item, index) in notices" :key="index" class="notice__p">{{ index + 1 }}. {{ item }}</text>
 		</view>
-
-		<view class="records" @click="openRecords">查看提现记录 ›</view>
 
 		<view class="bar">
-			<view class="bar__btn" @click="submit">提现</view>
+			<view class="bar__btn" :class="{ 'is-disabled': !canSubmit }" @click="submit">提现</view>
+			<view class="bar__records" @click="openRecords">
+				<image class="bar__ico" src="/static/icons/ic-clock.png" mode="aspectFit" />
+				<text class="bar__records-text">查看提现记录</text>
+			</view>
+		</view>
+
+		<view v-if="tipText" class="tip">
+			<text class="tip__text">{{ tipText }}</text>
 		</view>
 
 		<view v-if="showPwd" class="mask" @click="showPwd = false">
@@ -82,17 +78,37 @@ export default {
 			balance: 0,
 			card: null,
 			todayCount: 0,
-			showNotice: true,
 			showPwd: false,
-			password: ''
+			password: '',
+			tipText: '',
+			notices: [
+				'提现金额：最低 0.01 元，单笔最高 50000 元；每日累计提现上限 50000 元。',
+				'提现次数：每日最多提现 3 次，今日剩余次数以页面展示为准；被驳回的申请不占用次数。',
+				'提现时间：提现申请可全天 24 小时提交；平台受理打款时间为每日 9:00–22:00（法定节假日顺延）。',
+				'手续费：每笔提现收取固定服务费 3 元 + 提现金额 1%，以提交时的费率说明为准。',
+				'到账时效：T+1 到账（节假日顺延，资金非实时到账），实际到账时间以银行清算为准。',
+				'提现账户：资金仅可提现至本人实名绑定的银行卡，暂不支持提现至他人账户。',
+				'资金说明：提交申请后对应金额将暂时冻结，打款完成即解冻；平台不无故留置、冻结用户资金。'
+			]
 		}
 	},
 	computed: {
 		fee() {
-			return calcWithdrawFee(this.amount || 0)
+			if (!Number(this.amount)) return 0
+			return calcWithdrawFee(this.amount)
 		},
 		arrival() {
 			return Math.max(0, calcArrival(this.amount || 0))
+		},
+		remainCount() {
+			return Math.max(0, 3 - this.todayCount)
+		},
+		quota() {
+			return Math.max(0, 50000 - Number(this.amount || 0))
+		},
+		canSubmit() {
+			const value = Number(this.amount)
+			return value > 0 && value <= this.balance && this.remainCount > 0
 		}
 	},
 	onShow() {
@@ -111,20 +127,31 @@ export default {
 				return d.toDateString() === now.toDateString()
 			}).length
 		},
+		money(value) {
+			return Number(value || 0).toFixed(2)
+		},
+		showTip(text) {
+			clearTimeout(this._tipTimer)
+			this.tipText = text
+			this._tipTimer = setTimeout(() => {
+				this.tipText = ''
+			}, 1800)
+		},
+		fillAll() {
+			this.amount = this.balance ? Number(this.balance).toFixed(2) : ''
+		},
 		openCards() {
 			uni.navigateTo({ url: '/pages/bank/list/index' })
 		},
 		openRecords() {
 			uni.navigateTo({ url: '/pages/wallet/withdraw-records/index' })
 		},
-		money(value) {
-			return Number(value || 0).toFixed(2)
-		},
 		submit() {
 			if (!this.card) {
-				uni.showToast({ title: '请先添加银行卡', icon: 'none' })
-				return this.openCards()
+				this.showTip('请先绑定银行卡')
+				return
 			}
+			if (!Number(this.amount)) return uni.showToast({ title: '请输入提现金额', icon: 'none' })
 			const check = validateWithdraw({ amount: Number(this.amount), balance: this.balance, todayCount: this.todayCount })
 			if (!check.ok) return uni.showToast({ title: check.message, icon: 'none' })
 			this.password = ''
@@ -147,140 +174,163 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding: 24rpx 24rpx calc(180rpx + env(safe-area-inset-bottom));
-	background: $gold-cream-50;
+	padding: 20rpx 26rpx calc(300rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 }
 
 .card {
-	margin-bottom: 20rpx;
-	padding: 28rpx;
+	margin-top: 20rpx;
 	background: #fff;
-	border-radius: $gold-radius-lg;
+	border: 1rpx solid #F0ECE1;
+	border-radius: 18rpx;
 }
 
 .to {
 	display: flex;
 	align-items: center;
-	padding-bottom: 24rpx;
-	border-bottom: 1rpx solid $gold-line;
+	height: 88rpx;
+	margin-top: 20rpx;
+	padding: 0 26rpx;
+	background: #fff;
+	border: 1rpx solid #F0ECE1;
+	border-radius: 18rpx;
 
 	&__label {
-		font-size: 26rpx;
-		color: $gold-ink-800;
+		font-size: 28rpx;
+		color: #4D4841;
 	}
 
 	&__value {
 		flex: 1;
 		margin-left: 20rpx;
 		font-size: 26rpx;
-		color: $gold-ink-900;
 		text-align: right;
+		color: #2B2B2B;
 
 		&.is-empty {
-			color: $gold-600;
+			color: #B8862B;
 		}
 	}
 
 	&__arrow {
-		margin-left: 10rpx;
-		color: $gold-ink-300;
+		margin-left: 8rpx;
+		font-size: 26rpx;
+		color: #B8862B;
 	}
 }
 
-.amount {
-	margin-top: 24rpx;
+.card--amount {
+	padding: 26rpx 26rpx 22rpx;
+}
 
+.amount {
 	&__label {
-		font-size: 26rpx;
-		color: $gold-ink-800;
+		font-size: 24rpx;
+		color: #8A857D;
 	}
 
 	&__row {
 		display: flex;
 		align-items: center;
-		margin-top: 16rpx;
+		margin-top: 18rpx;
 	}
 
 	&__sign {
 		font-size: 40rpx;
-		color: $gold-ink-900;
+		font-weight: 600;
+		color: #A87820;
 	}
 
 	&__input {
 		flex: 1;
-		height: 80rpx;
-		margin-left: 12rpx;
-		font-size: 44rpx;
-		font-weight: 700;
-		color: $gold-ink-900;
+		height: 64rpx;
+		margin-left: 14rpx;
+		font-size: 34rpx;
+		color: #2B2B2B;
+	}
+
+	&__ph {
+		font-size: 30rpx;
+		color: #B7B2A9;
+	}
+
+	&__hr {
+		height: 1rpx;
+		margin-top: 20rpx;
+		background: #EFE7D6;
 	}
 
 	&__meta {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
-		margin-top: 10rpx;
-		font-size: 22rpx;
-		color: $gold-ink-400;
+		margin-top: 18rpx;
+	}
+
+	&__balance {
+		font-size: 24rpx;
+		color: #6F6A62;
 	}
 
 	&__all {
-		color: $gold-600;
+		font-size: 24rpx;
+		color: #B8862B;
 	}
+
+	&__note {
+		display: block;
+		margin-top: 14rpx;
+		font-size: 22rpx;
+		line-height: 1.5;
+		color: #A9A49C;
+	}
+}
+
+.card--info {
+	padding: 0 26rpx;
 }
 
 .line {
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
-	padding: 10rpx 0;
+	height: 68rpx;
+	border-bottom: 1rpx solid #F3EFE9;
+
+	&--last {
+		border-bottom: 0;
+	}
 
 	&__label {
-		font-size: 24rpx;
-		color: $gold-ink-500;
+		font-size: 26rpx;
+		color: #6F6A62;
 	}
 
 	&__value {
-		font-size: 24rpx;
-		color: $gold-ink-900;
-
-		&.is-on {
-			color: $gold-600;
-			font-weight: 600;
-		}
+		font-size: 26rpx;
+		color: #2B2B2B;
 	}
+}
+
+.card--notice {
+	padding: 26rpx;
 }
 
 .notice {
-	&__head {
-		display: flex;
-		justify-content: space-between;
-	}
-
 	&__title {
-		font-size: 26rpx;
-		font-weight: 600;
-		color: $gold-ink-900;
+		display: block;
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #2B2B2B;
 	}
 
-	&__toggle {
+	&__p {
+		display: block;
+		margin-top: 12rpx;
 		font-size: 22rpx;
-		color: $gold-ink-300;
+		line-height: 1.7;
+		color: #8A857D;
 	}
-
-	&__body {
-		display: flex;
-		flex-direction: column;
-		margin-top: 16rpx;
-		font-size: 22rpx;
-		line-height: 36rpx;
-		color: $gold-ink-400;
-	}
-}
-
-.records {
-	margin-top: 24rpx;
-	font-size: 24rpx;
-	color: $gold-600;
-	text-align: center;
 }
 
 .bar {
@@ -288,24 +338,65 @@ export default {
 	left: 0;
 	right: 0;
 	bottom: 0;
-	display: flex;
-	align-items: center;
-	height: calc(120rpx + env(safe-area-inset-bottom));
-	padding: 0 24rpx env(safe-area-inset-bottom);
+	padding: 16rpx 26rpx calc(14rpx + env(safe-area-inset-bottom));
 	background: #fff;
-	border-top: 1rpx solid $gold-line;
+	border-top: 1rpx solid #F0ECE1;
 
 	&__btn {
-		flex: 1;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		height: 84rpx;
+		height: 88rpx;
+		border-radius: 14rpx;
 		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
-		font-size: 30rpx;
+		font-size: 32rpx;
 		font-weight: 600;
+		color: #352811;
+
+		&.is-disabled {
+			background: #EDEBE6;
+			color: #B7B3AC;
+		}
+	}
+
+	&__records {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 64rpx;
+	}
+
+	&__ico {
+		width: 26rpx;
+		height: 26rpx;
+		margin-right: 8rpx;
+	}
+
+	&__records-text {
+		font-size: 24rpx;
+		color: #91897F;
+	}
+}
+
+.tip {
+	position: fixed;
+	left: 50%;
+	top: 50%;
+	z-index: 300;
+	transform: translate(-50%, -50%);
+	min-width: 470rpx;
+	box-sizing: border-box;
+	padding: 34rpx 40rpx;
+	text-align: center;
+	background: rgba(0, 0, 0, 0.72);
+	border-radius: 16rpx;
+
+	&__text {
+		font-size: 30rpx;
+		line-height: 1.4;
 		color: #fff;
+		text-align: center;
+		white-space: nowrap;
 	}
 }
 
@@ -330,7 +421,7 @@ export default {
 	&__title {
 		font-size: 32rpx;
 		font-weight: 700;
-		color: $gold-ink-900;
+		color: #2B2B2B;
 		text-align: center;
 	}
 
@@ -338,8 +429,8 @@ export default {
 		height: 88rpx;
 		margin-top: 28rpx;
 		padding: 0 24rpx;
-		background: $gold-cream-50;
-		border-radius: $gold-radius;
+		background: #F7F5F0;
+		border-radius: 14rpx;
 		font-size: 30rpx;
 		text-align: center;
 	}
@@ -347,7 +438,7 @@ export default {
 	&__tip {
 		margin-top: 12rpx;
 		font-size: 22rpx;
-		color: $gold-ink-300;
+		color: #A9A49C;
 		text-align: center;
 	}
 
@@ -363,19 +454,19 @@ export default {
 		align-items: center;
 		justify-content: center;
 		height: 84rpx;
-		border-radius: $gold-radius-pill;
+		border-radius: 14rpx;
 		font-size: 28rpx;
 	}
 
 	&__ghost {
 		margin-right: 20rpx;
-		border: 2rpx solid $gold-line;
-		color: $gold-ink-500;
+		border: 1rpx solid #EFE7D6;
+		color: #6F6A62;
 	}
 
 	&__primary {
 		background: $gold-gradient;
-		color: #fff;
+		color: #352811;
 		font-weight: 600;
 	}
 }

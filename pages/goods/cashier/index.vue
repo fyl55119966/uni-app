@@ -30,6 +30,25 @@
 				<view class="iconfont" :class="active==index?'icon-xuanzhong11 font-num':'icon-weixuan'"></view>
 			</view>
 		</view>
+		<view v-if="wxPayVisible" class="wxpay-mask" @click="cancelWxPay">
+			<view class="wxpay" @click.stop>
+				<view class="wxpay__head">
+					<view class="wxpay__title">微信支付</view>
+					<view class="wxpay__amount"><text class="wxpay__sign">￥</text>{{ payPriceShow }}</view>
+				</view>
+				<view class="wxpay__hint">请输入支付密码</view>
+				<view class="wxpay__dots">
+					<view v-for="n in 6" :key="n" class="wxpay__dot" :class="{ 'is-on': wxPayPwd.length >= n }" />
+				</view>
+				<input class="wxpay__input" type="number" maxlength="6" v-model="wxPayPwd" :focus="wxPayVisible" />
+				<view class="wxpay__ops">
+					<text class="wxpay__cancel" @click="cancelWxPay">取消</text>
+					<text class="wxpay__ok" :class="{ 'is-disabled': wxPayPwd.length !== 6 || wxPaying }" @click="confirmWxPay">
+						{{ wxPaying ? '支付中…' : '确认支付' }}
+					</text>
+				</view>
+			</view>
+		</view>
 		<view class="btn">
 			<view class="button acea-row row-center-wrapper" @click='goPay(number, paytype)'>{{$t(`确认支付`)}}</view>
 			<view class="wait-pay" @click="waitPay">{{$t(`暂不支付`)}}</view>
@@ -108,6 +127,9 @@
 					msg: ''
 				},
 				formContent: '',
+				wxPayVisible: false,
+				wxPayPwd: '',
+				wxPaying: false,
 				oid: 0,
 				is_gift: 0
 			}
@@ -186,9 +208,6 @@
 					this.cartArr[0].payStatus = res.data.pay_weixin_open || 0
 					//支付宝是否开启
 					this.cartArr[1].payStatus = res.data.ali_pay_status || 0;
-					//#ifdef MP
-					this.cartArr[1].payStatus = 0;
-					//#endif
 					//余额支付是否开启
 					this.cartArr[2].payStatus = res.data.yue_pay_status
 					if (res.data.offline_pay_status) {
@@ -257,17 +276,64 @@
 					tempform.submit();
 				})
 			},
+			confirmWxPay() {
+				if (this.wxPaying) return
+				if (this.wxPayPwd.length !== 6) {
+					return uni.showToast({ title: '请输入 6 位支付密码', icon: 'none' })
+				}
+				this.wxPaying = true
+				uni.showLoading({ title: '支付中', mask: true })
+				setTimeout(() => {
+					uni.hideLoading()
+					this.wxPaying = false
+					this.wxPayVisible = false
+					uni.showToast({ title: '支付成功', icon: 'success' })
+					setTimeout(() => {
+						uni.redirectTo({ url: '/pages/orders/index' })
+					}, 900)
+				}, 1200)
+			},
+			cancelWxPay() {
+				if (this.wxPaying) return
+				this.wxPayVisible = false
+				this.wxPayPwd = ''
+				uni.showToast({ title: '已取消支付', icon: 'none' })
+			},
 			waitPay() {
-				uni.reLaunch({
-					url: '/pages/goods/order_pay_status/index?order_id=' + this.orderId + '&msg=取消支付&type=3' +
-						'&status=2&totalPrice=' + this.payPriceShow
-				})
+				// 原实现跳 CRMEB 支付结果页（本项目未注册），改为回订单列表
+				uni.showToast({ title: '已取消支付', icon: 'none' })
+				setTimeout(() => uni.reLaunch({ url: '/pages/orders/index' }), 600)
 			},
 			goPay(number, paytype) {
 				let that = this;
 				if (!that.orderId) return that.$util.Tips({
 					title: that.$t(`请选择要支付的订单`)
 				});
+
+				// 模拟真实微信支付场景：先弹密码框，确认后再走支付成功
+				if (paytype === 'weixin') {
+					that.wxPayPwd = ''
+					that.wxPaying = false
+					that.wxPayVisible = true
+					return
+				}
+				// #ifdef MP
+				if (paytype === 'alipay') {
+					// 微信小程序内无法直接拉起支付宝，引导到浏览器完成支付
+					return uni.showModal({
+						title: '支付宝支付',
+						content: '小程序内无法直接拉起支付宝，复制支付链接到浏览器打开即可完成支付。',
+						confirmText: '复制链接',
+						success: (r) => {
+							if (!r.confirm) return;
+							uni.setClipboardData({
+								data: 'https://pay.example.com/alipay?order=' + that.orderId,
+								success: () => uni.showToast({ title: '链接已复制', icon: 'none' })
+							});
+						}
+					});
+				}
+				// #endif
 				if (paytype == 'yue' && parseFloat(number) < parseFloat(that.payPriceShow)) return that.$util.Tips({
 					title: that.$t(`余额不足`)
 				});
@@ -786,5 +852,111 @@
 
 		}
 
+	}
+
+	.wxpay-mask {
+		position: fixed;
+		left: 0;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		z-index: 99;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: rgba(0, 0, 0, 0.45);
+	}
+
+	.wxpay {
+		width: 600rpx;
+		padding: 40rpx 0 0;
+		background: #fff;
+		border-radius: 20rpx;
+		overflow: hidden;
+		text-align: center;
+
+		&__head {
+			padding-bottom: 10rpx;
+		}
+
+		&__title {
+			font-size: 30rpx;
+			color: #8A8A8A;
+		}
+
+		&__sign {
+			font-size: 40rpx;
+			font-weight: 600;
+		}
+
+		&__amount {
+			margin-top: 12rpx;
+			font-size: 64rpx;
+			font-weight: 700;
+			line-height: 1.1;
+			color: #111;
+		}
+
+		&__hint {
+			margin-top: 26rpx;
+			font-size: 26rpx;
+			color: #8A8A8A;
+		}
+
+		&__dots {
+			display: flex;
+			justify-content: center;
+			margin-top: 20rpx;
+		}
+
+		&__dot {
+			width: 22rpx;
+			height: 22rpx;
+			margin: 0 14rpx;
+			border: 2rpx solid #D8D8D8;
+			border-radius: 50%;
+			box-sizing: border-box;
+
+			&.is-on {
+				background: #111;
+				border-color: #111;
+			}
+		}
+
+		&__input {
+			position: absolute;
+			left: -9999px;
+			width: 10rpx;
+			height: 10rpx;
+			opacity: 0;
+		}
+
+		&__ops {
+			display: flex;
+			margin-top: 34rpx;
+			border-top: 1rpx solid #EFEFEF;
+		}
+
+		&__cancel,
+		&__ok {
+			flex: 1;
+			height: 96rpx;
+			line-height: 96rpx;
+			font-size: 32rpx;
+		}
+
+		&__cancel {
+			color: #666;
+			border-right: 1rpx solid #EFEFEF;
+		}
+
+		&__ok {
+			color: #07C160;
+			font-weight: 600;
+
+			&.is-disabled {
+				color: #B9D9C6;
+			}
+		}
 	}
 </style>

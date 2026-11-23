@@ -1,40 +1,37 @@
 <template>
 	<view class="page">
-		<nav-bar title="百科知识" />
-		<view class="head">
-			<text class="head__title">百科知识</text>
-			<text class="head__sub">黄金投资、金币收藏与行业动态</text>
-		</view>
+		<nav-bar title="百科知识" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
-		<view class="list">
-			<view v-for="item in articles" :key="item.id" class="article" @click="open(item)">
-				<view class="article__row">
-					<text class="badge is-q">问</text>
-					<text class="article__title">{{ item.title }}</text>
+		<view v-if="articles.length" class="card">
+			<view v-for="(item, index) in articles" :key="item.id" class="item" :class="{ 'is-last': index === articles.length - 1 }"
+				@click="open(item)">
+				<view class="item__row">
+					<text class="badge">问</text>
+					<text class="item__title">{{ item.title }}</text>
 				</view>
-				<view class="article__row">
-					<text class="badge is-a">答</text>
-					<text class="article__excerpt">{{ item.excerpt }}</text>
+				<view class="item__row">
+					<text class="badge badge--a">答</text>
+					<text class="item__excerpt">{{ item.excerpt }}</text>
 				</view>
-				<view class="article__meta">
-					<text class="article__source">{{ item.source }}</text>
-					<text class="article__date">{{ item.date }}</text>
-					<text class="article__views">◎ {{ item.views }}人浏览</text>
+				<view class="item__meta">
+					<text class="item__source">{{ item.source }}</text>
+					<text class="item__right">{{ item.date }}</text>
+					<text class="item__views">{{ item.views }}人浏览</text>
 				</view>
 			</view>
 		</view>
 
-		<g-empty v-if="!articles.length" text="暂无百科内容" desc="稍后再来看看" />
+		<text v-else class="empty">暂无百科内容</text>
 	</view>
 </template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import gEmpty from '@/components/g-empty/index.vue'
 import { getArticles } from '@/api/content.js'
 
 export default {
-	components: { navBar, gEmpty },
+	components: { navBar },
 	data() {
 		return { articles: [] }
 	},
@@ -52,58 +49,52 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: 40rpx;
-	background: $gold-cream-50;
+	padding: 24rpx 26rpx 40rpx;
+	background: #F6F5F2;
 }
 
-.head {
-	padding: 28rpx 32rpx 8rpx;
-
-	&__title {
-		font-size: 40rpx;
-		font-weight: 700;
-		color: $gold-ink-900;
-	}
-
-	&__sub {
-		display: block;
-		margin-top: 8rpx;
-		font-size: 22rpx;
-		color: $gold-ink-400;
-	}
-}
-
-.list {
-	padding: 16rpx 24rpx 0;
-}
-
-.article {
-	margin-bottom: 20rpx;
-	padding: 28rpx;
+.card {
 	background: #fff;
-	border-radius: $gold-radius-lg;
+	border-radius: 16rpx;
+	overflow: hidden;
+}
+
+.item {
+	padding: 26rpx 28rpx 22rpx;
+	border-bottom: 1rpx solid #F1ECE2;
+
+	&.is-last {
+		border-bottom: 0;
+	}
 
 	&__row {
 		display: flex;
+		align-items: flex-start;
 	}
 
 	&__row + &__row {
-		margin-top: 12rpx;
+		margin-top: 16rpx;
 	}
 
 	&__title {
 		flex: 1;
-		font-size: 30rpx;
-		font-weight: 600;
-		line-height: 42rpx;
-		color: $gold-ink-900;
+		font-size: 32rpx;
+		font-weight: 700;
+		line-height: 44rpx;
+		color: #2B2B2B;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 
 	&__excerpt {
 		flex: 1;
-		font-size: 24rpx;
-		line-height: 36rpx;
-		color: $gold-ink-500;
+		font-size: 28rpx;
+		line-height: 40rpx;
+		color: #6F6A62;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 
 	&__meta {
@@ -111,19 +102,20 @@ export default {
 		align-items: center;
 		margin-top: 18rpx;
 		font-size: 20rpx;
-		color: $gold-ink-300;
+		color: #A9A49C;
 	}
 
 	&__source {
-		margin-right: 22rpx;
+		margin-right: 20rpx;
 	}
 
-	&__date {
-		margin-right: 22rpx;
+	&__right {
+		margin-left: auto;
+		margin-right: 20rpx;
 	}
 
 	&__views {
-		margin-left: auto;
+		flex-shrink: 0;
 	}
 }
 
@@ -132,19 +124,26 @@ export default {
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	width: 34rpx;
-	height: 34rpx;
-	margin: 6rpx 10rpx 0 0;
-	border-radius: 6rpx;
-	font-size: 20rpx;
-	color: #fff;
+	width: 38rpx;
+	height: 38rpx;
+	margin: 4rpx 12rpx 0 0;
+	border: 2rpx solid #D9B97F;
+	border-radius: 8rpx;
+	font-size: 24rpx;
+	line-height: 1;
+	color: #AA7920;
 
-	&.is-q {
-		background: $gold-600;
+	&--a {
+		border-color: #8FD3C1;
+		color: #18735B;
 	}
+}
 
-	&.is-a {
-		background: #2FA36B;
-	}
+.empty {
+	display: block;
+	margin-top: 240rpx;
+	text-align: center;
+	font-size: 24rpx;
+	color: #756F66;
 }
 </style>

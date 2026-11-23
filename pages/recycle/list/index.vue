@@ -1,18 +1,19 @@
 <template>
 	<view class="page">
-		<nav-bar title="我的订单" />
+		<nav-bar title="我的订单" bg="#FFFAF0" back-icon="/static/icons/ic-back-dark.png" />
 		<view class="head">
 			<text class="head__title">我的回收</text>
-			<view class="price-chip">
-				<text class="price-chip__num">¥{{ price }}</text>
-				<text class="price-chip__unit">/g</text>
+			<view class="head__price">
+				<view class="head__caret" />
+				<text class="head__num">¥{{ price }}</text>
+				<text class="head__unit">/g</text>
 			</view>
 		</view>
 
-		<scroll-view class="tabs" scroll-x :show-scrollbar="false">
+		<view class="tabs">
 			<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
 				@click="active = tab.key">{{ tab.label }}</view>
-		</scroll-view>
+		</view>
 
 		<view class="list">
 			<view v-for="item in filtered" :key="item.recycleNo" class="card">
@@ -52,12 +53,8 @@
 
 		<view v-if="!filtered.length" class="empty">
 			<text class="empty__text">没有更多了</text>
-			<text class="empty__link" @click="apply">去回收 ›</text>
 		</view>
 
-		<view class="bar">
-			<view class="bar__btn" @click="apply">发起回收</view>
-		</view>
 	</view>
 </template>
 
@@ -135,59 +132,80 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
-	background: $gold-cream-50;
+	padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
 }
 
 .head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 24rpx 30rpx;
+	height: 92rpx;
+	padding: 0 30rpx;
+	background: #FFF8DF;
 
 	&__title {
-		font-size: 36rpx;
+		font-size: 32rpx;
 		font-weight: 700;
-		color: $gold-ink-900;
+		color: #9C782C;
 	}
-}
 
-.price-chip {
-	display: flex;
-	align-items: baseline;
-	padding: 8rpx 18rpx;
-	background: $gold-100;
-	border-radius: $gold-radius-pill;
+	&__price {
+		display: flex;
+		align-items: center;
+	}
+
+	&__caret {
+		width: 9rpx;
+		height: 9rpx;
+		margin-right: 8rpx;
+		margin-top: 4rpx;
+		border-top: 3rpx solid #CF1645;
+		border-left: 3rpx solid #CF1645;
+		transform: rotate(45deg);
+	}
 
 	&__num {
-		font-size: 26rpx;
+		font-size: 28rpx;
 		font-weight: 700;
-		color: $gold-600;
+		color: #CF1645;
 	}
 
 	&__unit {
-		font-size: 20rpx;
-		color: $gold-600;
+		font-size: 24rpx;
+		font-weight: 700;
+		color: #CF1645;
 	}
 }
 
 .tabs {
 	display: flex;
-	box-sizing: border-box;
-	white-space: nowrap;
-	padding: 0 20rpx 16rpx;
 	background: #fff;
 
 	&__item {
-		display: inline-block;
-		padding: 14rpx 22rpx;
+		position: relative;
+		flex: 1;
+		height: 78rpx;
+		line-height: 78rpx;
+		text-align: center;
 		font-size: 26rpx;
-		color: $gold-ink-500;
+		color: #666666;
 
 		&.is-active {
-			color: $gold-600;
-			font-weight: 700;
-			border-bottom: 4rpx solid $gold-600;
+			color: #B8862B;
+			font-weight: 600;
+
+			&::after {
+				content: '';
+				position: absolute;
+				left: 50%;
+				bottom: 0;
+				width: 50rpx;
+				height: 6rpx;
+				margin-left: -25rpx;
+				border-radius: 2rpx;
+				background: #B8862B;
+			}
 		}
 	}
 }
@@ -330,43 +348,13 @@ export default {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	padding-top: 40rpx;
+	padding-top: 30rpx;
 
 	&__text {
 		font-size: 26rpx;
 		color: $gold-ink-300;
 	}
 
-	&__link {
-		margin-top: 18rpx;
-		font-size: 24rpx;
-		color: $gold-600;
-	}
 }
 
-.bar {
-	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	display: flex;
-	align-items: center;
-	height: calc(120rpx + env(safe-area-inset-bottom));
-	padding: 0 24rpx env(safe-area-inset-bottom);
-	background: #fff;
-	border-top: 1rpx solid $gold-line;
-
-	&__btn {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		height: 84rpx;
-		background: $gold-gradient;
-		border-radius: $gold-radius-pill;
-		font-size: 30rpx;
-		font-weight: 600;
-		color: #fff;
-	}
-}
 </style>

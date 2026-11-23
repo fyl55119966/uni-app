@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -108,7 +108,94 @@ for (const file of files.filter((f) => rel(f).startsWith('pages/'))) {
   }
 }
 
-console.log(`routes ${routes.length}, files ${files.length}, static refs ${staticRefs}`)
+// 4. 源码必须是合法 UTF-8（PowerShell Set-Content 曾把 .vue 写成 GBK，中文全坏）
+let encodingChecked = 0
+for (const file of files) {
+  const text = (await readFile(file)).toString('utf8')
+  encodingChecked++
+  if (text.includes('\uFFFD')) {
+    const line = text.split('\n').findIndex((l) => l.includes('\uFFFD')) + 1
+    errors.push(`${rel(file)}:${line}: 含非法 UTF-8 字符（可能被非 UTF-8 工具写坏）`)
+  }
+}
+
+// 5. 模板里用到的 class 必须在本文件 <style> 里有对应规则（防"样式块被整段删掉"）
+const GLOBAL_CLASSES = new Set(['uni-app', 'uni-page', 'uni-page-body', 'uni-tabbar'])
+
+function collectSelectors(styleText) {
+  const out = new Set()
+  const stack = []
+  for (const rawLine of styleText.split('\n')) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('//')) continue
+    if (line.startsWith('@')) {
+      if (line.includes('{')) stack.push(null)
+      continue
+    }
+    if (line.startsWith('}')) {
+      if (stack.length) stack.pop()
+      continue
+    }
+    const head = line.split('{')[0].trim()
+    if (line.includes('{')) {
+      const parent = stack.length && stack[stack.length - 1] ? stack[stack.length - 1] : ''
+      const resolved = head.includes('&') && parent ? head.replaceAll('&', parent) : head
+      stack.push(resolved)
+      for (const m of resolved.matchAll(/\.([A-Za-z_][\w-]*)/g)) out.add(m[1])
+    } else {
+      for (const m of head.matchAll(/\.([A-Za-z_][\w-]*)/g)) out.add(m[1])
+    }
+  }
+  return out
+}
+
+function collectTemplateClasses(templateText) {
+  const out = new Set()
+  for (const m of templateText.matchAll(/\sclass="([^"]*)"/g)) {
+    for (const token of m[1].split(/\s+/)) if (token && !/[{}$]/.test(token)) out.add(token)
+  }
+  for (const m of templateText.matchAll(/:class="([^"]*)"/g)) {
+    for (const q of m[1].matchAll(/['"]([A-Za-z_][\w-]*)['"]/g)) out.add(q[1])
+  }
+  return out
+}
+
+let classChecked = 0
+const classIssues = []
+for (const file of files) {
+  if (!rel(file).endsWith('.vue')) continue
+  const text = await readFile(file, 'utf8')
+  const templateMatch = /<template[^>]*>([\s\S]*?)<\/template>/.exec(text)
+  const styleMatch = /<style[^>]*>([\s\S]*?)<\/style>/.exec(text)
+  if (!templateMatch || !styleMatch) continue
+  classChecked++
+  const defined = collectSelectors(styleMatch[1])
+  for (const cls of collectTemplateClasses(templateMatch[1])) {
+    if (GLOBAL_CLASSES.has(cls) || defined.has(cls)) continue
+    classIssues.push(`${rel(file)} .${cls}`)
+  }
+}
+
+// 基线：历史遗留（全局样式 / 动态类名）先记账，只拦截新增
+const CLASS_BASELINE = path.join(ROOT, 'tools', 'class-baseline.json')
+let classBaseline = []
+try {
+  classBaseline = JSON.parse(await readFile(CLASS_BASELINE, 'utf8')).items || []
+} catch {
+  classBaseline = []
+}
+if (process.argv.includes('--update-class-baseline')) {
+  await writeFile(CLASS_BASELINE, JSON.stringify({ items: classIssues.sort() }, null, '\t') + '\n', 'utf8')
+  console.log(`class 基线已更新，登记 ${classIssues.length} 条既有缺失`)
+  process.exit(0)
+}
+const classBaselineSet = new Set(classBaseline)
+for (const item of classIssues) {
+  if (classBaselineSet.has(item)) continue
+  errors.push(`${item.replace(' .', ': 模板使用了 .')}，但 <style> 里没有对应规则（样式块可能被误删）`)
+}
+
+console.log(`routes ${routes.length}, files ${files.length}, static refs ${staticRefs}, utf8 ${encodingChecked}, vues ${classChecked}`)
 if (errors.length) {
   console.error(`\n发现 ${errors.length} 个问题:`)
   for (const error of errors) { console.error(`- ${error}`); if (process.env.GITHUB_ACTIONS) console.error(`::error::${error}`) }

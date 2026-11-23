@@ -1,37 +1,44 @@
 <template>
 	<view class="page">
-		<nav-bar title="重置登录密码" />
-		<view class="card">
-			<text class="card__title">重置登录密码</text>
-			<text class="card__hint">短信验证码将发送至已绑定手机号 180****3002</text>
+		<nav-bar title="重置登录密码" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
+		<view class="head">
+			<text class="head__title">重置登录密码</text>
+			<text class="head__desc">短信验证码安全校验接入后，将发送至已绑定手机号 180****3002</text>
+		</view>
+
+		<view class="card">
 			<view class="field">
 				<text class="field__label">验证码</text>
-				<input v-model="code" class="field__input" type="number" maxlength="6" placeholder="请输入验证码" />
+				<input v-model="code" class="field__input" type="number" maxlength="6" placeholder="请输入验证码"
+					placeholder-class="field__ph" />
 				<text class="field__code" :class="{ 'is-off': left > 0 }" @click="sendCode">{{ left > 0 ? left + 's' : '获取验证码' }}</text>
 			</view>
 			<view class="field">
 				<text class="field__label">新密码</text>
-				<input v-model="password" class="field__input" password maxlength="16" placeholder="请输入新登录密码" />
+				<input v-model="password" class="field__input" password maxlength="16" placeholder="请输入新登录密码"
+					placeholder-class="field__ph" />
 			</view>
 			<view class="field">
 				<text class="field__label">确认密码</text>
-				<input v-model="confirm" class="field__input" password maxlength="16" placeholder="请再次输入" />
+				<input v-model="confirm" class="field__input" password maxlength="16" placeholder="请再次输入"
+					placeholder-class="field__ph" />
 			</view>
-
-			<text class="card__note">登录密码更新后，其他设备上的登录状态将失效。</text>
-			<g-button text="确认修改" block @click="submit" />
 		</view>
+
+		<text class="note">登录密码更新后，其他设备上的登录状态将失效。</text>
+
+		<view class="btn" @click="submit">确认修改</view>
 	</view>
 </template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import gButton from '@/components/g-button/index.vue'
 import { resetPassword } from '@/api/account.js'
 
 export default {
-	components: { navBar, gButton },
+	components: { navBar },
 	data() {
 		return { code: '', password: '', confirm: '', left: 0, timer: null }
 	},
@@ -49,6 +56,9 @@ export default {
 			}, 1000)
 		},
 		async submit() {
+			if (!this.code.trim() || !this.password || !this.confirm) {
+				return uni.showToast({ title: '请完整填写验证信息', icon: 'none' })
+			}
 			if (this.password !== this.confirm) return uni.showToast({ title: '两次密码不一致', icon: 'none' })
 			try {
 				await resetPassword({ phone: '180****3002', code: this.code, password: this.password })
@@ -65,66 +75,103 @@ export default {
 <style lang="scss" scoped>
 .page {
 	min-height: 100vh;
-	background: $gold-cream-50;
+	padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+	background: #F6F5F2;
+}
+
+.head {
+	padding: 60rpx 30rpx 0;
+
+	&__title {
+		display: block;
+		font-size: 42rpx;
+		font-weight: 700;
+		line-height: 1.2;
+		color: #2A2A2A;
+	}
+
+	&__desc {
+		display: block;
+		margin-top: 16rpx;
+		font-size: 24rpx;
+		line-height: 1.5;
+		color: #7E7A73;
+	}
 }
 
 .card {
-	margin: 24rpx;
-	padding: 32rpx;
+	margin: 44rpx 26rpx 0;
 	background: #fff;
-	border-radius: $gold-radius-lg;
-
-	&__title {
-		font-size: 34rpx;
-		font-weight: 700;
-		color: $gold-ink-900;
-	}
-
-	&__hint {
-		display: block;
-		margin-top: 12rpx;
-		font-size: 22rpx;
-		line-height: 32rpx;
-		color: $gold-ink-400;
-	}
-
-	&__note {
-		display: block;
-		margin: 24rpx 0;
-		font-size: 22rpx;
-		line-height: 32rpx;
-		color: $gold-ink-300;
-	}
+	border-radius: 15rpx;
+	overflow: hidden;
 }
 
 .field {
 	display: flex;
 	align-items: center;
-	height: 96rpx;
-	margin-top: 20rpx;
-	padding: 0 24rpx;
-	background: $gold-cream-50;
-	border-radius: $gold-radius;
+	height: 93rpx;
+	padding: 0 28rpx;
+	position: relative;
+
+	& + &::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: 10rpx;
+		right: 10rpx;
+		height: 1rpx;
+		background: #F1ECE2;
+	}
 
 	&__label {
-		width: 140rpx;
-		font-size: 26rpx;
-		color: $gold-ink-800;
+		flex: none;
+		width: 162rpx;
+		font-size: 30rpx;
+		line-height: 1.2;
+		color: #2B2B2B;
 	}
 
 	&__input {
 		flex: 1;
-		font-size: 26rpx;
-		color: $gold-ink-900;
+		min-width: 0;
+		font-size: 30rpx;
+		color: #2B2B2B;
+	}
+
+	&__ph {
+		font-size: 30rpx;
+		color: #A9A49C;
 	}
 
 	&__code {
-		font-size: 24rpx;
-		color: $gold-600;
+		flex: none;
+		margin-left: 16rpx;
+		font-size: 28rpx;
+		color: #B8862B;
 
 		&.is-off {
-			color: $gold-ink-300;
+			color: #C0BBB2;
 		}
 	}
+}
+
+.note {
+	display: block;
+	margin: 29rpx 30rpx 0;
+	font-size: 20rpx;
+	line-height: 1.5;
+	color: #9A948C;
+}
+
+.btn {
+	margin: 36rpx 26rpx 0;
+	height: 87rpx;
+	line-height: 87rpx;
+	text-align: center;
+	border-radius: 15rpx;
+	font-size: 32rpx;
+	font-weight: 700;
+	color: #352811;
+	background: $gold-gradient;
 }
 </style>

@@ -1,9 +1,10 @@
 <template>
 	<view class="page">
-		<nav-bar title="优惠券" />
+		<nav-bar title="优惠券" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
+			hairline-color="#EFE6D3" />
 
-		<view class="tabs">
-			<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
+		<view class="chips">
+			<view v-for="tab in tabs" :key="tab.key" class="chips__item" :class="{ 'is-active': active === tab.key }"
 				@click="active = tab.key">{{ tab.label }}</view>
 		</view>
 
@@ -29,17 +30,16 @@
 			<text v-if="active === 'expired'" class="coupon__stamp">已过期</text>
 		</view>
 
-		<g-empty v-if="!list.length" :text="emptyText" desc="下单时可在确认订单页选择可用优惠券" action-text="去逛逛" @action="go" />
+		<text v-if="!list.length" class="empty">{{ emptyText }}</text>
 	</view>
 </template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import gEmpty from '@/components/g-empty/index.vue'
 import { getCoupons } from '@/api/promo.js'
 
 export default {
-	components: { navBar, gEmpty },
+	components: { navBar },
 	data() {
 		return {
 			active: 'unused',
@@ -65,9 +65,6 @@ export default {
 	methods: {
 		load() {
 			this.list = getCoupons(this.active)
-		},
-		go() {
-			uni.reLaunch({ url: '/pages/coins/index' })
 		}
 	}
 }
@@ -77,34 +74,50 @@ export default {
 .page {
 	min-height: 100vh;
 	padding-bottom: 40rpx;
-	background: $gold-cream-50;
+	background: #F6F5F2;
 }
 
-.tabs {
+.chips {
 	display: flex;
-	justify-content: space-around;
-	background: #fff;
+	padding: 24rpx 26rpx 8rpx;
 
 	&__item {
-		padding: 22rpx 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 76rpx;
+		padding: 0 30rpx;
+		margin-right: 16rpx;
+		background: #fff;
+		border: 1rpx solid #EDEAE3;
+		border-radius: 999rpx;
 		font-size: 26rpx;
-		color: $gold-ink-500;
+		color: #756F66;
 
 		&.is-active {
-			color: $gold-600;
-			font-weight: 700;
-			border-bottom: 4rpx solid $gold-600;
+			background: #FFF4D9;
+			border-color: #EBD9AE;
+			color: #856213;
+			font-weight: 600;
 		}
 	}
+}
+
+.empty {
+	display: block;
+	margin-top: 240rpx;
+	text-align: center;
+	font-size: 24rpx;
+	color: #756F66;
 }
 
 .coupon {
 	position: relative;
 	display: flex;
 	height: 190rpx;
-	margin: 24rpx;
+	margin: 24rpx 26rpx 0;
 	background: #fff;
-	border-radius: $gold-radius-lg;
+	border-radius: 18rpx;
 	overflow: hidden;
 
 	&.is-off {
@@ -156,7 +169,7 @@ export default {
 		left: -10rpx;
 		width: 20rpx;
 		height: 20rpx;
-		background: $gold-cream-50;
+		background: #fff;
 		border-radius: 50%;
 
 		&.is-top {
