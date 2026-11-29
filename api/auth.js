@@ -1,4 +1,5 @@
-import { withMock, ApiError } from './request.js'
+import { BASE_URL, USE_MOCK } from './config.js'
+import { withMock, joinUrl, ApiError } from './request.js'
 import { clearSession } from '../utils/token.js'
 
 const wait = (ms = 320) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -14,16 +15,49 @@ function makeUser(phone, extra = {}) {
 	}
 }
 
-// 测试环境的固定失败口令：wrong123 → 密码错；图形验证码 0000 → 验证码错。
+// ① 获取图形验证码 key：GET /api/verify_code
+export function verifyCode() {
+	return withMock(
+		async () => {
+			await wait(80)
+			return { key: 'mock-key-' + Date.now(), expire_time: 5 }
+		},
+		{ url: '/api/verify_code', method: 'GET' }
+	)
+}
+
+// ② 图片地址：GET /api/sms_captcha?key=xxx&t=时间戳（key 不变，只靠 t 破缓存）
+export function captchaImageUrl(key) {
+	if (USE_MOCK || !key) return ''
+	return joinUrl('/api/sms_captcha?key=' + encodeURIComponent(key) + '&t=' + Date.now())
+}
+
+// ③ 账号密码登录：POST /api/login（form-urlencoded）
 export function login(payload) {
-	return withMock(async () => {
-		await wait()
-		if (payload.password === 'wrong123') throw new ApiError('手机号或密码错误', 10001)
-		if (payload.captcha && String(payload.captcha).toUpperCase() === '0000') {
-			throw new ApiError('图形验证码错误', 10002)
+	const data = {
+		account: payload.account || payload.phone || '',
+		password: payload.password || '',
+		captcha: payload.captcha || '',
+		key: payload.key || '',
+		spread: payload.spread === undefined ? 0 : payload.spread,
+		agent_id: payload.agent_id === undefined ? 0 : payload.agent_id
+	}
+	return withMock(
+		async () => {
+			await wait()
+			if (data.password === 'wrong123') throw new ApiError('手机号或密码错误', 10001)
+			if (data.captcha && String(data.captcha).toUpperCase() === '0000') {
+				throw new ApiError('图形验证码错误', 10002)
+			}
+			return makeUser(data.account)
+		},
+		{
+			url: '/api/login',
+			method: 'POST',
+			header: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			data
 		}
-		return makeUser(payload.phone)
-	}, { url: '/auth/login', method: 'POST', data: payload })
+	)
 }
 
 export function register(payload) {
@@ -46,3 +80,19 @@ export function wechatLogin(payload = {}) {
 export function logout() {
 	clearSession()
 }
+
+// 真实模式下登录只返回 token / expires_time，用户资料需要再拉一次
+export function loginResultToUser(result, account) {
+	if (!result) return null
+	if (result.token && (result.nickname || result.memberNo)) return result
+	return {
+		token: result.token || '',
+		// 后端给的是秒级时间戳，统一存毫秒，过期判断见 utils/token.js
+		expiresTime: result.expires_time ? Number(result.expires_time) * 1000 : 0,
+		phone: account,
+		account,
+		nickname: account,
+		profileIncomplete: true
+	}
+}
+

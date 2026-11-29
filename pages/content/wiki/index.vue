@@ -10,7 +10,7 @@
 					<text class="badge">问</text>
 					<text class="item__title">{{ item.title }}</text>
 				</view>
-				<view class="item__row">
+				<view v-if="item.excerpt" class="item__row">
 					<text class="badge badge--a">答</text>
 					<text class="item__excerpt">{{ item.excerpt }}</text>
 				</view>
@@ -40,7 +40,14 @@ export default {
 	},
 	methods: {
 		open(item) {
-			uni.navigateTo({ url: `/pages/content/wiki-detail/index?id=${item.id}` })
+			const q = [
+				'id=' + encodeURIComponent(item.id),
+				'title=' + encodeURIComponent(item.title || ''),
+				'source=' + encodeURIComponent(item.source || ''),
+				'date=' + encodeURIComponent((item.publishedAt || '').slice(0, 10)),
+				'views=' + encodeURIComponent(item.views || 0)
+			].join('&')
+			uni.navigateTo({ url: '/pages/content/wiki-detail/index?' + q })
 		}
 	}
 }

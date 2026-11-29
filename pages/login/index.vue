@@ -41,9 +41,12 @@
 				<input v-model="captcha" class="field__input" maxlength="4" placeholder="请输入图形验证码"
 					placeholder-class="field__ph" />
 				<view class="captcha" @click="refreshCaptcha">
-					<text class="captcha__text">{{ captchaCode }}</text>
-					<view class="captcha__line" />
-					<view class="captcha__line captcha__line--two" />
+					<image v-if="captchaUrl" class="captcha__img" :src="captchaUrl" mode="aspectFit" />
+					<template v-else>
+						<text class="captcha__text">{{ captchaCode }}</text>
+						<view class="captcha__line" />
+						<view class="captcha__line captcha__line--two" />
+					</template>
 				</view>
 			</view>
 
@@ -101,8 +104,9 @@
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { login, register, wechatLogin as wechatApi } from '@/api/auth.js'
+import { login, register, wechatLogin as wechatApi, verifyCode, captchaImageUrl, loginResultToUser } from '@/api/auth.js'
 import { setSession } from '@/utils/token.js'
+import { USE_MOCK } from '@/api/config.js'
 
 export default {
 	components: { navBar },
@@ -116,6 +120,10 @@ export default {
 			captcha: '',
 			smsCode: '',
 			captchaCode: '',
+			captchaKey: '',
+			captchaUrl: '',
+			captchaLoading: false,
+			realMode: !USE_MOCK,
 			agreed: false,
 			showPwd: false,
 			countdown: 0,
@@ -137,7 +145,7 @@ export default {
 				this.redirect = query.redirect
 			}
 		}
-		this.refreshCaptcha()
+		this.initCaptcha()
 	},
 	onUnload() {
 		if (this.timer) clearInterval(this.timer)
@@ -149,13 +157,45 @@ export default {
 			this.captcha = ''
 			this.smsCode = ''
 		},
+		// 真实模式：先取 key，再用 key 换图片；mock 模式：本地随机假验证码
+		async initCaptcha() {
+			this.captcha = ''
+			if (!this.realMode) {
+				this.fakeCaptcha()
+				return
+			}
+			this.captchaLoading = true
+			try {
+				const res = await verifyCode()
+				this.captchaKey = (res && res.key) || ''
+				this.captchaUrl = captchaImageUrl(this.captchaKey)
+				if (!this.captchaKey) throw new Error('验证码 key 为空')
+			} catch (e) {
+				this.captchaUrl = ''
+				uni.showToast({ title: e.message || '验证码加载失败', icon: 'none' })
+			} finally {
+				this.captchaLoading = false
+			}
+		},
 		refreshCaptcha() {
+			this.captcha = ''
+			if (!this.realMode) {
+				this.fakeCaptcha()
+				return
+			}
+			// key 不变，只追加时间戳破缓存；key 丢失或过期时重新取
+			if (!this.captchaKey) {
+				this.initCaptcha()
+				return
+			}
+			this.captchaUrl = captchaImageUrl(this.captchaKey)
+		},
+		fakeCaptcha() {
 			const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 			let code = ''
 			for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)]
 			this.captchaCode = code
-			this.captcha = ''
-
+			this.captchaUrl = ''
 		},
 		sendSms() {
 			if (this.countdown > 0) return
@@ -216,10 +256,15 @@ export default {
 		validate() {
 			if (!/^1\d{10}$/.test(this.phone)) return '请输入正确的手机号'
 			if (this.mode === 'login') {
-				if (!/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,16}$/.test(this.password)) {
-					return '密码需 6-16 位且含字母和数字'
+				if (this.realMode) {
+					if (this.password.length < 6 || this.password.length > 32) return '密码需 6-32 位'
+					if (!this.captcha.trim()) return '请输入验证码'
+				} else {
+					if (!/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,16}$/.test(this.password)) {
+						return '密码需 6-16 位且含字母和数字'
+					}
+					if (this.captcha.toUpperCase() !== this.captchaCode) return '图形验证码不正确'
 				}
-				if (this.captcha.toUpperCase() !== this.captchaCode) return '图形验证码不正确'
 			} else {
 				if (!/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,16}$/.test(this.password)) return '密码需 6-16 位且含字母和数字'
 				if (this.smsCode !== '123456') return '短信验证码错误（测试环境 123456）'
@@ -236,19 +281,26 @@ export default {
 			}
 			this.submitting = true
 			try {
-				const payload = { phone: this.phone, password: this.password }
+				const payload = {
+					phone: this.phone,
+					account: this.phone,
+					password: this.password,
+					captcha: this.captcha,
+					key: this.captchaKey
+				}
 				if (this.mode === 'register') {
 					payload.inviteCode = this.inviteCode
 					payload.smsCode = this.smsCode
 				}
-				const user = this.mode === 'login' ? await login(payload) : await register(payload)
+				const raw = this.mode === 'login' ? await login(payload) : await register(payload)
+				const user = this.mode === 'login' ? loginResultToUser(raw, this.phone) : raw
 				setSession(user)
 				uni.showToast({ title: this.mode === 'login' ? '登录成功' : '注册成功', icon: 'success' })
 				const target = this.redirect || '/pages/home/index'
 				setTimeout(() => uni.reLaunch({ url: target }), 600)
 			} catch (e) {
 				const message = e.message || '请稍后再试'
-				if (message.indexOf('图形验证码') > -1) this.refreshCaptcha()
+				if (Number(e.code) === 410010 || message.indexOf('验证码') > -1) this.refreshCaptcha()
 				uni.showToast({ title: message, icon: 'none' })
 			} finally {
 				this.submitting = false
@@ -405,6 +457,12 @@ export default {
 	overflow: hidden;
 	background: #F5F0E4;
 	border-radius: 8rpx;
+
+	&__img {
+		width: 100%;
+		height: 100%;
+		border-radius: 8rpx;
+	}
 
 	&__text {
 		font-family: Georgia, serif;

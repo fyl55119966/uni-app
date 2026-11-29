@@ -1,4 +1,5 @@
 import { withMock } from './request.js'
+import { USE_MOCK } from './config.js'
 
 const CENTERS = [
 	{ id: 'sh', name: '上海总部', manager: '全国加盟热线', phone: '400-006-1661', address: '上海市黄浦区河南中路99号' },
@@ -96,8 +97,65 @@ const GUIDES = [
 	}
 ]
 
+function plainText(html) {
+	return String(html || '')
+		.replace(/<[^>]+>/g, '')
+		.replace(/&nbsp;/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim()
+}
+
+function adaptArticle(item) {
+	const date = String(item.add_time || '').slice(0, 10)
+	const content = item.content || ''
+	return {
+		id: item.id,
+		title: item.title || '',
+		excerpt: item.synopsis || plainText(content).slice(0, 80),
+		source: item.author || '',
+		author: item.author || '',
+		date,
+		publishedAt: item.add_time || '',
+		views: Number(item.visit || 0),
+		image: (item.image_input && item.image_input[0]) || '',
+		content
+	}
+}
+
 export const getCenters = () => withMock(async () => CENTERS)
-export const getArticles = () => withMock(async () => ARTICLES)
-export const getArticle = (id) => withMock(async () => ARTICLES.find((item) => item.id === id) || null)
+
+// 列表接口没有正文/摘要，「答」的内容逐条取详情
+export async function getArticles() {
+	const raw = await withMock(async () => ARTICLES, { url: '/article/list/1' })
+	if (USE_MOCK) return raw
+	const list = (Array.isArray(raw) ? raw : [])
+		.map(adaptArticle)
+		.sort((a, b) => Number(a.id) - Number(b.id))
+	// 逐条串行取详情（小程序端并发请求更稳妥），失败保留列表数据
+	for (let i = 0; i < list.length; i++) {
+		const item = list[i]
+		try {
+			const detail = await getArticle(item.id)
+			if (!detail) {
+				console.warn('[article] 详情为空', item.id)
+				continue
+			}
+			item.excerpt = detail.excerpt
+			item.content = detail.content
+		} catch (e) {
+			console.warn('[article] 详情请求失败', item.id, e && (e.message || e.errMsg || e))
+		}
+	}
+	return list
+}
+
+export async function getArticle(id) {
+	const raw = await withMock(async () => ARTICLES.find((item) => item.id === id) || null, {
+		url: '/article/details/' + id
+	})
+	if (USE_MOCK) return raw
+	if (!raw || typeof raw !== 'object') return null
+	return adaptArticle(raw)
+}
 export const getGuides = () => withMock(async () => GUIDES)
 export const getGuide = (id) => withMock(async () => GUIDES.find((item) => item.id === id) || null)

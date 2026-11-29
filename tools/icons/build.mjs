@@ -19,6 +19,8 @@ const walCoin = `<path d="M13 38 V56 A7 7 0 0 0 20 63 H61 A7 7 0 0 0 68 56 V38"/
 const icBank = `<path d="M40.5 11 L70 26 H11 Z"/><circle cx="40.5" cy="20" r="1.7" fill="#E0C89B" stroke="none"/><path d="M18 30 V56 M32 30 V56 M49 30 V56 M63 30 V56"/><path d="M8 62 H73"/>`
 const icClock = `<circle cx="40.5" cy="40.5" r="26"/><path d="M40.5 24 V41 L52 48"/>`
 
+const icClockRetry = `<path d="M66.4 28.6 A26 26 0 1 0 65.7 50.6"/><path d="M62.8 25.4 L68 30.2 L61.9 34.8"/><path d="M40.5 27 V40.5 L34 47.5"/>`
+
 const walScan = `<path d="M30 12 H18 A6 6 0 0 0 12 18 V30"/><path d="M51 12 H63 A6 6 0 0 1 69 18 V30"/><path d="M69 51 V63 A6 6 0 0 1 63 69 H51"/><path d="M12 51 V63 A6 6 0 0 0 18 69 H30"/><rect x="24" y="21" width="21" height="21" rx="6"/><path d="M52 24 V28"/><path d="M54 34 V48"/><path d="M27 51 H39"/>`
 const walShield = `<path d="M40 10 L64 19 V38 C64 52 53 63 40 68 C27 63 16 52 16 38 V19 Z"/><path d="M30 39 L37 46 L51 31"/>`
 
@@ -130,6 +132,7 @@ const icons = [
 	{ name: 'ic-cal', color: '#C8A24A', stroke: 4.4, body: icCal, size: 96 },
 	{ name: 'ic-bank', color: '#E0C89B', stroke: 4, body: icBank, size: 120 },
 	{ name: 'ic-clock', color: '#C8A24A', stroke: 4, body: icClock, size: 96 },
+	{ name: 'ic-clock-retry', color: '#D4C094', stroke: 3.1, body: icClockRetry, size: 96 },
 	{ name: 'wal-pay', color: '#C8A24A', stroke: 4.2, body: walPay, size: 96 },
 	{ name: 'wal-coin', color: '#C8A24A', stroke: 4.2, body: walCoin, size: 96 },
 	{ name: 'wal-record', color: '#C8A24A', stroke: 5, body: walRecord, size: 96 },

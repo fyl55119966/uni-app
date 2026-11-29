@@ -13,9 +13,10 @@
 				<text class="card__time">发布时间：{{ (article.publishedAt || '').slice(0, 10) }}</text>
 			</view>
 			<view class="card__hr" />
-			<rich-text class="card__body" :nodes="article.content" />
+			<rich-text v-if="article.content" class="card__body" :nodes="article.content" />
 		</view>
 
+		<text v-else-if="!loading" class="empty">内容加载失败，请稍后重试</text>
 	</view>
 </template>
 
@@ -26,15 +27,48 @@ import { getArticle } from '@/api/content.js'
 export default {
 	components: { navBar },
 	data() {
-		return { id: '', article: null }
+		return { id: '', article: null, loading: true }
 	},
 	onLoad(query) {
-		this.id = query.id || ''
+		this.query = query || {}
+		this.id = this.query.id || ''
+		// 先用列表带过来的信息渲染头部，避免网络慢/失败时整页空白
+		if (this.query.title) {
+			this.article = {
+				id: this.id,
+				title: this.query.title || '',
+				source: this.query.source || '',
+				author: this.query.source || '',
+				publishedAt: this.query.date || '',
+				views: Number(this.query.views || 0),
+				content: ''
+			}
+			this.loading = false
+		}
 		this.load()
 	},
 	methods: {
 		async load() {
-			this.article = await getArticle(this.id)
+			let article = null
+			try {
+				article = await getArticle(this.id)
+			} catch (e) {
+				console.warn('[wiki-detail] 详情请求失败', this.id, e && (e.message || e.errMsg || e))
+			}
+			if (!article && this.query.title) {
+				article = {
+					id: this.id,
+					title: this.query.title,
+					source: this.query.source || '',
+					author: this.query.source || '',
+					publishedAt: this.query.date || '',
+					views: Number(this.query.views || 0),
+					content: ''
+				}
+			}
+			if (!article) console.warn('[wiki-detail] 无数据', this.id)
+			this.article = article
+			this.loading = false
 		}
 	}
 }
@@ -45,6 +79,14 @@ export default {
 	min-height: 100vh;
 	padding: 24rpx 26rpx 60rpx;
 	background: #F6F5F2;
+}
+
+.empty {
+	display: block;
+	padding-top: 200rpx;
+	font-size: 24rpx;
+	color: #A9A49C;
+	text-align: center;
 }
 
 .card {

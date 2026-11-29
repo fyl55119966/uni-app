@@ -4,7 +4,7 @@
 			<image class="hero__bg" :src="home.banner" mode="aspectFill" />
 			<view class="hero__shade" />
 
-			<view class="hero__brand">
+			<view v-if="!home.brand.hidden" class="hero__brand">
 				<image class="hero__logo" :src="home.brand.logo" mode="aspectFit" />
 				<text class="hero__name">{{ home.brand.name }}</text>
 			</view>
@@ -33,7 +33,7 @@
 					<view class="center" @click="openCenter(item)">
 						<view class="center__logo">
 							<view class="center__logo-inner">
-								<image class="center__img" :src="home.brand.logo" mode="aspectFit" />
+								<image class="center__img" :src="item.image || home.brand.logo" mode="aspectFill" />
 							</view>
 						</view>
 						<view class="center__body">
@@ -57,7 +57,7 @@
 					<text class="badge badge--q">问</text>
 					<text class="article__title">{{ item.title }}</text>
 				</view>
-				<view class="article__excerpt-row">
+				<view v-if="item.excerpt" class="article__excerpt-row">
 					<text class="badge badge--a">答</text>
 					<text class="article__excerpt">{{ item.excerpt }}</text>
 				</view>
@@ -95,6 +95,7 @@
 <script>
 import pageFooter from '@/components/page-footer/index.vue'
 import { getHome } from '@/api/home.js'
+import { getRealname } from '@/api/realname.js'
 import { getToken, getUser } from '@/utils/token.js'
 
 const EMPTY = {
@@ -142,10 +143,25 @@ export default {
 	methods: {
 		async load() {
 			this.home = await getHome()
-			const user = getUser()
-			this.showRealname = Boolean(getToken() && user && !user.realname)
+			await this.loadRealname()
+		},
+		// 实名横幅按接口状态判断：未提交 / 已驳回 才提示
+		async loadRealname() {
+			if (!getToken()) {
+				this.showRealname = false
+				return
+			}
+			try {
+				const res = await getRealname()
+				const status = Number(res && res.status)
+				this.showRealname = status === -1 || status === 2
+			} catch (e) {
+				const user = getUser()
+				this.showRealname = Boolean(user && !user.realname)
+			}
 		},
 		openPromo(item) {
+			if (item.link) return uni.navigateTo({ url: item.link, fail: () => {} })
 			if (item.target === 'coins') return uni.reLaunch({ url: '/pages/coins/index' })
 			if (item.target === 'fans') return uni.navigateTo({ url: '/pages/fans/index' })
 		},
@@ -159,7 +175,14 @@ export default {
 			uni.navigateTo({ url: '/pages/content/wiki/index' })
 		},
 		openArticle(item) {
-			uni.navigateTo({ url: `/pages/content/wiki-detail/index?id=${item.id}` })
+			const query = [
+				'id=' + encodeURIComponent(item.id || ''),
+				'title=' + encodeURIComponent(item.title || ''),
+				'source=' + encodeURIComponent(item.source || ''),
+				'date=' + encodeURIComponent(item.date || ''),
+				'views=' + encodeURIComponent(item.views || 0)
+			].join('&')
+			uni.navigateTo({ url: `/pages/content/wiki-detail/index?${query}` })
 		},
 		openRealname() {
 			uni.navigateTo({ url: '/pages/realname/index' })

@@ -1,4 +1,6 @@
 import { withMock } from './request.js'
+import { USE_MOCK } from './config.js'
+import { getArticles } from './content.js'
 
 const wait = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -58,9 +60,52 @@ const HOME = {
 	subsidy: { amount: 1000, tip: '剩余可抵扣补贴 · 下单自动抵扣定金' }
 }
 
+// 首页三块（顶部大图 / 轮播 / 运营中心）走 GET /home/config
+function adaptHomeConfig(raw) {
+	const base = JSON.parse(JSON.stringify(HOME))
+	const data = raw || {}
+	if (data.top_image) {
+		base.banner = data.top_image
+		// 后台大图自带 logo 与店名，隐藏前端叠字避免重影
+		base.brand = Object.assign({}, base.brand, { hidden: true })
+	}
+
+	const swiper = Array.isArray(data.swiper) ? data.swiper : []
+	if (swiper.length) {
+		base.promos = swiper.map((item, index) => ({
+			key: 'swiper-' + (item.id || index),
+			image: item.image || '',
+			link: item.link || '',
+			overlay: false
+		}))
+	}
+
+	const centers = Array.isArray(data.operation_center) ? data.operation_center : []
+	if (centers.length) {
+		base.centers = centers.map((item) => ({
+			name: item.name || '',
+			manager: [item.contact, item.phone].filter(Boolean).join(' '),
+			address: item.address || '',
+			image: item.image || ''
+		}))
+	}
+
+	return base
+}
+
 export async function getHome() {
-	return withMock(async () => {
+	const raw = await withMock(async () => {
 		await wait()
 		return HOME
-	}, { url: '/home' })
+	}, { url: '/home/config' })
+	if (USE_MOCK) return raw
+
+	const home = adaptHomeConfig(raw)
+	try {
+		const articles = await getArticles()
+		if (articles.length) home.articles = articles.slice(0, 3)
+	} catch (e) {
+		// 百科接口不通时保留本地兜底内容
+	}
+	return home
 }

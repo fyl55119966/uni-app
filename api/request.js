@@ -1,5 +1,5 @@
 import { BASE_URL, USE_MOCK } from './config.js'
-import { clearSession, getToken } from '../utils/token.js'
+import { clearSession, getToken, isSessionExpired } from '../utils/token.js'
 
 const AUTH_CODES = [110002, 110003, 110004]
 let redirecting = false
@@ -33,6 +33,29 @@ function toLogin() {
 	}, 800)
 }
 
+// 统一拼地址：
+// - 绝对地址原样用；
+// - BASE_URL 已带 /api 时，路径再以 /api 开头就去掉重复的一段，避免 /api/api/xxx
+export function joinUrl(path) {
+	if (/^https?:\/\//.test(path)) return path
+	const base = BASE_URL.replace(/\/$/, '')
+	if (base === '') return path
+	if (/\/api$/i.test(base) && path.indexOf('/api/') === 0) return base + path.slice(4)
+	return base + path
+}
+
+// 把对象序列化成 application/x-www-form-urlencoded，CRMEB 的 POST 接口不接受 JSON
+export function toFormBody(data) {
+	if (typeof data === 'string') return data
+	const parts = []
+	Object.keys(data || {}).forEach((key) => {
+		const value = data[key]
+		if (value === undefined || value === null) return
+		parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(value))
+	})
+	return parts.join('&')
+}
+
 export function request(options) {
 	const { url, method = 'GET', data = {}, header = {}, timeout = 15000 } = options
 	return new Promise((resolve, reject) => {
@@ -41,10 +64,20 @@ export function request(options) {
 			return
 		}
 		const token = getToken()
+		// 本地已判定过期就直接送回登录页，避免每个请求都拿到 110002
+		if (token && isSessionExpired()) {
+			uni.showToast({ title: '登录已过期，请重新登录', icon: 'none' })
+			toLogin()
+			reject(new ApiError('登录已过期，请重新登录', 110003))
+			return
+		}
+		const contentType = header['Content-Type'] || 'application/json'
+		const body = contentType.indexOf('x-www-form-urlencoded') > -1 ? toFormBody(data) : data
+		const fullUrl = joinUrl(url)
 		uni.request({
-			url: BASE_URL.replace(/\/$/, '') + url,
+			url: fullUrl,
 			method,
-			data,
+			data: body,
 			timeout,
 			header: {
 				'Content-Type': 'application/json',
@@ -52,18 +85,28 @@ export function request(options) {
 				...header
 			},
 			success(res) {
-				const body = res.data || {}
+				const body = res.data
+				// 后端没这个路由时通常返回 404 的 HTML 页面，这里给出可读提示
+				if (!body || typeof body !== 'object') {
+					reject(new ApiError(`接口不存在或返回非 JSON（${res.statusCode}）：${fullUrl}`, res.statusCode))
+					return
+				}
 				const code = body.status
-				if (res.statusCode === 401 || AUTH_CODES.includes(code)) {
+				// CRMEB 业务码在顶层 code（如 410010 验证码错误），与 HTTP 风格 status 分开
+				const bizCode = body.code === undefined || body.code === null ? NaN : Number(body.code)
+				if (res.statusCode === 401 || AUTH_CODES.includes(Number(code)) || AUTH_CODES.includes(bizCode)) {
 					toLogin()
 					reject(new ApiError(body.msg || '登录已失效，请重新登录', code))
 					return
 				}
-				if (res.statusCode >= 200 && res.statusCode < 300 && (code === 200 || code === undefined)) {
+				if (res.statusCode >= 200 && res.statusCode < 300 && (Number(code) === 200 || code === undefined)) {
 					resolve(body.data !== undefined ? body.data : body)
 					return
 				}
-				reject(new ApiError(body.msg || `请求失败（${res.statusCode}）`, code))
+				const err = new ApiError(body.msg || `请求失败（${res.statusCode}）`, Number.isNaN(bizCode) ? code : bizCode)
+				err.bizCode = bizCode
+				err.httpCode = res.statusCode
+				reject(err)
 			},
 			fail(err) {
 				reject(new ApiError(err.errMsg || '网络异常', -1))
@@ -73,8 +116,9 @@ export function request(options) {
 }
 
 // 唯一的 mock/真实切换点：USE_MOCK=true 只执行 mock 工厂，不发请求。
+// node 单测环境没有 uni，也直接走 mock，避免测试依赖网络。
 export async function withMock(mockFactory, options) {
-	if (USE_MOCK) return mockFactory()
+	if (USE_MOCK || typeof uni === 'undefined' || !options || !options.url) return mockFactory()
 	return request(options)
 }
 

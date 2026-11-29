@@ -1,11 +1,17 @@
 <template>
-	<view class="coin-chart" @touchstart="onTouch" @touchmove="onTouch">
+	<view class="coin-chart" @touchstart="onTouchStart" @touchmove.stop.prevent="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchEnd" @mousemove="onHover" @mouseleave="onLeave">
 		<canvas
 			id="coinChart"
 			canvas-id="coinChart"
 			class="coin-chart__canvas"
-			:style="{ width: canvasWidth + 'px', height: canvasHeight + 'px' }"
+			disable-scroll
+			:style="{ width: (collapsed ? 0 : canvasWidth) + 'px', height: (collapsed ? 0 : canvasHeight) + 'px' }"
 		/>
+		<view v-if="dotVisible" class="coin-chart__dot" :style="{ left: dotLeft + 'px', top: dotTop + 'px' }">
+			<view class="coin-chart__halo" />
+			<view class="coin-chart__core" />
+			<view class="coin-chart__hole" />
+		</view>
 		<view
 			v-if="tipVisible"
 			class="coin-chart__tip"
@@ -50,6 +56,7 @@ function niceStep(raw) {
 export default {
 	name: 'coin-chart',
 	props: {
+		collapsed: { type: Boolean, default: false },
 		points: {
 			type: Array,
 			default: () => []
@@ -73,6 +80,22 @@ export default {
 		snapToLabels: {
 			type: Boolean,
 			default: false
+		},
+		xRatios: {
+			type: Array,
+			default: () => []
+		},
+		labelRatios: {
+			type: Array,
+			default: () => null
+		},
+		labelPoints: {
+			type: Array,
+			default: () => null
+		},
+		freePointer: {
+			type: Boolean,
+			default: false
 		}
 	},
 	data() {
@@ -83,6 +106,9 @@ export default {
 			dotTop: 0,
 			dotVisible: false,
 			tipVisible: false,
+			scrubStartX: 0,
+			scrubMoved: false,
+			scrubStamp: 0,
 			tipLeft: 0,
 			tipTop: 0,
 			tipTime: '',
@@ -104,6 +130,14 @@ export default {
 		},
 		xLabels() {
 			this.redraw()
+		},
+		collapsed() {
+			if (this.collapsed) {
+				this.dotVisible = false
+				this.tipVisible = false
+			} else {
+				this.redraw()
+			}
 		}
 	},
 	mounted() {
@@ -132,6 +166,19 @@ export default {
 		pointIndexByRatio(ratio) {
 			const total = (this.points || []).length
 			if (total < 2) return -1
+			const ratios = this.xRatios && this.xRatios.length === total ? this.xRatios : null
+			if (ratios) {
+				let best = 0
+				let gap = 1
+				ratios.forEach((item, index) => {
+					const diff = Math.abs(Number(item) - ratio)
+					if (diff < gap) {
+						gap = diff
+						best = index
+					}
+				})
+				return best
+			}
 			const labels = this.xLabels || []
 			if (this.snapToLabels && labels.length > 1) {
 				const labelIndex = Math.round(Math.max(0, Math.min(1, ratio)) * (labels.length - 1))
@@ -139,26 +186,138 @@ export default {
 			}
 			return Math.round(Math.max(0, Math.min(1, ratio)) * (total - 1))
 		},
+		labelX(index) {
+			const labels = this.xLabels || []
+			if (labels.length < 2 || index < 0) return 0
+			const plotWidth = this.plotWidth || 0
+			const width = this.canvasWidth || 0
+			const lr = this.labelRatios && this.labelRatios.length === labels.length ? this.labelRatios : null
+			const lrRatio = lr ? Number(lr[index]) : index / (labels.length - 1)
+			const rawX = PAD_LEFT + Math.max(0, Math.min(1, lrRatio)) * plotWidth
+			const textWidth = String(labels[index]).length * 5.9
+			return Math.max(textWidth / 2 + 2, Math.min(width - textWidth / 2 - 2, rawX))
+		},
 		pointIndexByLabel(labelIndex) {
 			const total = (this.points || []).length
 			const labels = (this.xLabels || []).length
 			if (labels < 2 || total < 2) return -1
 			return Math.round((labelIndex / (labels - 1)) * (total - 1))
 		},
+		onTouchStart(event) {
+			if (!this.interactive) return
+			const touch = (event.touches && event.touches[0]) || event
+			this.scrubStartX = touch && touch.x !== undefined ? touch.x : (touch ? touch.clientX : 0)
+			this.scrubMoved = false
+			this.onTouch(event)
+		},
+		onTouchMove(event) {
+			if (!this.interactive) return
+			const touch = (event.touches && event.touches[0]) || event
+			if (!touch) return
+			const x = touch.x !== undefined ? touch.x : touch.clientX
+			if (typeof x === 'number' && Math.abs(x - this.scrubStartX) > 6) this.scrubMoved = true
+			const now = Date.now()
+			if (now - this.scrubStamp < 30) return
+			this.scrubStamp = now
+			this.onTouch(event)
+		},
+		onTouchEnd() {
+			// 拖动结束后收起提示，单击则保留（保持原来的点击查看行为）
+			if (!this.scrubMoved) return
+			this.tipVisible = false
+			this.activeIndex = -1
+			this.highlightIndex = -1
+			this.draw()
+		},
 		onTouch(event) {
 			if (!this.interactive) return
-			const touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0])
+			const touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0]) || event
 			if (!touch) return
 			const x = touch.x !== undefined ? touch.x : touch.clientX
 			if (!this.plotWidth) return
 			const ratio = Math.max(0, Math.min(1, (x - this.plotLeft) / this.plotWidth))
+			// 曲线覆盖范围之外的空白区域不可点：那里没有数据
+			const span = this.xRatios && this.xRatios.length === (this.points || []).length ? this.xRatios : null
+			if (span && span.length) {
+				let min = Number(span[0])
+				let max = Number(span[0])
+				span.forEach((v) => {
+					const n = Number(v)
+					if (Number.isFinite(n)) {
+						if (n < min) min = n
+						if (n > max) max = n
+					}
+				})
+				if (ratio < min - 0.004 || ratio > max + 0.004) {
+					this.highlightIndex = -1
+					this.activeIndex = -1
+					this.tipVisible = false
+					this.draw()
+					return
+				}
+			}
 			const labels = this.xLabels || []
 			if (this.snapToLabels && labels.length > 1) {
 				this.selectLabel(Math.round(ratio * (labels.length - 1)))
 				return
 			}
-			this.highlightIndex = -1
+			const lp = this.labelPoints && this.labelPoints.length === labels.length ? this.labelPoints : null
+			if (labels.length > 1) {
+				const lr = this.labelRatios && this.labelRatios.length === labels.length ? this.labelRatios : null
+				if (lr) {
+					let best = 0
+					let gap = 2
+					lr.forEach((item, index) => {
+						const diff = Math.abs(Number(item) - ratio)
+						if (diff < gap) {
+							gap = diff
+							best = index
+						}
+					})
+					this.highlightIndex = best
+				} else {
+					this.highlightIndex = Math.round(ratio * (labels.length - 1))
+				}
+			} else {
+				this.highlightIndex = -1
+			}
+			if (lp && this.highlightIndex >= 0) {
+				const target = lp[this.highlightIndex]
+				if (target === null || target === undefined || target < 0) {
+					// 该刻度当天没有数据：不显示提示框/圆点/竖线
+					this.highlightIndex = -1
+					this.tipVisible = false
+					this.activeIndex = -1
+					this.draw()
+					return
+				}
+				this.selectIndex(Number(target))
+				return
+			}
+			const ratios = this.xRatios && this.xRatios.length === (this.points || []).length ? this.xRatios : null
+			if (ratios) {
+				let best = 0
+				let gap = 1
+				ratios.forEach((item, index) => {
+					const diff = Math.abs(Number(item) - ratio)
+					if (diff < gap) {
+						gap = diff
+						best = index
+					}
+				})
+				this.selectIndex(best)
+				return
+			}
 			this.selectIndex(Math.round(ratio * ((this.points || []).length - 1)))
+		},
+		onHover(event) {
+			if (!this.interactive) return
+			if (event.touches && event.touches.length) return
+			this.onTouch(event)
+		},
+		onLeave() {
+			this.tipVisible = false
+			this.highlightIndex = -1
 		},
 		selectLabel(labelIndex) {
 			if (!this.interactive) return
@@ -179,18 +338,16 @@ export default {
 				this.tipVisible = false
 				return
 			}
-			const xOf = (i) => this.plotLeft + (i / (points.length - 1)) * this.plotWidth
-			const tipW = 108
-			const left = Math.min(Math.max(xOf(index) - tipW / 2, 4), this.canvasWidth - tipW - 4)
-			let top = PAD_TOP + 4
-			if (this._axis) {
-				const plotHeight = this.canvasHeight - PAD_TOP - PAD_BOTTOM
-				const span = this._axis.top - this._axis.bottom || 1
-				const y = PAD_TOP + ((this._axis.top - value) / span) * plotHeight
-				top = Math.max(PAD_TOP, Math.min(y - 62, this.canvasHeight - PAD_BOTTOM - 56))
-			}
+			const ratios = this.xRatios && this.xRatios.length === points.length ? this.xRatios : null
+			const xOf = (i) => this.plotLeft + (ratios
+				? Math.max(0, Math.min(1, Number(ratios[i]) || 0))
+				: i / (points.length - 1)) * this.plotWidth
+			const tipW = Math.max(62, String(this.timeLabels && this.timeLabels[index] || '').length * 5.6 + 14)
+			const anchorX = xOf(index)
+			const left = Math.min(Math.max(anchorX - tipW / 2, 4), this.canvasWidth - tipW - 4)
+			// 提示框纵向位置固定（不随所指点高低跳动）
 			this.tipLeft = left
-			this.tipTop = top
+			this.tipTop = PAD_TOP + 8
 			if (this.snapToLabels && this.highlightIndex >= 0 && this.xLabels && this.xLabels[this.highlightIndex]) {
 				this.tipTime = this.xLabels[this.highlightIndex]
 			} else {
@@ -210,7 +367,33 @@ export default {
 			const ctx = uni.createCanvasContext('coinChart', this)
 			ctx.clearRect(0, 0, width, height)
 			const points = this.points || []
-			if (points.length < 2) {
+			const emptyLabels = this.xLabels || []
+			const anyWidth = width - PAD_LEFT - PAD_RIGHT
+			const anyHeight = height - PAD_TOP - PAD_BOTTOM
+			if (!points.length) {
+				this.plotLeft = PAD_LEFT
+				this.plotWidth = anyWidth
+				this.dotVisible = false
+				if (emptyLabels.length > 1) {
+					// 没有数据也保留网格与横轴，避免整块空白
+					ctx.setLineWidth(1)
+					ctx.setStrokeStyle('#E9E4DF')
+					ctx.setLineDash([5, 5], 0)
+					for (let i = 0; i <= 4; i++) {
+						const y = PAD_TOP + (anyHeight / 4) * i
+						ctx.beginPath()
+						ctx.moveTo(PAD_LEFT, y)
+						ctx.lineTo(PAD_LEFT + anyWidth + GRID_EXTRA, y)
+						ctx.stroke()
+					}
+					ctx.setLineDash([0, 0], 0)
+					ctx.setFontSize(11)
+					ctx.setTextAlign('center')
+					ctx.setFillStyle('#111111')
+					emptyLabels.forEach((label, index) => {
+						ctx.fillText(label, this.labelX(index), height - 15)
+					})
+				}
 				ctx.draw()
 				return
 			}
@@ -233,13 +416,15 @@ export default {
 			const decimals = Number.isInteger(step) ? 0 : 1
 			this.plotLeft = PAD_LEFT
 			this.plotWidth = plotWidth
-			const xOf = (index) => PAD_LEFT + (index / (points.length - 1)) * plotWidth
+			const ratios = this.xRatios && this.xRatios.length === points.length ? this.xRatios : null
+			const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0))
+			const xOf = (index) => PAD_LEFT + (ratios ? clamp01(ratios[index]) : index / (points.length - 1)) * plotWidth
 			const yOf = (value) => PAD_TOP + ((top - value) / (top - bottom)) * plotHeight
 			const tickText = (value) => value.toFixed(decimals)
 
 			ctx.setLineWidth(1)
-			ctx.setStrokeStyle('#F5EFE5')
-			ctx.setLineDash([4, 3], 0)
+			ctx.setStrokeStyle('#E9E4DF')
+			ctx.setLineDash([5, 5], 0)
 			ticks.forEach((value) => {
 				const y = yOf(value)
 				ctx.beginPath()
@@ -256,6 +441,7 @@ export default {
 				ctx.fillText(tickText(value), PAD_LEFT - 8, yOf(value) + 4)
 			})
 
+			if (points.length > 1) {
 			const area = ctx.createLinearGradient(0, PAD_TOP, 0, PAD_TOP + plotHeight)
 			area.addColorStop(0, 'rgba(255, 64, 86, 0.18)')
 			area.addColorStop(1, 'rgba(255, 64, 86, 0.02)')
@@ -269,17 +455,19 @@ export default {
 			ctx.closePath()
 			ctx.setFillStyle(area)
 			ctx.fill()
+			}
 
 			const endY = yOf(points[points.length - 1])
 			ctx.beginPath()
 			ctx.moveTo(PAD_LEFT, endY)
 			ctx.lineTo(PAD_LEFT + plotWidth + GRID_EXTRA, endY)
-			ctx.setStrokeStyle('#FFB9C2')
+			ctx.setStrokeStyle('#F0B9C4')
 			ctx.setLineWidth(1)
-			ctx.setLineDash([5, 3.5], 0)
+			ctx.setLineDash([6, 5], 0)
 			ctx.stroke()
 			ctx.setLineDash([0, 0], 0)
 
+			if (points.length > 1) {
 			ctx.beginPath()
 			ctx.moveTo(xOf(0), yOf(points[0]))
 			for (let index = 1; index < points.length; index++) {
@@ -290,16 +478,21 @@ export default {
 			ctx.setLineJoin('round')
 			ctx.setLineCap('round')
 			ctx.stroke()
+			}
 
+			// 默认竖线与高亮刻度中心对齐；freePointer（今日）时直接跟随数据点
+			const crossX = this.activeIndex >= 0
+				? (this.freePointer || this.highlightIndex < 0 ? xOf(this.activeIndex) : this.labelX(this.highlightIndex))
+				: -1
 			if (this.activeIndex >= 0) {
-				const ax = xOf(this.activeIndex)
+				const ax = crossX
 				const ay = yOf(points[this.activeIndex])
 				ctx.beginPath()
 				ctx.moveTo(ax, PAD_TOP)
 				ctx.lineTo(ax, PAD_TOP + plotHeight)
-				ctx.setStrokeStyle('#B9B3A8')
+				ctx.setStrokeStyle('#A8A29A')
 				ctx.setLineWidth(1)
-				ctx.setLineDash([4, 4], 0)
+				ctx.setLineDash([4, 5], 0)
 				ctx.stroke()
 				ctx.setLineDash([0, 0], 0)
 
@@ -314,13 +507,15 @@ export default {
 				const labelY = height - 15
 				ctx.setFontSize(11)
 				labels.forEach((label, index) => {
-					const x = xOf(Math.round((index / (labels.length - 1)) * (points.length - 1)))
 					const textWidth = String(label).length * 5.9
-					const isOn = this.highlightIndex === index
+					const x = this.labelX(index)
+					const isOn = this.freePointer
+						? crossX >= 0 && Math.abs(crossX - x) <= 3
+						: this.highlightIndex === index
 					if (isOn) {
-						const w = textWidth + 8
-						ctx.setFillStyle('#333D57')
-						roundRect(ctx, x - w / 2, labelY - 11, w, 17, 4)
+						const w = textWidth + 10
+						ctx.setFillStyle('#3A4763')
+						roundRect(ctx, x - w / 2, labelY - 12, w, 18, 4)
 						ctx.fill()
 					}
 					ctx.setFillStyle(isOn ? '#FFFFFF' : '#111111')
@@ -354,27 +549,32 @@ export default {
 
 	&__tip {
 		position: absolute;
-		min-width: 100px;
-		padding: 5px 8px 7px;
-		border-radius: 5px;
-		background: #3D4D78;
+		box-sizing: border-box;
+		min-width: 62px;
+		height: 41px;
+		padding: 3px 6px;
+		border-radius: 6px;
+		background: #334369;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		justify-content: center;
 		pointer-events: none;
 	}
 
 	&__tip-time {
-		font-size: 12px;
-		color: #DCE2F1;
-		line-height: 17px;
+		font-size: 10px;
+		color: #CBD3E3;
+		line-height: 13px;
+		white-space: nowrap;
 	}
 
 	&__tip-price {
-		font-size: 17px;
+		font-size: 14px;
 		font-weight: 700;
 		color: #FFFFFF;
-		line-height: 21px;
+		line-height: 18px;
+		white-space: nowrap;
 	}
 
 	&__dot {

@@ -8,20 +8,34 @@
 			<view class="tabs__item" :class="{ 'is-on': tab === 'company' }" @click="switchTab('company')">企业认证</view>
 		</view>
 
-		<view v-if="status === 'approved'" class="result">
+		<view v-if="status === STATUS.APPROVED" class="result">
 			<text class="result__icon">✓</text>
 			<text class="result__title">{{ tab === 'personal' ? '个人实名已通过' : '企业认证已通过' }}</text>
 			<text class="result__desc">现在可以正常下单、回收与提现</text>
 			<view class="btn btn--strong" @click="back">返回</view>
 		</view>
 
-		<view v-else-if="status === 'reviewing'" class="result">
+		<view v-else-if="status === STATUS.REVIEWING" class="result">
 			<text class="result__icon is-loading">…</text>
 			<text class="result__title">审核中</text>
-			<text class="result__desc">预计 2 秒内完成，请稍候</text>
+			<text class="result__desc">资料已提交，请等待审核结果</text>
+			<view v-if="detail" class="result__card">
+				<view class="result__row">
+					<text class="result__label">真实姓名</text>
+					<text class="result__value">{{ detail.realName }}</text>
+				</view>
+				<view class="result__row">
+					<text class="result__label">身份证号</text>
+					<text class="result__value">{{ maskCard(detail.cardId) }}</text>
+				</view>
+			</view>
 		</view>
 
 		<template v-else>
+			<view v-if="status === STATUS.REJECTED" class="reject">
+				<text class="reject__title">认证未通过</text>
+				<text class="reject__desc">{{ rejectReason || '请核对资料后重新提交' }}</text>
+			</view>
 			<!-- 个人认证 · 上传证件 -->
 			<template v-if="tab === 'personal' && step === 1">
 				<view class="steps">
@@ -100,6 +114,7 @@
 
 			<!-- 企业认证：上传执照 + 基本信息 同一页 -->
 			<template v-else>
+				<view class="closed-tip">企业认证通道暂未开放，可先完成个人实名认证</view>
 				<view class="head">
 					<text class="head__title">上传营业执照</text>
 					<text class="head__sub">请上传加盖公章的营业执照原件照片，确保文字清晰可辨。</text>
@@ -160,16 +175,22 @@
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { getProfile, submitRealname, updateProfile } from '@/api/profile.js'
+import { getRealname, submitRealname, uploadImage, REALNAME_STATUS } from '@/api/realname.js'
+import { updateProfile } from '@/api/profile.js'
 
 export default {
 	components: { navBar },
 	data() {
 		return {
+			STATUS: REALNAME_STATUS,
 			tab: 'personal',
 			step: 1,
 			agreed: false,
-			status: '',
+			status: REALNAME_STATUS.UNSUBMITTED,
+			detail: null,
+			rejectReason: '',
+			submitting: false,
+			uploading: { front: false, back: false, license: false },
 			steps: ['上传证件', '确认信息', '提交审核'],
 			form: {
 				front: '',
@@ -186,25 +207,64 @@ export default {
 		}
 	},
 	onLoad() {
-		getProfile().then(({ user }) => {
-			if (user.realname) this.status = 'approved'
-			this.tab = user.realnameType === 'company' ? 'company' : 'personal'
-		})
+		this.loadStatus()
 	},
 	methods: {
+		async loadStatus() {
+			try {
+				const res = await getRealname()
+				this.applyRemote(res)
+			} catch (e) {
+				// 未登录或接口异常时保持「未提交」，不阻塞表单
+				this.status = REALNAME_STATUS.UNSUBMITTED
+			}
+		},
+		applyRemote(res) {
+			if (!res) return
+			this.status = Number(res.status)
+			this.detail = res.detail || null
+			this.rejectReason = (res.detail && res.detail.rejectReason) || ''
+			if (this.detail) {
+				this.form.realName = this.detail.realName || ''
+				this.form.idNo = this.detail.cardId || ''
+				this.form.front = this.detail.frontImage || ''
+				this.form.back = this.detail.backImage || ''
+			}
+		},
+		maskCard(value) {
+			const text = String(value || '')
+			if (text.length < 8) return text
+			return text.slice(0, 4) + '**********' + text.slice(-4)
+		},
 		switchTab(tab) {
-			if (this.status) return
+			if (this.status === REALNAME_STATUS.REVIEWING || this.status === REALNAME_STATUS.APPROVED) return
 			this.tab = tab
 			this.step = 1
 			this.agreed = false
 		},
-		pick(key) {
-			uni.chooseImage({
-				count: 1,
-				success: (res) => {
-					this.form[key] = res.tempFilePaths[0]
-				}
-			})
+		async pick(key) {
+			if (this.uploading[key]) return
+			let filePath = ''
+			try {
+				const res = await new Promise((resolve, reject) => {
+					uni.chooseImage({ count: 1, success: resolve, fail: reject })
+				})
+				filePath = res.tempFilePaths && res.tempFilePaths[0]
+			} catch (e) {
+				return
+			}
+			if (!filePath) return
+			this.uploading[key] = true
+			uni.showLoading({ title: '上传中...', mask: true })
+			try {
+				const { url } = await uploadImage(filePath)
+				this.form[key] = url
+			} catch (e) {
+				uni.showToast({ title: e.message || '上传失败', icon: 'none' })
+			} finally {
+				this.uploading[key] = false
+				uni.hideLoading()
+			}
 		},
 		next() {
 			if (this.tab === 'personal' && (!this.form.front || !this.form.back)) {
@@ -216,35 +276,37 @@ export default {
 			this.step = 2
 		},
 		async submit() {
-			if (this.tab === 'company' && !this.form.license) {
-				return uni.showToast({ title: '请上传营业执照', icon: 'none' })
+			if (this.tab === 'company') {
+				return uni.showToast({ title: '企业认证暂未开放，请先完成个人实名', icon: 'none' })
+			}
+			if (!this.form.front || !this.form.back) {
+				return uni.showToast({ title: '请上传身份证正反面', icon: 'none' })
 			}
 			if (!this.agreed) return uni.showToast({ title: '请先勾选确认', icon: 'none' })
-			const payload = this.tab === 'personal'
-				? { type: 'personal', realName: this.form.realName, idNo: this.form.idNo }
-				: {
-					type: 'company',
-					company: this.form.company,
-					creditCode: this.form.creditCode,
-					legalName: this.form.legalName,
-					legalPhone: this.form.legalPhone,
-					legalIdNo: this.form.legalIdNo
-				}
+			if (this.submitting) return
+			this.submitting = true
 			try {
-				await submitRealname(payload)
-			} catch (error) {
-				return uni.showToast({ title: error.message, icon: 'none' })
-			}
-			this.status = 'reviewing'
-			setTimeout(async () => {
-				await updateProfile({
-					realname: true,
-					realnameType: this.tab,
-					realName: this.form.realName || this.form.legalName,
-					company: this.form.company
+				await submitRealname({
+					realName: (this.form.realName || '').trim(),
+					cardId: (this.form.idNo || '').trim().toUpperCase(),
+					frontImage: this.form.front,
+					backImage: this.form.back
 				})
-				this.status = 'approved'
-			}, 2000)
+			} catch (error) {
+				uni.showToast({ title: error.message || '提交失败', icon: 'none' })
+				return
+			} finally {
+				this.submitting = false
+			}
+			await updateProfile({
+				realname: true,
+				realnameType: this.tab,
+				realName: this.form.realName
+			}).catch(() => {})
+			this.status = REALNAME_STATUS.REVIEWING
+			this.step = 3
+			uni.showToast({ title: '提交成功，请等待审核', icon: 'none' })
+			this.loadStatus()
 		},
 		back() {
 			uni.navigateBack()
@@ -514,7 +576,7 @@ export default {
 
 /* 主按钮 */
 .btn {
-	margin: 14rpx 26rpx 0;
+	margin: 24rpx 26rpx 0;
 	height: 78rpx;
 	line-height: 78rpx;
 	text-align: center;
@@ -562,6 +624,70 @@ export default {
 		margin-top: 10rpx;
 		font-size: 24rpx;
 		color: #8A8A8A;
+	}
+
+	&__card {
+		width: 100%;
+		margin-top: 40rpx;
+		padding: 8rpx 26rpx;
+		background: #FFFFFF;
+		border-radius: 20rpx;
+		border: 1rpx solid #F0ECE1;
+	}
+
+	&__row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 88rpx;
+
+		& + & {
+			border-top: 1rpx solid #F4F0E8;
+		}
+	}
+
+	&__label {
+		font-size: 26rpx;
+		color: #6E6A62;
+	}
+
+	&__value {
+		font-size: 26rpx;
+		color: #2B2B2B;
+	}
+}
+
+/* 驳回提示 */
+.closed-tip {
+	margin: 20rpx 26rpx 0;
+	padding: 18rpx 22rpx;
+	background: #FFF7E6;
+	border-radius: 14rpx;
+	font-size: 24rpx;
+	line-height: 1.5;
+	color: #8A6416;
+}
+
+.reject {
+	margin: 24rpx 26rpx 0;
+	padding: 24rpx 26rpx;
+	background: #FFF1F0;
+	border-radius: 16rpx;
+	border: 1rpx solid #F7D9D5;
+
+	&__title {
+		display: block;
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #C6403A;
+	}
+
+	&__desc {
+		display: block;
+		margin-top: 8rpx;
+		font-size: 24rpx;
+		line-height: 1.5;
+		color: #A0524D;
 	}
 }
 
