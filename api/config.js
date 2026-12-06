@@ -1,6 +1,14 @@
 // 数据缝总开关：true 全站走 api/ 内的 mock；false 走后端。
 // 后端联调时把 USE_MOCK 改为 false，并把 BASE_URL 指向网关（含 /api 前缀）。
 export const USE_MOCK = false
+// 本地模拟充值：true 时充值不发起真实支付，直接给账户加余额（联调用）
+export const MOCK_RECHARGE = true
 export const BASE_URL = 'http://pai1.zxyj18.xyz/api'
+// H5 站点地址：邀请二维码/分享链接指向这里，扫码后落到注册页
+export const H5_BASE = 'https://pay.shangjinhuangjin.com'
 export const TOKEN_KEY = 'gold_token'
 export const USER_KEY = 'gold_user'
+// 仅测试用：为 true 时忽略后端 is_trading，允许在休市时段走下单流程
+export const MOCK_MARKET_OPEN = true
+
+export const SHARE_INVITE_IMAGE = '/static/images/gold/share-invite.png'

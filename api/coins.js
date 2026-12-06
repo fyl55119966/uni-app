@@ -102,6 +102,7 @@ function adaptProduct(raw) {
 			const fee = Number(sku.gold_fee) > 0 ? Number(sku.gold_fee) : baseFee
 			const ratio = Number(sku.deposit_ratio) > 0 ? Number(sku.deposit_ratio) : baseRatio
 			return {
+				id: Number(sku.id || 0),
 				gram,
 				fee,
 				ratio,

@@ -1,8 +1,16 @@
 <template>
 	<view class="page">
 		<view class="head">
-			<nav-bar title="商品详情" bg="transparent" color="#FFFFFF" back-icon="/static/icons/ic-back-cream.png"
-				:title-size="36" :fixed="false" />
+			<nav-bar title="商品详情" :bg="navBg" :color="navColor" :back-icon="navBackIcon" :hairline="scrolled"
+				hairline-color="#EFE6D3" :title-size="36" :fixed="true" :overlay="true" />
+		</view>
+
+		<view v-if="loading && !detail" class="state">
+			<text class="state__text">加载中…</text>
+		</view>
+		<view v-else-if="!detail" class="state" @click="retryLoad">
+			<text class="state__text">{{ loadError || '商品加载失败' }}</text>
+			<text class="state__sub">点击重试</text>
 		</view>
 
 		<image v-if="detail" class="gallery" :src="detail.images[0]" mode="aspectFill" />
@@ -24,10 +32,14 @@
 
 			<view class="spec">
 				<text class="spec__label">选择规格</text>
-				<view v-for="g in specs" :key="g" class="spec__pill" :class="{ 'is-active': g === gram }"
-					@click="selectGram(g)">
-					{{ g }}g
-				</view>
+				<scroll-view class="spec__scroll" scroll-x="true" :show-scrollbar="false">
+					<view class="spec__row">
+						<view v-for="g in specs" :key="g" class="spec__pill" :class="{ 'is-active': g === gram }"
+							@click="selectGram(g)">
+							{{ g }}g
+						</view>
+					</view>
+				</scroll-view>
 				<text class="spec__hint">规格 {{ gram }}g</text>
 			</view>
 
@@ -112,9 +124,11 @@
 import navBar from '@/components/nav-bar/index.vue'
 import { getFavorites, toggleFavorite } from '@/utils/favorite.js'
 import { isLoggedIn } from '@/utils/guard.js'
-import { getBar } from '@/api/coins.js'
-import { getProduct } from '@/api/shop.js'
-import { requireLogin, canBuyNow } from '@/utils/guard.js'
+import { getBar, getCoin } from '@/api/coins.js'
+import { getProduct, getProductMock } from '@/api/shop.js'
+import { confirmGoldOrder } from '@/api/gold-order.js'
+import { setQuote } from '@/utils/quote-store.js'
+import { requireLogin } from '@/utils/guard.js'
 
 export default {
 	components: { navBar },
@@ -123,12 +137,24 @@ export default {
 			type: 'bar',
 			id: '',
 			detail: null,
+			loading: false,
+			scrolled: false,
+			loadError: '',
 			gram: 30,
 			favorites: [],
 			showRules: false
 		}
 	},
 	computed: {
+		navBg() {
+			return this.scrolled ? '#FFFAEF' : 'transparent'
+		},
+		navColor() {
+			return this.scrolled ? '#2B2723' : '#FFFFFF'
+		},
+		navBackIcon() {
+			return this.scrolled ? '/static/icons/ic-back-dark.png' : '/static/icons/ic-back-cream.png'
+		},
 		logged() {
 			return isLoggedIn()
 		},
@@ -179,6 +205,10 @@ export default {
 			return this.favorites.includes(String(this.detail && this.detail.id))
 		}
 	},
+	onPageScroll(e) {
+		const next = (e && e.scrollTop) > 60
+		if (next !== this.scrolled) this.scrolled = next
+	},
 	onLoad(query) {
 		this.type = query.type || 'bar'
 		this.id = query.id || ''
@@ -188,12 +218,64 @@ export default {
 	},
 	methods: {
 		async load() {
-			this.detail = this.type === 'bar' ? await getBar(this.gram) : await getProduct(this.id)
-			if (!this.detail) {
-				uni.showToast({ title: '商品不存在', icon: 'none' })
-				return
+			this.loading = true
+			this.loadError = ''
+			try {
+				if (this.type === 'bar') {
+					let bar = null
+					try {
+						bar = await getBar(this.gram)
+					} catch (e) {
+						// 真实环境没有 /goods/bar 接口时静默降级
+						bar = null
+					}
+					this.detail = bar || (await this.loadBarFromCoin())
+				} else {
+					// /goods/:id 未就绪时用本地 mock 商品，避免小店详情空白
+					try {
+						this.detail = await getProduct(this.id)
+					} catch (err) {
+						console.warn('[goods_detail] 商品接口不可用，使用本地 mock：', err && err.message)
+						this.detail = getProductMock(this.id)
+					}
+				}
+			} catch (e) {
+				this.detail = null
+				this.loadError = (e && e.message) || '商品加载失败'
+			} finally {
+				this.loading = false
 			}
+			if (!this.detail) return
 			if (this.detail.gram) this.gram = Number(String(this.detail.gram).replace('g', '')) || 0
+		},
+		// 用金币页同一份数据（/product/detail/6 规格 + /gold/price）拼出标准金条详情
+		async loadBarFromCoin() {
+			const coin = await getCoin()
+			const grams = (coin.specs || []).map((item) => Number(item))
+			const spec = (coin.specMap && coin.specMap[this.gram]) || {}
+			const gram = Number(spec.gram || this.gram || grams[0] || 30)
+			const price = Number(coin.price || 0)
+			const fee = Number(spec.fee != null ? spec.fee : coin.laborFee || 0)
+			const ratio = Number(spec.ratio != null ? spec.ratio : coin.depositRatio || 0)
+			this.gram = gram
+			return {
+				id: `bar-${gram}`,
+				type: 'bar',
+				title: `${gram}g 标准金条`,
+				subtitle: '足金9999 · 投资金条',
+				images: [spec.image || `/static/images/gold/coin-${gram}.png`],
+				gram,
+				specs: grams.length ? grams : [gram],
+				price,
+				labor: fee,
+				depositRatio: ratio,
+				stock: Number(spec.stock || 99),
+				limit: 5,
+				delivery: ['快递配送', '到店自提']
+			}
+		},
+		retryLoad() {
+			this.load()
 		},
 		selectGram(gram) {
 			this.gram = gram
@@ -213,21 +295,62 @@ export default {
 		openService() {
 			uni.navigateTo({ url: '/pages/placeholder/index?title=' + encodeURIComponent('联系客服') })
 		},
-		buy() {
+		async buy() {
 			if (!requireLogin(`/pages/goods_detail/index?type=${this.type}&id=${this.id}&gram=${this.gram}`)) return
-			if (!canBuyNow()) {
-				uni.showToast({ title: '现在休市中', icon: 'none' })
-				return
+			// 交易时段校验暂时关闭（后端未就绪）；需要恢复时从 utils/guard 引入 canBuyNow 并在此处拦截
+			const url = `/pages/order_confirm/index?type=${this.type}&id=${this.detail.id}&gram=${this.gram}`
+
+			// 饰品下单前先走后端试算（POST /gold/order/confirm），金额以服务端为准
+			if (this.type !== 'bar' && !this.buying) {
+				this.buying = true
+				uni.showLoading({ title: '计价中…', mask: true })
+				try {
+					const quote = await confirmGoldOrder({
+						product_id: Number(this.detail.productId || this.detail.id) || 0,
+						sku_id: Number(this.detail.skuId || 0) || 0,
+						num: 1
+					})
+					if (!quote) throw new Error('该商品暂不支持在线订购')
+					setQuote(quote)
+					this.buying = false
+					uni.hideLoading()
+					uni.navigateTo({ url: url + '&quote=1' })
+					return
+				} catch (error) {
+					uni.hideLoading()
+					this.buying = false
+					console.warn('[goods_detail] 试算失败：', error && error.message)
+					uni.showToast({ title: (error && error.message) || '计价失败，请稍后重试', icon: 'none', duration: 2400 })
+					return
+				}
 			}
-			uni.navigateTo({
-				url: `/pages/order_confirm/index?type=${this.type}&id=${this.detail.id}&gram=${this.gram}`
-			})
+
+			uni.navigateTo({ url })
 		}
 	}
 }
 </script>
 
 <style lang="scss" scoped>
+.state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 240rpx 0;
+
+	&__text {
+		font-size: 28rpx;
+		color: #8C8377;
+	}
+
+	&__sub {
+		margin-top: 14rpx;
+		font-size: 24rpx;
+		color: #A87820;
+	}
+}
+
 .page {
 	min-height: 100vh;
 	padding-bottom: calc(142rpx + env(safe-area-inset-bottom));
@@ -323,14 +446,29 @@ export default {
 	height: 126rpx;
 
 	&__label {
+		flex: none;
+		margin-right: 6rpx;
 		font-size: 27rpx;
+		white-space: nowrap;
 		color: $gold-ink-800;
 	}
 
+	&__scroll {
+		flex: 1;
+		overflow: hidden;
+	}
+
+	&__row {
+		display: inline-flex;
+		align-items: center;
+	}
+
 	&__pill {
+		flex: none;
 		height: 76rpx;
-		margin-left: 18rpx;
-		padding: 0 16rpx;
+		margin-left: 14rpx;
+		padding: 0 18rpx;
+		white-space: nowrap;
 		border: 2rpx solid #ECD199;
 		border-radius: 8rpx;
 		font-size: 26rpx;
@@ -344,8 +482,10 @@ export default {
 	}
 
 	&__hint {
-		margin-left: auto;
-		font-size: 26rpx;
+		flex: none;
+		margin-left: 16rpx;
+		font-size: 24rpx;
+		white-space: nowrap;
 		color: $gold-ink-300;
 	}
 }

@@ -2,8 +2,20 @@ import { getUser, setSession } from '../utils/token.js'
 import { calcArrival, calcWithdrawFee, round2, validateWithdraw } from '../utils/withdraw.js'
 import { getCards } from './bank.js'
 import { appendTransaction, setTransactionStatus } from './wallet.js'
+import { request } from './request.js'
 
 const KEY = 'gold_withdrawals'
+
+// 5.1 提现信息：commissionCount / brokerage_price / now_money 现在都返回「账户余额」
+export function fetchExtractInfo() {
+	return request.get('/extract/bank')
+}
+
+// 5.2 提现申请：参数不变（extract_type=bank + money + 银行四要素），后端扣减账户余额
+export function submitExtractCash(payload) {
+	return request.post('/extract/cash', payload)
+}
+
 
 export function getWithdrawals() {
 	return uni.getStorageSync(KEY) || []

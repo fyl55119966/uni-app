@@ -21,6 +21,8 @@ export function addCard({ number, phone }) {
 	const card = {
 		id: 'card-' + Date.now(),
 		name: user.realName || user.name || '实名认证用户',
+		// 提现接口（POST /extract/cash）需要完整卡号；展示仍只用 tail
+		number: cardNo,
 		tail: cardNo.slice(-4),
 		bank: '储蓄卡',
 		phone,

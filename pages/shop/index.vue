@@ -64,7 +64,7 @@
 import pageFooter from '@/components/page-footer/index.vue'
 import gPrice from '@/components/g-price/index.vue'
 import gEmpty from '@/components/g-empty/index.vue'
-import { getShop } from '@/api/shop.js'
+import { getShop, getShopMock } from '@/api/shop.js'
 import { allGoods } from '@/api/goods.js'
 
 export default {
@@ -95,8 +95,20 @@ export default {
 	},
 	methods: {
 		async load() {
-			const [shop, goods] = await Promise.all([getShop(), allGoods()])
-			this.shop = { ...shop, products: goods.filter((item) => item.type === 'jewelry') }
+			// /shop、/goods/bar/* 后端还没就绪，任何一步失败都回退到完整 mock，避免小店空白
+			try {
+				const [shop, goods] = await Promise.all([getShop(), allGoods()])
+				const jewelry = (goods || []).filter((item) => item.type === 'jewelry')
+				const fallback = getShopMock()
+				this.shop = {
+					categories: (shop && shop.categories && shop.categories.length) ? shop.categories : fallback.categories,
+					banners: (shop && shop.banners && shop.banners.length) ? shop.banners : fallback.banners,
+					products: jewelry.length ? jewelry : fallback.products
+				}
+			} catch (error) {
+				console.warn('[shop] 商品接口不可用，使用本地 mock：', error && error.message)
+				this.shop = getShopMock()
+			}
 		},
 		money(value) {
 			return Number(value || 0).toFixed(2)

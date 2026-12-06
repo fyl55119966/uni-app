@@ -6,7 +6,14 @@ export const BAR_GRAMS = [1, 5, 15, 30, 100]
 export const CATEGORIES = ['投资金条', '黄金饰品', '白银饰品', '翡翠饰品']
 
 export async function allGoods() {
-	const bars = await Promise.all(BAR_GRAMS.map((gram) => getBar(gram)))
+	// /goods/bar/* 尚未就绪时不要让整页数据一起失败：金条取不到就只返回饰品
+	let bars = []
+	try {
+		const list = await Promise.all(BAR_GRAMS.map((gram) => getBar(gram)))
+		bars = list.filter(Boolean)
+	} catch (error) {
+		console.warn('[goods] 金条数据获取失败，仅返回饰品：', error && error.message)
+	}
 	const jewelry = PRODUCTS.map((item) => ({
 		...item,
 		type: 'jewelry'

@@ -1,10 +1,10 @@
 // 编译守卫：模板 / 脚本 / 样式 三段都过一遍，避免"check 全绿但页面白屏"
 // 用法：node tools/compile-check.mjs [--update-baseline]
 import { readFile, writeFile, mkdtemp, rm, readdir } from 'node:fs/promises'
+import { readFileSync, writeFileSync, openSync, closeSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
@@ -15,8 +15,6 @@ const ROOT = path.resolve(import.meta.dirname, '..')
 const SCAN_DIRS = ['pages', 'components']
 const SKIP_DIRS = new Set(['node_modules', 'unpackage', '.scratch', '.git', 'static', 'dist'])
 const BASELINE = path.join(ROOT, 'tools', 'compile-baseline.json')
-const run = promisify(execFile)
-
 const errors = new Map()
 const rel = (p) => path.relative(ROOT, p).replaceAll('\\', '/')
 
@@ -75,16 +73,24 @@ function checkTemplate(file, body) {
 	}
 }
 
-async function checkScript(file, body, tmpDir) {
+// 注意：部分执行策略（如 Windows 文件沙箱）禁止子进程使用管道 stdio，
+// execFile 会直接 EPERM。这里改用 spawnSync + stderr 重定向到文件，任何策略下都能跑。
+function checkScript(file, body, tmpDir) {
 	const cleaned = body.replace(/^\s*import[\s\S]*?from\s+['"][^'"]+['"]\s*$/gm, '')
 	const tmp = path.join(tmpDir, 'snippet.mjs')
-	await writeFile(tmp, cleaned, 'utf8')
+	writeFileSync(tmp, cleaned, 'utf8')
+	const errFile = path.join(tmpDir, 'snippet.err.txt')
+	const fd = openSync(errFile, 'w')
+	const res = spawnSync(process.execPath, ['--check', tmp], { stdio: ['ignore', 'ignore', fd] })
+	closeSync(fd)
+	if (res.status === 0) return
+	let detail = ''
 	try {
-		await run(process.execPath, ['--check', tmp])
-	} catch (error) {
-		const msg = String(error.stderr || error.message).split('\n').filter(Boolean)[0] || ''
-		addError(file, '脚本: ' + msg.replace(/\s+/g, ' ').slice(0, 160))
-	}
+		detail = readFileSync(errFile, 'utf8')
+	} catch {}
+	const lines = detail.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+	const errLine = lines.find((line) => /^[A-Za-z]+Error:/.test(line)) || lines[0] || ''
+	addError(file, '脚本: ' + (errLine || `node --check 退出 ${res.status}`).replace(/\s+/g, ' ').slice(0, 160))
 }
 
 function checkStyle(file, body, lang, uniScss) {
@@ -107,7 +113,7 @@ for (const file of files) {
 	const style = topBlock(src, 'style')
 	if (!template) addError(file, '缺少 <template>')
 	else checkTemplate(file, template.body)
-	if (script) await checkScript(file, script.body, tmpDir)
+	if (script) checkScript(file, script.body, tmpDir)
 	if (style) {
 		const lang = /lang=["']([^"']+)["']/.exec(style.attrs)?.[1] || ''
 		checkStyle(file, style.body, lang, uniScss)

@@ -24,7 +24,7 @@
 		</view>
 
 		<view class="hero" @touchstart="onTouchStart" @touchend="onTouchEnd">
-			<image :key="activeGram" class="hero__img" :src="specImage(activeGram)" mode="aspectFill" />
+			<image :key="activeGram" class="hero__img" :src="specImage(activeGram)" mode="aspectFill" @load="onHeroLoad" />
 			<view class="hero__rule" @click="openRule">规则说明</view>
 		</view>
 
@@ -76,7 +76,7 @@
 
 		<text class="section-title">商品详情</text>
 		<view class="section-line" />
-		<image v-for="(img, index) in coin.detailImages" :key="index" class="detail" :src="img" mode="widthFix" />
+		<image v-for="(img, index) in detailList" :key="index" class="detail" :src="img" mode="widthFix" lazy-load />
 
 		<view class="hold" />
 
@@ -124,7 +124,9 @@
 import pageFooter from '@/components/page-footer/index.vue'
 import coinChart from '@/components/coin-chart/index.vue'
 import { getCoin, getGoldPrice, getGoldTrend, coinQuote } from '@/api/coins.js'
+import { buildChartData, emptyChart } from '@/utils/gold-chart.js'
 import { requireLogin, canBuyNow } from '@/utils/guard.js'
+import { MOCK_MARKET_OPEN } from '@/api/config.js'
 
 export default {
 	components: { pageFooter, coinChart },
@@ -137,6 +139,7 @@ export default {
 			loading: true,
 			showRule: false,
 			showClosed: false,
+			detailReady: false,
 			gold: null,
 			flashing: false,
 			arrowGlyph: '',
@@ -152,6 +155,10 @@ export default {
 		}
 	},
 	computed: {
+		// 详情长图体积大（每张 ~1.2MB），等首图加载完再挂载，避免和首图抢带宽
+		detailList() {
+			return this.detailReady ? this.coin.detailImages : []
+		},
 		priceText() {
 			if (this.gold && this.gold.priceStr) return this.gold.priceStr
 			return Number(this.coin.price || 0).toFixed(2)
@@ -170,6 +177,7 @@ export default {
 			return this.periodKey === 'today'
 		},
 		isTrading() {
+			if (MOCK_MARKET_OPEN) return true
 			if (!this.gold || typeof this.gold.isTrading !== 'boolean') return true
 			return this.gold.isTrading
 		},
@@ -205,17 +213,34 @@ export default {
 		this.stopClock()
 		this.stopPolling()
 		this.stopTrendTimer()
+		clearTimeout(this.detailTimer)
+		clearTimeout(this.detailFallback)
 	},
 	methods: {
+		// 首图就绪后再加载详情长图（失败也兜底放行，别一直空着）
+		onHeroLoad() {
+			if (this.detailReady) return
+			clearTimeout(this.detailTimer)
+			clearTimeout(this.detailFallback)
+			this.detailTimer = setTimeout(() => {
+				this.detailReady = true
+			}, 250)
+		},
 		async load() {
 			try {
 				this.loading = true
 				this.coin = await getCoin()
 				this.loading = false
 				this.applyGold(this.coin.gold)
+				// 首图正常会触发 onHeroLoad；异常时兜底 8 秒后也放行详情图
+				clearTimeout(this.detailFallback)
+				this.detailFallback = setTimeout(() => {
+					this.detailReady = true
+				}, 8000)
 				this.loadTrend()
 			} catch (e) {
 				this.loading = false
+				this.detailReady = true
 				console.warn('[coins] 商品详情加载失败', e && (e.message || e.errMsg || e))
 				uni.showToast({ title: '数据加载失败，请稍后重试', icon: 'none' })
 			}
@@ -257,7 +282,7 @@ export default {
 				if (delta !== 0) this.flashArrow(delta > 0)
 			}
 			// 今日走势 10 秒刷新一次，多日区间 60 秒一次（休市则完全不刷新）
-			if (gold && gold.isTrading === false) {
+			if (gold && gold.isTrading === false && !MOCK_MARKET_OPEN) {
 				this.stopTrendTimer()
 			} else if (this.trendTs && Date.now() - this.trendTs > this.trendTtl()) {
 				this.loadTrend(true)
@@ -284,113 +309,12 @@ export default {
 		buildChart() {
 			const list = (this.trend && this.trend.points) || []
 			if (!list.length) {
-				// 今日无数据时仍保留 4 个固定时刻的坐标系，避免整块空白
-				const emptyLabels = this.rangeDays() === 1 ? ['00:00', '06:00', '12:00', '18:00'] : this.rangeLabels()
-				this.chart = {
-					points: [],
-					xLabels: this.trend ? emptyLabels : [],
-					labelRatios: null,
-					labelPointIndex: null,
-					pointTimes: [],
-					ratios: []
-				}
+				// 今日无数据时仍保留固定时刻的坐标系，避免整块空白
+				this.chart = emptyChart(this.periodKey, true)
 				this.chartHint = this.trend ? '该周期暂无历史行情数据' : '正在加载历史金价...'
 				return
 			}
-			const points = list.map((item) => item.price)
-			const days = this.rangeDays()
-			// 今日休市时后端返回的是 source_date 那天的数据（is_fallback=true），
-			// 横轴窗口也要跟着锚到那一天，否则曲线和刻度对不上。
-			const fallbackDate = days === 1 && this.trend && this.trend.isFallback ? this.trend.sourceDate : ''
-			const anchor = fallbackDate ? new Date(`${fallbackDate}T00:00:00`) : null
-			const anchorOk = anchor && !Number.isNaN(anchor.getTime())
-			const lastTs = list.reduce((max, item) => Math.max(max, Number(item.timestamp) || 0), 0)
-			let endTs = Date.now() / 1000
-			let startTs = 0
-			if (days === 1) {
-				const start = anchorOk ? new Date(anchor.getTime()) : new Date()
-				start.setHours(0, 0, 0, 0)
-				startTs = start.getTime() / 1000
-				if (anchorOk && lastTs > startTs) endTs = lastTs
-			} else {
-				startTs = endTs - days * 86400
-			}
-			const span = endTs - startTs
-			const ratios = list.map((item) => {
-				const ts = Number(item.timestamp) || 0
-				if (!span || !ts) return 0
-				return Math.max(0, Math.min(1, (ts - startTs) / span))
-			})
-			// 刻度保持固定（按窗口等分时间生成本地日期），数据点按「日期锚点」插值落位：
-			// 同一天的点正好落在该日期刻度中心，刻度本身不随数据多少变化。
-			let xLabels = this.rangeLabels()
-			let labelRatios = null
-			let labelPointIndex = null
-			if (days === 1 && anchorOk) {
-				const hhmm = (ts) => {
-					const d = new Date(ts * 1000)
-					const pad = (v) => (v < 10 ? `0${v}` : `${v}`)
-					return `${pad(d.getHours())}:${pad(d.getMinutes())}`
-				}
-				const span = endTs - startTs
-				const marks = [0, 6 * 3600, 12 * 3600, 18 * 3600]
-				xLabels = marks.map((offset) => hhmm(startTs + offset))
-				xLabels.push(hhmm(endTs))
-				labelRatios = span > 0
-					? xLabels.map((_, index) => (index < 4 ? marks[index] / span : 1))
-					: null
-			}
-			if (days > 1 && xLabels.length > 1 && ratios.length) {
-				const dayOfTs = (ts) => {
-					const d = ts ? new Date(ts * 1000) : new Date()
-					return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000)
-				}
-				const anchors = xLabels.map((label, index) => {
-					const parts = String(label).split('-')
-					const now = new Date()
-					const month = Number(parts[0]) - 1
-					const day = Number(parts[1])
-					const year = month > now.getMonth() ? now.getFullYear() - 1 : now.getFullYear()
-					return {
-						day: Math.floor(Date.UTC(year, month, day) / 86400000),
-						ratio: index / (xLabels.length - 1)
-					}
-				})
-				const first = anchors[0]
-				const last = anchors[anchors.length - 1]
-				const mapped = list.map((item) => {
-					const day = dayOfTs(Number(item.timestamp))
-					if (day <= first.day) return 0
-					if (day >= last.day) return 1
-					for (let i = 0; i < anchors.length - 1; i++) {
-						const a = anchors[i]
-						const b = anchors[i + 1]
-						if (day >= a.day && day <= b.day) {
-							const span2 = b.day - a.day || 1
-							return a.ratio + ((day - a.day) / span2) * (b.ratio - a.ratio)
-						}
-					}
-					return 1
-				})
-				ratios.splice(0, ratios.length, ...mapped)
-				// 只认「该刻度日期当天」的点；没有数据的刻度记 null（悬停不显示任何信息）
-				labelPointIndex = anchors.map((anchor) => {
-					let hit = null
-					list.forEach((item, index) => {
-						const day = dayOfTs(Number(item.timestamp))
-						if (day === anchor.day) hit = index
-					})
-					return hit
-				})
-			}
-			this.chart = {
-				points,
-				xLabels,
-				labelRatios,
-				labelPointIndex,
-				pointTimes: list.map((item) => this.formatPointTime(item)),
-				ratios
-			}
+			this.chart = buildChartData(this.trend, this.periodKey)
 		},
 		trendTtl() {
 			return this.periodKey === 'today' ? 9000 : 60000
@@ -425,7 +349,7 @@ export default {
 				this.stopPolling()
 				return
 			}
-			if (this.gold && this.gold.isTrading === false) {
+			if (this.gold && this.gold.isTrading === false && !MOCK_MARKET_OPEN) {
 				this.stopPolling()
 				return
 			}
@@ -434,7 +358,7 @@ export default {
 				const gold = await getGoldPrice()
 				this._failCount = 0
 				this.applyGold(gold)
-				if (gold.isTrading === false) this.stopPolling()
+				if (gold.isTrading === false && !MOCK_MARKET_OPEN) this.stopPolling()
 			} catch (e) {
 				this._failCount = (this._failCount || 0) + 1
 				console.warn('[coins] 行情轮询失败', this._failCount, e && (e.message || e.errMsg || e))
@@ -462,44 +386,11 @@ export default {
 			const map = { today: 1, '5d': 5, '7d': 7, '30d': 30 }
 			return map[this.periodKey] || 1
 		},
-		rangeLabels() {
-			const pad = (value) => (value < 10 ? `0${value}` : `${value}`)
-			const date = new Date()
-			const dayText = (offset) => {
-				const d = new Date(date.getTime())
-				d.setDate(d.getDate() - offset)
-				return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-			}
-			const days = this.rangeDays()
-			if (days === 1) {
-				const now = `${pad(date.getHours())}:${pad(date.getMinutes())}`
-				return ['00:00', '06:00', '12:00', '18:00', now]
-			}
-			// 近5/7/30日：固定 6 档，按窗口比例取日期（最后一档=今天）
-			const count = 6
-			const endTs = date.getTime() / 1000
-			const startTs = endTs - days * 86400
-			const labels = []
-			for (let i = 0; i < count; i++) {
-				const ts = startTs + ((endTs - startTs) * i) / (count - 1)
-				const d = new Date(ts * 1000)
-				labels.push(`${pad(d.getMonth() + 1)}-${pad(d.getDate())}`)
-			}
-			return labels
-		},
 		updateClock() {
 			const date = new Date()
 			const pad = (value) => (value < 10 ? `0${value}` : `${value}`)
 			this.chartTime = `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-			// 今日横轴最后一档跟随当前时间，每分钟更新一次
-			const fallback = !!(this.trend && this.trend.isFallback)
-			if (this.periodKey === 'today' && !fallback && this.chart.points.length > 1) {
-				const now = `${pad(date.getHours())}:${pad(date.getMinutes())}`
-				const labels = this.chart.xLabels || []
-				if (labels.length === 5 && labels[4] !== now) {
-					this.chart.xLabels = ['00:00', '06:00', '12:00', '18:00', now]
-				}
-			}
+			// 横轴 5 个刻度只由 utils/gold-chart.js 的 todayAxis 生成，页面不再改写 xLabels
 		},
 		startClock() {
 			this.stopClock()
@@ -523,7 +414,7 @@ export default {
 		startTrendTimer() {
 			this.stopTrendTimer()
 			// 休市时走势不再刷新（首屏那次仍由 load() 负责）
-			if (this.gold && this.gold.isTrading === false) return
+			if (this.gold && this.gold.isTrading === false && !MOCK_MARKET_OPEN) return
 			this._trendTimer = setInterval(() => {
 				if (this.loading) return
 				if (this.gold && this.gold.isTrading === false) return
@@ -571,7 +462,7 @@ export default {
 		buy() {
 			if (!requireLogin('/pages/coins/index')) return
 			const gold = this.gold
-			const trading = gold && typeof gold.isTrading === 'boolean' ? gold.isTrading : canBuyNow()
+			const trading = MOCK_MARKET_OPEN ? true : (gold && typeof gold.isTrading === 'boolean' ? gold.isTrading : canBuyNow())
 			if (!trading) {
 				this.showClosed = true
 				return
@@ -1207,3 +1098,4 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 	}
 }
 </style>
+

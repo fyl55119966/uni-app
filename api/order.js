@@ -1,4 +1,5 @@
 import { withMock } from './request.js'
+import { getUser, setSession } from '../utils/token.js'
 import { getAddresses } from './address.js'
 import { nextOrderStatus, ORDER_STATUS } from '../utils/orderState.js'
 
@@ -79,6 +80,16 @@ function update(orderNo, event, payment) {
 export async function payOrder(orderNo, { method, stage }) {
 	const order = await getOrder(orderNo)
 	if (!order) return null
+	const amount = Number(stage === 'balance' ? order.balance : order.deposit) || 0
+	// 余额支付：本地 mock 也要真实扣减余额，否则「充了钱却没扣」看不出效果
+	if (method === 'balance' && amount > 0) {
+		const user = getUser() || {}
+		const balance = Number(user.balance || 0)
+		if (balance < amount) {
+			throw new Error('余额不足，还需充值' + (amount - balance).toFixed(2) + '元')
+		}
+		setSession({ ...user, balance: Number((balance - amount).toFixed(2)) })
+	}
 	const success = stage === 'balance' ? 'PAY_BALANCE_SUCCESS' : 'PAY_DEPOSIT_SUCCESS'
 	return update(
 		orderNo,

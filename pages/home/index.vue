@@ -33,7 +33,7 @@
 					<view class="center" @click="openCenter(item)">
 						<view class="center__logo">
 							<view class="center__logo-inner">
-								<image class="center__img" :src="item.image || home.brand.logo" mode="aspectFill" />
+								<image class="center__img" :src="item.image || home.brand.logo" mode="aspectFill" lazy-load />
 							</view>
 						</view>
 						<view class="center__body">
@@ -94,7 +94,7 @@
 
 <script>
 import pageFooter from '@/components/page-footer/index.vue'
-import { getHome } from '@/api/home.js'
+import { getHome, readHomeCache } from '@/api/home.js'
 import { getRealname } from '@/api/realname.js'
 import { getToken, getUser } from '@/utils/token.js'
 
@@ -106,6 +106,16 @@ const EMPTY = {
 	centers: [],
 	articles: [],
 	subsidy: { amount: 0, tip: '' }
+}
+
+function parseInviteCode(options) {
+	const raw = (options && (options.invite_code || options.inviteCode || options.scene)) || ''
+	if (!raw) return ''
+	let code = raw
+	try {
+		code = decodeURIComponent(code)
+	} catch (e) {}
+	return String(code).replace(/\s+/g, '').toUpperCase().slice(0, 32)
 }
 
 export default {
@@ -123,12 +133,18 @@ export default {
 		}
 	},
 	onLoad(options) {
-		if (!getToken()) {
-			uni.reLaunch({ url: '/pages/login/index?redirect=' + encodeURIComponent('/pages/home/index') })
+		// 从邀请分享进入：未登录先去注册（注册时把邀请码一起提交，完成绑定）
+		const inviteCode = parseInviteCode(options)
+		if (inviteCode && !getToken()) {
+			uni.reLaunch({
+				url: '/pages/login/index?invite=' + inviteCode + '&redirect=/pages/home/index'
+			})
 			return
 		}
+		// 首页允许未登录浏览，登录入口由页面内的操作触发
 		if (options && options.nosubsidy) return
-		if (!uni.getStorageSync('gold_subsidy_seen')) this.showSubsidy = true
+		// 新人补贴只对已登录用户展示，访客不弹
+		if (getToken() && !uni.getStorageSync('gold_subsidy_seen')) this.showSubsidy = true
 	},
 	onShow() {
 		this.load()
@@ -142,8 +158,13 @@ export default {
 	},
 	methods: {
 		async load() {
-			this.home = await getHome()
-			await this.loadRealname()
+			// 有缓存先用缓存渲染，再静默拉最新数据，避免每次进首页都先空白
+			const cached = readHomeCache()
+			if (cached) this.home = cached
+			const refresh = getHome({ force: true }).then((home) => {
+				this.home = home
+			})
+			await Promise.all([refresh, this.loadRealname()])
 		},
 		// 实名横幅按接口状态判断：未提交 / 已驳回 才提示
 		async loadRealname() {

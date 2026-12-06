@@ -16,16 +16,9 @@
 			</view>
 		</view>
 
-		<view v-if="!logged" class="login-card" @click="goLogin">
-			<image class="login-card__avatar" src="/static/images/gold/avatar.png" mode="aspectFill" />
-			<view class="login-card__body">
-				<text class="login-card__title">登录 / 注册</text>
-				<text class="login-card__desc">登录后查看订单、余额与粉丝收益</text>
-			</view>
-			<text class="login-card__arrow">›</text>
-		</view>
+		<!-- 未登录直接跳登录页，这里不再渲染登录引导卡 -->
 
-		<template v-else>
+		<template>
 		<view class="profile" @click="openProfile">
 			<image class="profile__avatar" :src="mine.user.avatar" mode="aspectFill" />
 			<view class="profile__info">
@@ -38,7 +31,7 @@
 					<image class="profile__copy" src="/static/icons/mine-copy.png" mode="aspectFit" />
 				</view>
 			</view>
-			<view class="profile__qr" @click="placeholder('粉丝收益', '粉丝收益在票 19 实现')">
+			<view class="profile__qr" @click.stop="goInvite">
 				<image class="profile__qr-img" src="/static/icons/mine-qr.png" mode="aspectFit" />
 				<text class="profile__qr-text">邀请有礼 ›</text>
 			</view>
@@ -68,18 +61,36 @@
 			<view class="subsidy__btn" @click="openMenu({ key: 'subsidy', label: '平台补贴' })">去领取</view>
 		</view>
 
-		<view class="fans-card" @click="uni.navigateTo({ url: '/pages/fans/index' })">
-			<image class="fans-card__icon" src="/static/images/gold/fans-envelope.png" mode="aspectFit" />
-			<view class="fans-card__body">
-				<view class="fans-card__title-row">
-					<text class="fans-card__title">粉丝收益</text>
-					<text class="fans-card__tag">黄金合伙人</text>
+		<!-- 粉丝收益 / 邀请有礼 轮播，3 秒自动切换 -->
+		<swiper class="promo-swiper" :autoplay="true" :interval="3000" :duration="300" circular>
+			<swiper-item>
+				<view class="fans-card" @click="goFans">
+					<image class="fans-card__icon" src="/static/images/gold/fans-envelope.png" mode="aspectFit" />
+					<view class="fans-card__body">
+						<view class="fans-card__title-row">
+							<text class="fans-card__title">粉丝收益</text>
+							<text class="fans-card__tag">黄金合伙人</text>
+						</view>
+						<text class="fans-card__desc">粉丝下单您即享收益，不限次数！</text>
+						<text class="fans-card__desc fans-card__desc--gold">限时福利：邀请1位好友即可加入。</text>
+					</view>
+					<view class="fans-card__arrow" />
 				</view>
-				<text class="fans-card__desc">粉丝下单您即享收益，不限次数！</text>
-				<text class="fans-card__desc fans-card__desc--gold">限时福利：邀请1位好友即可加入。</text>
-			</view>
-			<view class="fans-card__arrow" />
-		</view>
+			</swiper-item>
+			<swiper-item>
+				<view class="fans-card" @click="goInvite">
+					<image class="fans-card__icon fans-card__icon--gift" src="/static/images/gold/invite-gift.png" mode="aspectFit" />
+					<view class="fans-card__body">
+						<view class="fans-card__title-row">
+							<text class="fans-card__title">邀请有礼</text>
+							<text class="fans-card__tag">黄金合伙人</text>
+						</view>
+						<text class="fans-card__desc">邀请好友双方都得奖励</text>
+					</view>
+					<text class="fans-card__reward">自己得¥10，好友得¥5!</text>
+				</view>
+			</swiper-item>
+		</swiper>
 
 		<view class="block">
 			<view class="block__head">
@@ -88,9 +99,11 @@
 			</view>
 			<view class="block__grid">
 				<view v-for="item in mine.orders" :key="item.key" class="entry" @click="openOrderEntry(item)">
-					<image class="entry__icon" :src="item.icon" mode="aspectFit" />
+					<view class="entry__ico-wrap">
+						<image class="entry__icon" :src="item.icon" mode="aspectFit" />
+						<text v-if="orderCounts[item.key]" class="entry__badge">{{ orderCounts[item.key] }}</text>
+					</view>
 					<text class="entry__label">{{ item.label }}</text>
-					<text v-if="orderCounts[item.key]" class="entry__badge">{{ orderCounts[item.key] }}</text>
 				</view>
 			</view>
 		</view>
@@ -156,6 +169,7 @@ export default {
 	data() {
 		return {
 			logged: false,
+			gateRedirected: false,
 			kfVisible: false,
 			orderCounts: {},
 			mine: {
@@ -166,11 +180,24 @@ export default {
 			}
 		}
 	},
+	onLoad() {
+		this.ensureLogin()
+	},
 	onShow() {
-		this.logged = isLoggedIn()
-		if (this.logged) this.load()
+		// 从登录页返回时也走一遍：已登录则加载，未登录则送回登录页
+		if (this.ensureLogin()) this.load()
 	},
 	methods: {
+		// 未登录直接送登录页（只在首次触发，避免重复 reLaunch）
+		ensureLogin() {
+			this.logged = isLoggedIn()
+			if (this.logged) return true
+			if (!this.gateRedirected) {
+				this.gateRedirected = true
+				uni.reLaunch({ url: '/pages/login/index?redirect=' + encodeURIComponent('/pages/mine/index') })
+			}
+			return false
+		},
 		async load() {
 			const [mine, orders] = await Promise.all([getMine(), getOrders()])
 			this.mine = mine
@@ -184,8 +211,8 @@ export default {
 		goFans() {
 			uni.navigateTo({ url: '/pages/fans/index' })
 		},
-		goLogin() {
-			uni.reLaunch({ url: '/pages/login/index?redirect=/pages/mine/index' })
+		goInvite() {
+			uni.navigateTo({ url: '/pages/invite/index' })
 		},
 		placeholder(title, desc) {
 			uni.navigateTo({ url: `/pages/placeholder/index?title=${encodeURIComponent(title)}&desc=${encodeURIComponent(desc || '')}` })
@@ -388,60 +415,29 @@ export default {
 	}
 }
 
-.login-card {
-	display: flex;
-	align-items: center;
-	margin: 24rpx;
-	padding: 32rpx;
-	background: #fff;
-	border-radius: $gold-radius-lg;
-
-	&__avatar {
-		width: 96rpx;
-		height: 96rpx;
-		border-radius: 50%;
-	}
-
-	&__body {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		margin-left: 24rpx;
-	}
-
-	&__title {
-		font-size: 32rpx;
-		font-weight: 700;
-		color: $gold-ink-900;
-	}
-
-	&__desc {
-		margin-top: 8rpx;
-		font-size: 22rpx;
-		color: $gold-ink-400;
-	}
-
-	&__arrow {
-		font-size: 36rpx;
-		color: $gold-ink-300;
-	}
-}
-
 .entry {
 	position: relative;
 
+	&__ico-wrap {
+		position: relative;
+		width: 48rpx;
+		height: 48rpx;
+		line-height: 0;
+	}
+
 	&__badge {
 		position: absolute;
-		top: -8rpx;
-		right: 6rpx;
-		min-width: 28rpx;
-		height: 28rpx;
-		padding: 0 6rpx;
-		background: $gold-danger;
-		border-radius: 14rpx;
-		font-size: 18rpx;
-		line-height: 28rpx;
-		color: #fff;
+		top: -14rpx;
+		right: -18rpx;
+		min-width: 32rpx;
+		height: 32rpx;
+		padding: 0 8rpx;
+		background: #E8453C;
+		border: 2rpx solid #FFFFFF;
+		border-radius: 18rpx;
+		font-size: 20rpx;
+		line-height: 30rpx;
+		color: #FFFFFF;
 		text-align: center;
 	}
 }
@@ -687,11 +683,15 @@ export default {
 	}
 }
 
+.promo-swiper {
+	height: 148rpx;
+	margin: 20rpx 30rpx 0;
+}
+
 .fans-card {
 	display: flex;
 	align-items: center;
 	height: 148rpx;
-	margin: 20rpx 30rpx 0;
 	padding: 16rpx 24rpx;
 	background: #fff;
 	border: 1rpx solid $gold-line;
@@ -702,6 +702,21 @@ export default {
 		height: 100rpx;
 		margin-left: 28rpx;
 		margin-top: 10rpx;
+	}
+
+	&__icon--gift {
+		width: 100rpx;
+		height: 100rpx;
+		margin-top: 0;
+	}
+
+	&__reward {
+		margin-left: 12rpx;
+		margin-right: 8rpx;
+		font-size: 22rpx;
+		font-weight: 600;
+		color: #E04B3F;
+		white-space: nowrap;
 	}
 
 	&__body {

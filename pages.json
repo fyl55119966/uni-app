@@ -42,6 +42,14 @@
 			}
 		},
 		{
+			"path": "pages/users/login/index",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#F6F5F0"
+			}
+		},
+		{
 			"path": "pages/placeholder/index",
 			"style": {
 				"navigationStyle": "custom",
@@ -360,6 +368,54 @@
 				"navigationStyle": "custom",
 				"navigationBarTextStyle": "black",
 				"backgroundColor": "#FAF7F0"
+			}
+		},
+		{
+			"path": "pages/register/index",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#F6F5F0"
+			}
+		},
+		{
+			"path": "pages/invite/index",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#F5F4F0"
+			}
+		},
+		{
+			"path": "pages/invite/rules",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#F4F3EF"
+			}
+		},
+		{
+			"path": "pages/invite/poster",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#24331E"
+			}
+		},
+		{
+			"path": "pages/rules/index",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#FFFFFF"
+			}
+		},
+		{
+			"path": "pages/refund-rules/index",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#FFFFFF"
 			}
 		}
 	],

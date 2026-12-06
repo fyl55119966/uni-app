@@ -1,5 +1,6 @@
 import { withMock } from './request.js'
 import { getUser } from '../utils/token.js'
+import { getWallet } from './wallet.js'
 
 const USER = {
 	name: '用户3002',
@@ -34,10 +35,20 @@ const MENUS = [
 	{ key: 'guide', label: '新手教程', icon: '/static/icons/menu-guide.png' }
 ]
 
-export function getMine() {
+export async function getMine() {
 	const stored = getUser() || {}
-	return withMock(
-		() => ({ user: { ...USER, ...stored }, orders: ORDERS, recycles: RECYCLES, menus: MENUS }),
-		{ url: '/mine' }
-	)
+	// 余额统一以钱包流水为准，避免「我的」与「余额」两页口径不一致
+	const wallet = getWallet()
+	const local = () => ({
+		user: { ...USER, ...stored, balance: wallet.balance },
+		orders: ORDERS,
+		recycles: RECYCLES,
+		menus: MENUS
+	})
+	try {
+		return await withMock(local, { url: '/mine' })
+	} catch (e) {
+		// 后端暂无 /mine 接口：回退本地聚合，保证余额/粉丝等仍能展示
+		return local()
+	}
 }

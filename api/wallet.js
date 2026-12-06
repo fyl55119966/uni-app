@@ -1,4 +1,5 @@
 import { getUser, setSession } from '../utils/token.js'
+import { MOCK_RECHARGE } from './config.js'
 
 const TX_KEY = 'gold_transactions'
 const SEEDED = 'gold_transactions_seeded'
@@ -54,14 +55,15 @@ export function recharge(amount, method = 'alipay') {
 		title: method === 'transfer' ? '大额转账充值' : '支付宝充值',
 		amount: value,
 		direction: 'in',
-		status: method === 'transfer' ? 'pending' : 'success',
+		status: method === 'transfer' && !MOCK_RECHARGE ? 'pending' : 'success',
 		method,
 		createdAt: new Date().toISOString()
 	}
 	save([tx, ...list])
 	if (tx.status === 'success') {
 		const user = getUser() || {}
-		uni.setStorageSync('gold_user', { ...user, balance: Number(user.balance || 0) + value })
+		// 走 setSession 保持 token/过期时间等字段不被覆盖丢失
+		setSession({ ...user, balance: Number(user.balance || 0) + value })
 	}
 	return tx
 }

@@ -60,13 +60,52 @@ export function login(payload) {
 	)
 }
 
-export function register(payload) {
-	return withMock(async () => {
-		await wait()
-		if (String(payload.smsCode) !== '123456') throw new ApiError('短信验证码错误', 10003)
-		const inviteCode = String(payload.inviteCode || '').trim().toUpperCase()
-		return makeUser(payload.phone, { inviteCode, inviteBound: Boolean(inviteCode) })
-	}, { url: '/auth/register', method: 'POST', data: payload })
+export function register(payload = {}) {
+	const data = {
+		account: payload.account || payload.phone || '',
+		password: payload.password || '',
+		// 新接口把短信验证码放在 captcha 字段
+		captcha: payload.captcha || payload.smsCode || '',
+		invite_code: String(payload.invite_code || payload.inviteCode || '').trim().toUpperCase()
+	}
+	if (!data.invite_code) delete data.invite_code
+	return withMock(
+		async () => {
+			await wait()
+			if (String(data.captcha) !== '123456') throw new ApiError('短信验证码错误（测试环境 123456）', 10003)
+			return makeUser(data.account, { inviteCode: data.invite_code || '', inviteBound: Boolean(data.invite_code) })
+		},
+		{
+			url: '/api/register',
+			method: 'POST',
+			header: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			data
+		}
+	)
+}
+
+// 发送注册短信验证码：POST /api/register/verify
+// 需要图形验证码（captcha + key）或滑块（captchaType + captchaVerification）
+// 后端短信服务开通后可直接启用
+export function sendRegisterSms(payload = {}) {
+	const data = {
+		phone: payload.phone || '',
+		type: payload.type || 'register',
+		key: payload.key || '',
+		captcha: payload.captcha || ''
+	}
+	return withMock(
+		async () => {
+			await wait(120)
+			return { status: 200 }
+		},
+		{
+			url: '/api/register/verify',
+			method: 'POST',
+			header: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			data
+		}
+	)
 }
 
 export function wechatLogin(payload = {}) {

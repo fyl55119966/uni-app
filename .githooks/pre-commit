@@ -1,0 +1,3 @@
+#!/bin/sh
+# pre-commit: 编译 + 路由/静态资源/UTF-8/样式类覆盖 + 单测（与 CI 同一命令）
+exec node --run check

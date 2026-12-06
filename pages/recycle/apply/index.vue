@@ -21,8 +21,10 @@
 				<text class="chart__time">{{ clock }}</text>
 				<text class="chart__price">¥{{ live.toFixed(2) }}</text>
 			</view>
-			<coin-chart :points="chart.points" :x-labels="axisLabels" :height="420" :interactive="true"
-				:snap-to-labels="period !== 'today'" :time-labels="tipTimes" />
+			<coin-chart :collapsed="chart.points.length === 0" :points="chart.points" :x-labels="chart.xLabels"
+				:height="420" :interactive="true" :snap-to-labels="period !== 'today'"
+				:time-labels="chart.pointTimes" :x-ratios="chart.ratios" :label-ratios="chart.labelRatios"
+				:label-points="chart.labelPointIndex" :free-pointer="period === 'today'" />
 		</view>
 
 		<view class="form">
@@ -122,7 +124,8 @@ import navBar from '@/components/nav-bar/index.vue'
 import { requireLogin, hasRealname } from '@/utils/guard.js'
 import { createRecycle } from '@/api/recycle.js'
 import coinChart from '@/components/coin-chart/index.vue'
-import { getCoinChart } from '@/api/coins.js'
+import { getGoldTrend } from '@/api/coins.js'
+import { buildChartData, emptyChart } from '@/utils/gold-chart.js'
 import { getMine } from '@/api/mine.js'
 
 const PRODUCTS = [
@@ -150,9 +153,8 @@ export default {
 				{ key: '30d', label: '近30日' }
 			],
 			period: 'today',
-			chart: { points: [], xLabels: [], latest: { time: '--', price: 0 } },
-			axisLabels: [],
-			tipTimes: [],
+			chart: { points: [], xLabels: [], labelRatios: null, labelPointIndex: null, pointTimes: [], ratios: [] },
+			trend: null,
 			clock: '',
 			live: 781.37,
 			balance: 0,
@@ -198,6 +200,7 @@ export default {
 		this._refresh = setInterval(() => this.loadChart(), 30000)
 	},
 	onUnload() {
+		this._unloaded = true
 		clearInterval(this._refresh)
 		clearInterval(this._clockTimer)
 	},
@@ -206,6 +209,7 @@ export default {
 			const now = new Date()
 			const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
 			this.clock = `${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+			// 横轴 5 个刻度只由 utils/gold-chart.js 的 todayAxis 生成，页面不再改写 xLabels
 		},
 		async loadBalance() {
 			try {
@@ -217,42 +221,19 @@ export default {
 			}
 		},
 		async loadChart() {
-			const chart = await getCoinChart({ period: this.period })
-			this.chart = chart
-			this.live = chart.latest.price || this.live
-			this.tipTimes = this.buildTipTimes(chart)
-			this.axisLabels = this.buildAxisLabels()
-		},
-		buildAxisLabels() {
-			const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
-			const now = new Date()
-			if (this.period === 'today') {
-				return ['00:00', '03:00', '06:00', '09:00', '12:00', `${pad(now.getHours())}:${pad(now.getMinutes())}`]
+			try {
+				const trend = await getGoldTrend(this.period)
+				if (this._unloaded) return
+				this.trend = trend
+				this.chart = buildChartData(trend, this.period)
+				const list = (trend && trend.points) || []
+				const last = list.length ? list[list.length - 1] : null
+				// 只有「今日」的末点才代表实时金价；多日末点是当日收盘价，不能用来改回收价
+				if (this.period === 'today' && last && Number(last.price) > 0) this.live = Number(last.price)
+			} catch (error) {
+				console.warn('[recycle] 走势加载失败：', error && error.message)
+				this.chart = emptyChart(this.period)
 			}
-			const count = 6
-			const days = this.period === '5d' ? 5 : this.period === '7d' ? 7 : 30
-			return new Array(count).fill(0).map((_, i) => {
-				const t = new Date(now.getTime() - ((days * (count - 1 - i)) / (count - 1)) * 86400000)
-				return `${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
-			})
-		},
-				buildTipTimes(chart) {
-			const count = (chart.points || []).length
-			const now = new Date()
-			const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
-			if (this.period === 'today') {
-				const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-				const span = now.getTime() - start
-				return new Array(count).fill(0).map((_, i) => {
-					const t = new Date(start + (span * i) / Math.max(1, count - 1))
-					return `${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`
-				})
-			}
-			const days = this.period === '5d' ? 5 : this.period === '7d' ? 7 : 30
-			return new Array(count).fill(0).map((_, i) => {
-				const t = new Date(now.getTime() - ((days - 1) * (count - 1 - i) * 86400000) / Math.max(1, count - 1))
-				return `${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
-			})
 		},
 		selectPeriod(key) {
 			if (this.period === key) return

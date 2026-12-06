@@ -1,6 +1,7 @@
 <template>
 	<view class="page">
-		<nav-bar title="小店规则" bg="#FFFAF0" />
+		<nav-bar title="小店规则" bg="#FFFAEF" color="#1F1F1F" hairline hairline-color="#F0ECE1"
+			back-icon="/static/icons/ic-back-dark.png" />
 
 		<view class="doc">
 			<text class="doc__h">一、黄金计价、付款、提货规则</text>
@@ -46,15 +47,15 @@ export default {
 }
 
 .doc {
-	padding: 30rpx 32rpx 60rpx;
+	padding: 30rpx 34rpx 60rpx;
 
 	&__h {
 		display: block;
 		margin-top: 30rpx;
 		font-size: 32rpx;
 		font-weight: 700;
-		line-height: 1.45;
-		color: #2B2B2B;
+		line-height: 48rpx;
+		color: #1F1F1F;
 
 		&:first-child {
 			margin-top: 6rpx;
@@ -63,10 +64,10 @@ export default {
 
 	&__p {
 		display: block;
-		margin-top: 14rpx;
-		font-size: 27rpx;
+		margin-top: 16rpx;
+		font-size: 28rpx;
 		line-height: 46rpx;
-		color: #4A4A4A;
+		color: #3F3B38;
 	}
 
 	&__foot {
@@ -74,7 +75,7 @@ export default {
 		margin-top: 60rpx;
 		font-size: 24rpx;
 		text-align: center;
-		color: #9A968E;
+		color: #B3AEA6;
 	}
 }
 </style>

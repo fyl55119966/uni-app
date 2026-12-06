@@ -4,7 +4,7 @@
 			hairline-color="#EFE6D3" />
 
 		<view v-if="list.length" class="list">
-			<view v-for="item in list" :key="item.id" class="card" @click="edit(item)">
+			<view v-for="item in list" :key="item.id" class="card" @click="choose(item)">
 				<view class="card__top">
 					<text class="card__name">{{ item.name }}</text>
 					<text class="card__phone">{{ item.phone }}</text>
@@ -39,11 +39,18 @@
 <script>
 import navBar from '@/components/nav-bar/index.vue'
 import { getAddresses, setDefaultAddress, removeAddress } from '@/api/address.js'
+import { submitGoldAddress } from '@/api/gold-order.js'
 
 export default {
 	components: { navBar },
 	data() {
-		return { list: [] }
+		return { list: [], selectMode: false, pick: '', orderNo: '', submitting: false }
+	},
+	onLoad(options) {
+		this.selectMode = String((options && options.select) || '') === '1'
+		// pick=gold：支付尾款后为金币订单补充收货地址（3.7）
+		this.pick = String((options && options.pick) || '')
+		this.orderNo = String((options && options.orderNo) || '')
 	},
 	onShow() {
 		this.list = getAddresses()
@@ -51,6 +58,45 @@ export default {
 	methods: {
 		add() {
 			uni.navigateTo({ url: '/pages/address/edit/index' })
+		},
+		choose(item) {
+			if (!this.selectMode) {
+				this.edit(item)
+				return
+			}
+			if (this.pick === 'gold') {
+				this.fillGoldAddress(item)
+				return
+			}
+			const channel = this.getOpenerEventChannel ? this.getOpenerEventChannel() : null
+			if (channel && channel.emit) channel.emit('picked', item)
+			uni.navigateBack()
+		},
+		async fillGoldAddress(item) {
+			if (this.submitting) return
+			if (!this.orderNo) {
+				return uni.showToast({ title: '缺少订单号，请返回重试', icon: 'none' })
+			}
+			this.submitting = true
+			uni.showLoading({ title: '提交中…', mask: true })
+			try {
+				await submitGoldAddress({
+					orderId: this.orderNo,
+					realName: item.name,
+					phone: item.phone,
+					address: `${item.region || ''}${item.detail || ''}`
+				})
+			} catch (error) {
+				uni.hideLoading()
+				this.submitting = false
+				return uni.showToast({ title: (error && error.message) || '地址提交失败', icon: 'none' })
+			}
+			uni.hideLoading()
+			this.submitting = false
+			uni.showToast({ title: '收货地址已提交', icon: 'none' })
+			setTimeout(() => {
+				uni.redirectTo({ url: `/pages/order_detail/index?orderNo=${this.orderNo}` })
+			}, 600)
 		},
 		edit(item) {
 			uni.navigateTo({ url: '/pages/address/edit/index?id=' + item.id })

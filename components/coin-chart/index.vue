@@ -186,16 +186,34 @@ export default {
 			}
 			return Math.round(Math.max(0, Math.min(1, ratio)) * (total - 1))
 		},
-		labelX(index) {
+		labelXs() {
 			const labels = this.xLabels || []
-			if (labels.length < 2 || index < 0) return 0
+			if (labels.length < 2) return []
 			const plotWidth = this.plotWidth || 0
 			const width = this.canvasWidth || 0
 			const lr = this.labelRatios && this.labelRatios.length === labels.length ? this.labelRatios : null
-			const lrRatio = lr ? Number(lr[index]) : index / (labels.length - 1)
-			const rawX = PAD_LEFT + Math.max(0, Math.min(1, lrRatio)) * plotWidth
-			const textWidth = String(labels[index]).length * 5.9
-			return Math.max(textWidth / 2 + 2, Math.min(width - textWidth / 2 - 2, rawX))
+			const widths = labels.map((label) => String(label).length * 5.9)
+			const xs = labels.map((label, index) => {
+				const ratio = lr ? Number(lr[index]) : index / (labels.length - 1)
+				const rawX = PAD_LEFT + Math.max(0, Math.min(1, ratio)) * plotWidth
+				return Math.max(widths[index] / 2 + 2, Math.min(width - widths[index] / 2 - 2, rawX))
+			})
+			// 从右往左推开：保证相邻标签至少留 8px 间隙（原逻辑把未来整点钳到 100% 会叠成一团）
+			for (let i = xs.length - 2; i >= 0; i--) {
+				const gap = (widths[i] + widths[i + 1]) / 2 + 8
+				if (xs[i] > xs[i + 1] - gap) xs[i] = xs[i + 1] - gap
+			}
+			for (let i = 0; i < xs.length; i++) {
+				const minX = widths[i] / 2 + 2
+				if (xs[i] < minX) xs[i] = minX
+			}
+			return xs
+		},
+		labelX(index) {
+			const labels = this.xLabels || []
+			if (labels.length < 2 || index < 0) return 0
+			const xs = this.labelXs()
+			return xs[index] === undefined ? 0 : xs[index]
 		},
 		pointIndexByLabel(labelIndex) {
 			const total = (this.points || []).length
@@ -265,10 +283,14 @@ export default {
 			if (labels.length > 1) {
 				const lr = this.labelRatios && this.labelRatios.length === labels.length ? this.labelRatios : null
 				if (lr) {
+					// 用「标签实际画在哪个 x」找最近的一个，避免标签被推开后高亮对不上
+					const xs = this.labelXs()
+					const plotWidth = this.plotWidth || 1
+					const touchX = PAD_LEFT + ratio * plotWidth
 					let best = 0
-					let gap = 2
-					lr.forEach((item, index) => {
-						const diff = Math.abs(Number(item) - ratio)
+					let gap = 12
+					xs.forEach((item, index) => {
+						const diff = Math.abs(item - touchX)
 						if (diff < gap) {
 							gap = diff
 							best = index

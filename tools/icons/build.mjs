@@ -95,6 +95,16 @@ const shipIcon = `<rect x="4" y="6" width="74" height="50" rx="8"/><path d="M14 
 
 const fabHeadset = `<path d="M9.5 34 A31 31 0 0 1 71.5 34"/><rect x="0.5" y="33" width="18" height="29" rx="8"/><rect x="62.5" y="33" width="18" height="29" rx="8"/><path d="M70 60 V66 C70 71 66 73.5 59 73.5 H44"/>`
 
+const invLink = `<rect x="47" y="18" width="22" height="40" rx="11" transform="rotate(45 58 38)"/><rect x="27" y="38" width="22" height="40" rx="11" transform="rotate(45 38 58)"/>`
+const invUserPlus = `<circle cx="34" cy="26" r="12"/><path d="M14 64a20 20 0 0 1 34-13"/><path d="M64 44V62"/><path d="M55 53H73"/>`
+const invTicket = `<rect x="16" y="28" width="30" height="40" rx="7" transform="rotate(-16 31 48)"/><rect x="36" y="20" width="34" height="46" rx="8" transform="rotate(10 53 43)" fill="#FDF3E3"/><circle cx="56" cy="31" r="3.6"/>`
+const invRings = `<circle cx="46" cy="32" r="16"/><path d="M33 62a16 16 0 0 1-18-15"/>`
+const invEmpty = `<rect x="14" y="26" width="32" height="42" rx="8" transform="rotate(-12 30 47)" stroke-width="4"/><rect x="38" y="20" width="32" height="44" rx="8" transform="rotate(10 54 42)" fill="#FFFFFF" stroke-width="4"/><circle cx="56" cy="31" r="3.4" stroke-width="4"/>`
+
+const orderCopy = '<rect x="14" y="16" width="46" height="46" rx="10"/><rect x="36" y="34" width="46" height="46" rx="10" fill="#FFFFFF"/>'
+
+const orderFilter = '<path d="M14 22 H66 L44 48 V68 L36 62 V48 Z"/>'
+
 const icons = [
   { name: 'tab-home', color: GRAY, body: home },
   { name: 'tab-home-active', color: GOLD, body: homeActive },
@@ -167,7 +177,14 @@ const icons = [
   { name: 'fans-empty', color: '#E9E9E4', stroke: 5, body: fansEmpty, size: 96 },
   { name: 'ic-ship', color: '#D8B36B', stroke: 5, body: shipIcon, size: 96 },
   { name: 'fab-headset', color: '#D8B36B', stroke: 5, body: fabHeadset, size: 96 },
-  { name: 'ic-empty-box', color: GOLD_SOFT, body: icEmptyBox, size: 324 }
+  { name: 'ic-empty-box', color: GOLD_SOFT, body: icEmptyBox, size: 324 },
+  { name: 'inv-link', color: '#D9A133', stroke: 4.6, body: invLink, size: 96 },
+  { name: 'inv-user-plus', color: '#D9A133', stroke: 4.6, body: invUserPlus, size: 96 },
+  { name: 'inv-ticket', color: '#D9A133', stroke: 4.4, body: invTicket, size: 96 },
+  { name: 'inv-rings', color: '#D9A133', stroke: 4.6, body: invRings, size: 96 },
+  { name: 'inv-empty-ticket', color: '#EFD9B2', stroke: 4.4, body: invEmpty, size: 324 },
+  { name: 'order-copy', color: '#C9A96A', stroke: 4.4, body: orderCopy, size: 96 },
+  { name: 'order-filter', color: '#C9A96A', stroke: 4.6, body: orderFilter, size: 96 }
 ]
 
 await mkdir(SVG_DIR, { recursive: true })

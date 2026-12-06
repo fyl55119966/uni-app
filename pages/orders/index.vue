@@ -1,94 +1,191 @@
 <template>
 	<view class="page">
 		<view class="head">
-			<image class="head__back" src="/static/icons/ic-back.png" mode="aspectFit" @click="back" />
+			<image class="head__back" src="/static/icons/ic-back-dark.png" mode="aspectFit" @click="back" />
 			<text class="head__title">我的订购</text>
-			<view class="head__price">
-				<text class="head__price-num">¥{{ price }}</text>
-				<text class="head__price-unit">/g</text>
+		</view>
+
+		<view class="head-holder" />
+
+		<view class="subhead">
+			<text class="subhead__title">我的订购</text>
+			<view class="subhead__price">
+				<text class="subhead__num">¥{{ price }}</text>
+				<text class="subhead__unit">/g</text>
 			</view>
 		</view>
 
-		<scroll-view class="tabs" scroll-x :show-scrollbar="false">
-			<view class="tabs__inner">
-				<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
-					@click="switchTab(tab.key)">
-					{{ tab.label }}
-					<text v-if="tab.count" class="tabs__count">{{ tab.count }}</text>
-				</view>
+		<view class="tabs-wrap">
+			<view class="tabs">
+					<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
+						@click="switchTab(tab.key)">
+						{{ tab.label }}
+					</view>
+				
 			</view>
-		</scroll-view>
+		</view>
 
 		<view class="summary">
-			<text class="summary__count">共{{ filtered.length }}条订单</text>
-			<text class="summary__sort">最新下单在前</text>
+			<text class="summary__count">共 {{ orderCount }} 条订单</text>
+			<view class="summary__tools">
+				<view class="summary__sort" @click="toggleSort">
+					<text>{{ sortDesc ? '最新下单在前' : '最早下单在前' }}</text>
+					<view class="summary__caret" />
+				</view>
+				<image class="summary__filter" src="/static/icons/order-filter.png" mode="aspectFit" @click="showFilter = true" />
+			</view>
 		</view>
 
-		<g-empty v-if="!loading && !filtered.length" text="暂无订购订单" desc="去金币页挑一根金条，或到小店看看饰品" />
+		<view v-if="!loading && !orderCount" class="empty">
+			<text class="empty__text">暂无订购订单</text>
+		</view>
 
-		<view v-for="order in visible" :key="order.orderNo" class="card" @click="openDetail(order)">
-			<view class="card__head">
-				<text class="card__no">{{ order.orderNo }}</text>
-				<text class="card__status">{{ statusText(order) }}</text>
+		<view v-if="copySheet" class="fmodal" @click="copySheet = ''">
+			<view class="fmodal__box" @click.stop>
+				<text class="fmodal__title">复制订单号</text>
+				<text class="fmodal__desc">小程序未开通剪贴板权限，长按下面的订单号选中后再复制即可。</text>
+				<text class="fmodal__code" selectable>{{ copySheet }}</text>
+				<view class="fmodal__btn" @click="copySheet = ''">我知道了</view>
 			</view>
-			<view class="card__body">
-				<image class="card__img" :src="order.image" mode="aspectFill" />
-				<view class="card__info">
-					<text class="card__title">{{ order.title }}</text>
-					<text class="card__spec">{{ order.gram }}g · {{ order.mode === 'pickup' ? '到店自提' : '快递物流' }}</text>
-					<text class="card__amount">¥{{ money(order.total) }}</text>
+		</view>
+
+		<view v-if="showFilter" class="fmodal" @click="showFilter = false">
+			<view class="fmodal__box" @click.stop>
+				<text class="fmodal__title">筛选订单</text>
+				<text class="fmodal__desc">订单列表同时展示黄金订购和首饰商品订单，状态均以后端返回为准。</text>
+				<view class="fmodal__btn" @click="showFilter = false">确定</view>
+			</view>
+		</view>
+
+		<view v-for="order in visible" :key="order.orderNo" class="ocard" @click="openDetail(order)">
+			<view class="ocard__top">
+				<text class="ocard__status">{{ statusTitle(order) }}</text>
+				<text v-if="remainText(order)" class="ocard__remain">剩余时间 {{ remainText(order) }}</text>
+			</view>
+			<view class="ocard__no-row" hover-class="ocard__no-row--tap" hover-stay-time="120" @click.stop="copyNo(order.orderNo)">
+				<text class="ocard__no">订单号 {{ order.orderNo }}</text>
+				<view class="ocard__copy-hit">
+					<image class="ocard__copy" src="/static/icons/order-copy.png" mode="aspectFit" />
 				</view>
 			</view>
-			<view class="card__foot">
-				<text class="card__deposit">定金 ¥{{ money(order.deposit) }}</text>
-				<view v-if="actionText(order)" class="card__btn" @click.stop="action(order)">{{ actionText(order) }}</view>
+
+			<view class="ocard__goods">
+				<image class="ocard__img" :src="order.image" mode="aspectFill" />
+				<view class="ocard__goods-info">
+					<text class="ocard__title">{{ order.title }}</text>
+					<text class="ocard__gram">{{ weightText(order) }}</text>
+				</view>
+			</view>
+
+			<view class="ocard__rows">
+				<view class="ocard__row">
+					<text class="ocard__label">订单总额</text>
+					<text class="ocard__value">¥{{ money(order.total) }}</text>
+				</view>
+				<view class="ocard__row">
+					<text class="ocard__label">订购金价</text>
+					<text class="ocard__value">¥{{ money(order.price) }}/g</text>
+				</view>
+				<view v-if="order.depositPaid && !isClosed(order)" class="ocard__row">
+					<text class="ocard__label">已付定金</text>
+					<text class="ocard__value">¥{{ money(order.deposit) }}</text>
+				</view>
+				<view v-if="order.depositPaid && !order.balancePaid && !isClosed(order)" class="ocard__row ocard__row--strong">
+					<text class="ocard__labelStrong">待付尾款</text>
+					<text class="ocard__valueStrong">¥{{ money(order.balance || order.tail) }}</text>
+				</view>
+			</view>
+
+			<view v-if="refundText(order) && !isClosed(order)" class="ocard__refund">
+				<image class="ocard__refund-icon" src="/static/icons/ic-clock.png" mode="aspectFit" />
+				<text class="ocard__refund-text">{{ refundText(order) }}</text>
+			</view>
+
+			<view class="ocard__actions">
+				<view v-if="canRefund(order)" class="ocard__btn ocard__btn--refund" @click.stop="refund(order)">
+					<text class="ocard__btn-label">退订</text>
+					<text v-if="refundAmount(order)" class="ocard__btn-amount">（+¥{{ refundAmount(order) }}）</text>
+				</view>
+				<view class="ocard__btn" @click.stop="openDetail(order)">查看详情</view>
+				<view v-if="payable(order)" class="ocard__btn ocard__btn--primary" @click.stop="pay(order)">
+					{{ order.depositPaid ? '支付尾款' : '支付定金' }}
+				</view>
 			</view>
 		</view>
 
+		<refund-sheet :show="refundShow" :order-no="refundNo" @close="refundShow = false" @success="onRefunded" />
+
 		<view v-if="loading" class="loading">加载中…</view>
-		<view v-else-if="filtered.length && !hasMore" class="end">没有更多了</view>
+		<view v-else-if="orderCount > pageSize && !hasMore" class="end">没有更多了</view>
 	</view>
 </template>
 
 <script>
 import gEmpty from '@/components/g-empty/index.vue'
 import { getOrders } from '@/api/order.js'
+import refundSheet from '@/components/refund-sheet/index.vue'
+import { listGoldOrders } from '@/api/gold-order.js'
 import { getCoin } from '@/api/coins.js'
 
+// tab 直接对应后端 3.9 的取值
 const TABS = [
 	{ key: 'all', label: '全部' },
-	{ key: 'pending_deposit', label: '待支付' },
-	{ key: 'performing', label: '履约中' },
+	{ key: 'unpaid', label: '待支付' },
+	{ key: 'fulfilling', label: '履约中' },
 	{ key: 'receiving', label: '待收货' },
-	{ key: 'paid', label: '已完成' },
-	{ key: 'cancelled', label: '已关闭' },
-	{ key: 'breach', label: '已违约' }
+	{ key: 'completed', label: '已完成' },
+	{ key: 'closed', label: '已关闭' },
+	{ key: 'default', label: '已违约' }
 ]
 
 export default {
-	components: { gEmpty },
+	components: { refundSheet,  gEmpty },
 	data() {
 		return {
 			price: '861.42',
 			active: 'all',
 			orders: [],
-			loading: true,
+			loading: false,
+			refundShow: false,
+			refundNo: '',
 			page: 1,
 			pageSize: 5,
+			remote: false,
+			total: 0,
+			sortDesc: true,
+			showFilter: false,
+			copySheet: '',
 			clock: Date.now()
 		}
 	},
 	computed: {
 		tabs() {
-			return TABS.map((tab) => ({ ...tab, count: this.orders.filter((o) => this.match(o, tab.key)).length }))
+			return TABS.map((tab) => ({
+				...tab,
+				count: this.remote ? 0 : this.orders.filter((o) => this.match(o, tab.key)).length
+			}))
+		},
+		orderCount() {
+			return this.remote ? this.total : this.filtered.length
 		},
 		filtered() {
+			if (this.remote) return this.orders
 			return this.orders.filter((o) => this.match(o, this.active))
 		},
 		visible() {
+			if (this.remote) {
+				const list = this.orders.slice()
+				list.sort((a, b) => {
+					const av = Number(a.createdAt || 0)
+					const bv = Number(b.createdAt || 0)
+					return this.sortDesc ? bv - av : av - bv
+				})
+				return list
+			}
 			return this.filtered.slice(0, this.page * this.pageSize)
 		},
 		hasMore() {
+			if (this.remote) return this.orders.length < this.total
 			return this.visible.length < this.filtered.length
 		}
 	},
@@ -97,16 +194,58 @@ export default {
 	},
 	onShow() {
 		this.load()
+		this.startClock()
+	},
+	onHide() {
+		this.stopClock()
+	},
+	onUnload() {
+		this.stopClock()
 	},
 	onReachBottom() {
-		if (this.hasMore) this.page += 1
+		if (!this.hasMore) return
+		this.page += 1
+		this.load(false)
 	},
 	methods: {
-		async load() {
+		// 倒计时用统一的 clock 驱动，避免「重新渲染就跳一下」
+		startClock() {
+			this.stopClock()
+			this.clock = Date.now()
+			this.clockTimer = setInterval(() => {
+				this.clock = Date.now()
+			}, 1000)
+		},
+		stopClock() {
+			if (this.clockTimer) {
+				clearInterval(this.clockTimer)
+				this.clockTimer = null
+			}
+		},
+		async load(reset = true) {
+			if (this.loading) return
+			if (reset) {
+				this.page = 1
+				this.orders = []
+			}
 			this.loading = true
-			const [orders, coin] = await Promise.all([getOrders(), getCoin()])
-			this.orders = orders
-			this.price = Number(coin.price).toFixed(2)
+			try {
+				const coin = await getCoin().catch(() => null)
+				if (coin && coin.price) this.price = Number(coin.price).toFixed(2)
+				const res = await listGoldOrders({ tab: this.active, page: this.page, limit: this.pageSize })
+				this.remote = true
+				this.total = res.count
+				this.orders = reset ? res.list : this.orders.concat(res.list)
+			} catch (e) {
+				if (this.remote) {
+					uni.showToast({ title: '订单加载失败，请稍后重试', icon: 'none' })
+				} else {
+					// 远端不可用时回落本地 mock
+					const [orders, coin] = await Promise.all([getOrders(), getCoin()])
+					this.orders = orders
+					this.price = Number(coin.price).toFixed(2)
+				}
+			}
 			this.loading = false
 		},
 		match(order, key) {
@@ -131,12 +270,97 @@ export default {
 			const stage = order.status === 'pending_deposit' ? 'deposit' : 'balance'
 			uni.navigateTo({ url: `/pages/cashier/index?orderNo=${order.orderNo}&stage=${stage}` })
 		},
+
+		copyNo(no) {
+			const code = String(no || '')
+			if (!code) {
+				uni.showToast({ title: '订单号为空', icon: 'none' })
+				return
+			}
+			// 先给反馈：小程序端 setClipboardData 自身也会弹系统提示，避免用户以为没反应
+			uni.showToast({ title: '内容已复制', icon: 'none' })
+			uni.setClipboardData({
+				data: code,
+				fail: (err) => {
+					// 常见原因：小程序未在「用户隐私保护指引」声明剪贴板，API 直接拒绝
+					console.warn('[copyNo] setClipboardData fail:', err && err.errMsg)
+					uni.hideToast()
+					this.copySheet = code
+				}
+			})
+		},
+		statusTitle(order) {
+			return (order && order.statusText) || this.statusText(order)
+		},
+		weightText(order) {
+			const gram = Number((order && order.gram) || 0)
+			return gram ? gram.toFixed(4) + 'g' : ''
+		},
+		remainText(order) {
+			if (!order) return ''
+			// 已取消/已完成/已违约 不再倒计时
+			if (!order.depositPaid || order.balancePaid) return ''
+			if (order.status === 'closed' || order.status === 'paid' || order.status === 'breach') return ''
+			const dl = Number((order.tailDeadline || order.tail_deadline) || 0)
+			if (!dl) return ''
+			const left = dl * 1000 - (this.clock || Date.now())
+			if (left <= 0) return ''
+			const d = Math.floor(left / 86400000)
+			const h = Math.floor((left % 86400000) / 3600000)
+			const m = Math.floor((left % 3600000) / 60000)
+			const sec = Math.floor((left % 60000) / 1000)
+			return (d ? d + '天' : '') + h + '时' + m + '分' + sec + '秒'
+		},
+		refundText(order) {
+			const until = Number((order && order.coolingUntil) || 0)
+			if (!until) return ''
+			const d = new Date(until * 1000)
+			const p = (n) => String(n).padStart(2, '0')
+			const t = p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
+			return '退订时间：' + t + '（' + ((this.clock || Date.now()) >= until * 1000 ? '已可退订' : '退订冷却中') + '）'
+		},
+		isClosed(order) {
+			const st = order && order.status
+			return st === 'closed' || st === 'paid' || st === 'breach'
+		},
+
+		canRefund(order) {
+			if (!order || this.isClosed(order)) return false
+			return !!order.coolingUntil && (order.status === 'pending_balance' || order.depositPaid)
+		},
+		refundAmount(order) {
+			const v = Number((order && order.refundAmount) || 0)
+			return v ? v.toFixed(2) : ''
+		},
+		payable(order) {
+			if (!order || this.isClosed(order)) return false
+			return order.status === 'pending_deposit' || (order.depositPaid && !order.balancePaid)
+		},
+		pay(order) {
+			const stage = order && order.balancePaid ? 'balance' : order.depositPaid ? 'balance' : 'deposit'
+			uni.navigateTo({ url: '/pages/cashier/index?orderNo=' + order.orderNo + '&stage=' + stage })
+		},
+		refund(order) {
+			this.refundNo = order.orderNo
+			this.refundShow = true
+		},
+		onRefunded() {
+			this.refundShow = false
+			uni.showToast({ title: '退订成功', icon: 'success' })
+			this.load()
+		},
 		openDetail(order) {
 			uni.navigateTo({ url: `/pages/order_detail/index?orderNo=${order.orderNo}` })
 		},
+		toggleSort() {
+			this.sortDesc = !this.sortDesc
+		},
+
 		switchTab(key) {
+			if (this.active === key) return
 			this.active = key
 			this.page = 1
+			if (this.remote) this.load()
 		},
 		money(value) {
 			return Number(value || 0).toFixed(2)
@@ -157,11 +381,22 @@ export default {
 	background: $gold-cream-50;
 }
 
+.head-holder {
+	height: calc(88rpx + var(--status-bar-height));
+}
+
 .head {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 30;
 	display: flex;
 	align-items: center;
 	height: calc(88rpx + var(--status-bar-height));
 	padding: var(--status-bar-height) 24rpx 0;
+	background: #FFFBF2;
+	border-bottom: 1rpx solid #F3ECDD;
 
 	&__back {
 		width: 44rpx;
@@ -172,78 +407,215 @@ export default {
 		flex: 1;
 		font-size: 34rpx;
 		font-weight: 700;
-		color: $gold-ink-900;
+		color: #17130E;
 		text-align: center;
+	}
+
+}
+
+.subhead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 92rpx;
+	padding: 0 30rpx;
+	background: #FFFAEE;
+
+	&__title {
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #7A5913;
 	}
 
 	&__price {
 		display: flex;
 		align-items: baseline;
-		padding: 8rpx 18rpx;
-		background: $gold-100;
-		border: 2rpx solid $gold-200;
-		border-radius: $gold-radius-pill;
 	}
 
-	&__price-num {
-		font-size: 24rpx;
+	&__num {
+		font-size: 32rpx;
 		font-weight: 700;
-		color: $gold-600;
+		color: #0FA758;
 	}
 
-	&__price-unit {
-		font-size: 18rpx;
-		color: $gold-600;
+	&__unit {
+		font-size: 24rpx;
+		color: #0FA758;
 	}
 }
 
-.tabs {
-	white-space: nowrap;
-	margin-top: 16rpx;
+.tabs-wrap {
+	position: relative;
+	height: 130rpx;
+	margin: 20rpx 26rpx 0;
+	background: #FFFFFF;
+	border-radius: 65rpx;
+}
 
-	&__inner {
-		display: flex;
-		padding: 0 24rpx;
-	}
+.tabs {
+	display: flex;
+	align-items: flex-start;
+	height: 60rpx;
+	padding-top: 12rpx;
 
 	&__item {
 		position: relative;
-		flex-shrink: 0;
-		padding: 16rpx 20rpx;
-		font-size: 26rpx;
-		color: $gold-ink-500;
+		z-index: 0;
+		flex: 1 1 0;
+		min-width: 0;
+		height: 60rpx;
+		line-height: 60rpx;
+		font-size: 24rpx;
+		color: #6B6357;
+		text-align: center;
 
 		&.is-active {
 			font-weight: 700;
-			color: $gold-ink-900;
+			color: #7A5913;
+
+			&::before {
+				content: '';
+				position: absolute;
+				left: 50%;
+				top: 50%;
+				width: 104rpx;
+				height: 74rpx;
+				margin-left: -52rpx;
+				margin-top: -37rpx;
+				border-radius: 50%;
+				background: radial-gradient(closest-side, #FFF3D9 0%, #FFF3D9 62%, rgba(255, 243, 217, 0) 100%);
+				z-index: -1;
+			}
 
 			&::after {
 				content: '';
 				position: absolute;
 				left: 50%;
-				bottom: 4rpx;
-				width: 36rpx;
-				height: 6rpx;
-				margin-left: -18rpx;
-				background: $gold-600;
-				border-radius: 3rpx;
+				bottom: -6rpx;
+				width: 52rpx;
+				height: 4rpx;
+				margin-left: -26rpx;
+				background: #E0A845;
+				border-radius: 2rpx;
+				z-index: 1;
 			}
 		}
 	}
+}
 
-	&__count {
-		margin-left: 6rpx;
-		font-size: 20rpx;
-		color: $gold-600;
-	}
+.summary__caret {
+	width: 10rpx;
+	height: 10rpx;
+	margin-left: 8rpx;
+	margin-top: -6rpx;
+	border-right: 2rpx solid #C9B48C;
+	border-bottom: 2rpx solid #C9B48C;
+	transform: rotate(45deg);
+	transform-origin: center;
 }
 
 .summary {
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
-	padding: 20rpx 32rpx 8rpx;
-	font-size: 22rpx;
-	color: $gold-ink-300;
+	padding: 24rpx 30rpx 12rpx;
+
+	&__count {
+		font-size: 26rpx;
+		color: #8B8378;
+	}
+
+	&__tools {
+		display: flex;
+		align-items: center;
+	}
+
+	&__sort {
+		display: flex;
+		align-items: center;
+		font-size: 26rpx;
+		color: #8B8378;
+	}
+
+	&__caret {
+		margin-left: 8rpx;
+		font-size: 22rpx;
+		color: #A9A29A;
+	}
+
+	&__filter {
+		width: 34rpx;
+		height: 34rpx;
+		margin-left: 22rpx;
+	}
+}
+
+.empty {
+	padding: 180rpx 0;
+	text-align: center;
+
+	&__text {
+		font-size: 28rpx;
+		color: #8B8378;
+	}
+}
+
+.fmodal {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 60;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.45);
+
+	&__box {
+		width: 600rpx;
+		padding: 44rpx 40rpx 0;
+		background: #FFFFFF;
+		border-radius: 20rpx;
+		text-align: center;
+	}
+
+	&__title {
+		display: block;
+		font-size: 34rpx;
+		font-weight: 700;
+		color: #17130E;
+	}
+
+	&__desc {
+		display: block;
+		margin-top: 24rpx;
+		font-size: 27rpx;
+		line-height: 1.6;
+		color: #6B6357;
+	}
+
+	&__code {
+		display: block;
+		margin: 20rpx 0 8rpx;
+		padding: 20rpx 16rpx;
+		background: $gold-cream-50;
+		border-radius: 12rpx;
+		font-size: 26rpx;
+		color: #352E24;
+		word-break: break-all;
+		text-align: left;
+	}
+
+	&__btn {
+		margin: 36rpx -40rpx 0;
+		height: 96rpx;
+		line-height: 96rpx;
+		font-size: 32rpx;
+		font-weight: 600;
+		color: #A47722;
+		border-top: 1rpx solid #F0EBE1;
+	}
 }
 
 .card {
@@ -328,5 +700,199 @@ export default {
 	font-size: 22rpx;
 	color: $gold-ink-300;
 	text-align: center;
+}
+
+.ocard {
+	margin: 0 24rpx 24rpx;
+	padding: 28rpx 28rpx 24rpx;
+	background: #FFFFFF;
+	border: 1rpx solid #F0ECE1;
+	border-radius: 16rpx;
+	box-shadow: 0 10rpx 26rpx rgba(150, 128, 88, 0.07);
+}
+
+.ocard__top {
+	display: flex;
+	align-items: baseline;
+}
+
+.ocard__status {
+	font-size: 34rpx;
+	font-weight: 700;
+	color: #7A5913;
+}
+
+.ocard__remain {
+	margin-left: 12rpx;
+	font-size: 24rpx;
+	color: #D9695E;
+}
+
+.ocard__no-row {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	margin-top: 6rpx;
+	padding: 6rpx 0;
+	border-radius: 8rpx;
+
+	&--tap {
+		background: $gold-cream-50;
+	}
+}
+
+.ocard__no {
+	font-size: 24rpx;
+	color: $gold-ink-300;
+}
+
+.ocard__copy-hit {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 48rpx;
+	height: 48rpx;
+	margin-left: 0;
+	margin-right: -6rpx;
+}
+
+.ocard__copy {
+	width: 32rpx;
+	height: 32rpx;
+	flex-shrink: 0;
+}
+
+.ocard__goods {
+	display: flex;
+	margin-top: 22rpx;
+}
+
+.ocard__img {
+	width: 160rpx;
+	height: 160rpx;
+	flex-shrink: 0;
+	border-radius: 12rpx;
+	background: $gold-cream-50;
+}
+
+.ocard__goods-info {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	margin-left: 20rpx;
+}
+
+.ocard__title {
+	font-size: 32rpx;
+	font-weight: 700;
+	color: $gold-ink-800;
+}
+
+.ocard__gram {
+	margin-top: 12rpx;
+	font-size: 28rpx;
+	color: #B0A99C;
+}
+
+.ocard__rows {
+	margin-top: 20rpx;
+	padding-top: 20rpx;
+	border-top: 1rpx solid $gold-line;
+}
+
+.ocard__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10rpx 0;
+}
+
+.ocard__label {
+	font-size: 26rpx;
+	color: $gold-ink-400;
+}
+
+.ocard__value {
+	font-size: 28rpx;
+	color: $gold-ink-800;
+}
+
+.ocard__row--strong {
+	padding-top: 6rpx;
+}
+
+.ocard__labelStrong {
+	font-size: 28rpx;
+	font-weight: 700;
+	color: $gold-500;
+}
+
+.ocard__valueStrong {
+	font-size: 36rpx;
+	font-weight: 700;
+	color: $gold-500;
+}
+
+.ocard__refund {
+	display: flex;
+	align-items: center;
+	margin-top: 16rpx;
+	padding: 16rpx 20rpx 18rpx;
+	border-radius: 10rpx 10rpx 0 0;
+	background: #FFF7EC;
+	border-bottom: 1rpx solid #F1E7D2;
+}
+
+.ocard__refund-icon {
+	width: 26rpx;
+	height: 26rpx;
+	margin-right: 10rpx;
+	opacity: 0.85;
+}
+
+.ocard__refund-text {
+	font-size: 24rpx;
+	color: #907124;
+}
+
+.ocard__actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 22rpx;
+}
+
+.ocard__btn {
+	display: flex;
+	align-items: center;
+	height: 70rpx;
+	margin-left: 16rpx;
+	padding: 0 24rpx;
+	font-size: 27rpx;
+	font-weight: 600;
+	color: #352E24;
+	background: #FFF9EF;
+	border: 1rpx solid #EFE9D2;
+	border-radius: 14rpx;
+}
+
+.ocard__btn--refund {
+	color: #A47722;
+	background: #FFFFFF;
+	border: 1rpx solid #EFE8D7;
+}
+
+.ocard__btn-label {
+	font-weight: 600;
+}
+
+.ocard__btn-amount {
+	color: #D9483D;
+}
+
+.ocard__btn--primary {
+	color: #2A1A08;
+	font-weight: 700;
+	border: 1rpx solid #D9A23F;
+	background: #DFAB46;
 }
 </style>

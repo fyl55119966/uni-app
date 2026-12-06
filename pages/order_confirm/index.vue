@@ -10,12 +10,12 @@
 			</view>
 		</view>
 
-		<view class="card addr">
+		<view class="card addr" @click="pickAddress">
 			<text class="card__head">收货地址</text>
 			<view class="addr__row">
 				<text v-if="address" class="addr__who">{{ address.name }} {{ address.phone }}</text>
 				<text v-if="address" class="addr__text">{{ address.region }}{{ address.detail }}</text>
-				<text v-else class="addr__empty" @click="pickAddress">请选择收货地址 ›</text>
+				<text v-else class="addr__empty">请选择收货地址 ›</text>
 			</view>
 		</view>
 
@@ -29,27 +29,41 @@
 
 		<view class="card price">
 			<view class="line">
-				<text class="line__label">当前实时金价</text>
+				<text class="line__label">当前订购金价</text>
 				<text class="line__value">¥{{ priceText }}/g</text>
 			</view>
 			<view class="line">
-				<text class="line__label">下单商品款</text>
+				<text class="line__label">商品克重</text>
+				<text class="line__value">{{ weightText }}g</text>
+			</view>
+			<view class="line">
+				<text class="line__label">货款</text>
 				<text class="line__value">¥{{ goodsText }}</text>
 			</view>
 			<view class="line">
-				<text class="line__label">提货工费</text>
+				<text class="line__label">工费（¥{{ feeText }}/g）</text>
 				<text class="line__value">¥{{ laborText }}</text>
 			</view>
 			<view class="line">
-				<text class="line__label">预计订单总额</text>
+				<text class="line__label">订单总额</text>
 				<text class="line__value">¥{{ totalText }}</text>
 			</view>
+			<view class="line">
+				<text class="line__label">定金（{{ depositRatioText }}%）</text>
+				<text class="line__value">¥{{ depositText }}</text>
+			</view>
+			<view class="line">
+				<text class="line__label">待付尾款</text>
+				<text class="line__value">¥{{ tailText }}</text>
+			</view>
 			<view class="line line--pay">
-				<text class="line__label">本次需付</text>
-				<text class="line__value">¥{{ goodsText }}</text>
+				<text class="line__label">本次需付定金</text>
+				<text class="line__value">¥{{ depositText }}</text>
+			</view>
+			<view v-if="q" class="price__tip">
+				金额由后端试算：工费 ¥{{ feeText }}/g · 预计尾款 ¥{{ estimatedText }}（随行情变动，以支付时为准）
 			</view>
 		</view>
-
 		<view class="card rules">
 			<text class="card__head">订购规则</text>
 			<view class="rules__row" @click="agreed = !agreed">
@@ -70,8 +84,12 @@
 <script>
 import navBar from '@/components/nav-bar/index.vue'
 import { getBar } from '@/api/coins.js'
-import { getProduct } from '@/api/shop.js'
+import { getProduct, getProductMock } from '@/api/shop.js'
 import { getCheckout, createOrder } from '@/api/order.js'
+import { confirmGoldOrder, createGoldOrder } from '@/api/gold-order.js'
+import { takeQuote } from '@/utils/quote-store.js'
+import { getCoin } from '@/api/coins.js'
+import { getAddresses } from '@/api/address.js'
 import { requireLogin } from '@/utils/guard.js'
 
 export default {
@@ -82,10 +100,12 @@ export default {
 			id: '',
 			gram: 30,
 			detail: null,
+			quote: null,
 			checkout: { stores: [], addresses: [] },
 			mode: 'express',
 			storeId: '',
 			addressId: '',
+			pickedAddress: null,
 			agreed: false,
 
 			submitting: false,
@@ -97,6 +117,7 @@ export default {
 			return this.checkout.stores.find((s) => s.id === this.storeId) || this.checkout.stores[0] || {}
 		},
 		address() {
+			if (this.pickedAddress) return this.pickedAddress
 			return this.checkout.addresses.find((a) => a.id === this.addressId) || null
 		},
 		gramNum() {
@@ -115,16 +136,45 @@ export default {
 			return this.gramNum > 0 ? this.gramNum * this.price : this.price
 		},
 		goodsText() {
+			if (this.q) return this.q.goodsAmount.toFixed(2)
 			return this.goods.toFixed(2)
 		},
 		priceText() {
+			if (this.q) return this.q.goldPrice.toFixed(2)
 			return this.price.toFixed(2)
 		},
 		laborText() {
+			if (this.q) return this.q.laborFee.toFixed(2)
 			return (this.gramNum * this.labor).toFixed(2)
 		},
 		totalText() {
+			if (this.q) return this.q.orderTotal.toFixed(2)
 			return (this.goods + this.gramNum * this.labor).toFixed(2)
+		},
+		q() {
+			return this.quote || null
+		},
+		weightText() {
+			const w = this.q ? this.q.weight : this.gramNum
+			return Number(w || 0).toFixed(2)
+		},
+		feeText() {
+			return (this.q ? this.q.goldFee : this.labor).toFixed(2)
+		},
+		depositRatioText() {
+			const r = this.q ? this.q.depositRatio : this.detail && this.detail.depositRatio
+			return Number(r || 0).toFixed(0)
+		},
+		depositText() {
+			if (this.q) return this.q.depositAmount.toFixed(2)
+			return (this.goods * (Number(this.depositRatioText) / 100)).toFixed(2)
+		},
+		tailText() {
+			if (this.q) return this.q.tailAmount.toFixed(2)
+			return (this.goods + this.gramNum * this.labor - Number(this.depositText)).toFixed(2)
+		},
+		estimatedText() {
+			return this.q ? this.q.estimatedTailAmount.toFixed(2) : this.tailText
 		},
 		canSubmit() {
 			return Boolean(this.detail) && this.agreed
@@ -135,6 +185,7 @@ export default {
 		this.statusBarHeight = info.statusBarHeight || 0
 	},
 	onLoad(query) {
+		this.useCachedQuote = String((query && query.quote) || '') === '1'
 		if (!requireLogin('/pages/order_confirm/index?' + this.queryString(query))) return
 		this.type = query.type || 'bar'
 		this.id = query.id || ''
@@ -148,14 +199,66 @@ export default {
 				.join('&')
 		},
 		async load() {
-			this.detail = this.type === 'bar' ? await getBar(this.gram) : await getProduct(this.id)
-			this.checkout = await getCheckout()
+			if (this.type === 'bar') {
+				await this.loadQuote()
+			} else {
+				// 商品详情页点「立即订购」时已完成试算，先取出缓存，避免被后面的商品请求异常打断
+				if (this.useCachedQuote) {
+					const cached = takeQuote()
+					if (cached) this.quote = cached
+				}
+				try {
+					this.detail = await getProduct(this.id)
+				} catch (error) {
+					console.warn('[order_confirm] 商品接口不可用，使用本地 mock：', error && error.message)
+					this.detail = getProductMock(this.id)
+				}
+			}
+			try {
+				this.checkout = await getCheckout()
+			} catch (error) {
+				// 后端没有 /order/checkout 时不影响试算与下单
+				this.checkout = { stores: [], addresses: [], coupons: [], subsidy: null }
+			}
+			this.applyDefaultAddress()
 			if (this.detail && Number(this.detail.gram) > 0) {
 				this.gram = Number(String(this.detail.gram).replace('g', '')) || this.gram
 			}
 			if (!this.storeId) this.storeId = this.checkout.stores[0] ? this.checkout.stores[0].id : ''
 			const def = this.checkout.addresses.find((a) => a.isDefault) || this.checkout.addresses[0]
 			if (!this.addressId && def) this.addressId = def.id
+		},
+		applyDefaultAddress() {
+			if (this.pickedAddress) return
+			const list = getAddresses() || []
+			if (!list.length) return
+			const target = list.find((a) => a.isDefault) || list[0]
+			this.pickedAddress = target
+			this.addressId = target.id
+		},
+		async loadQuote() {
+			try {
+				const coin = await getCoin()
+				const spec = (coin.specMap && coin.specMap[this.gram]) || null
+				const skuId = spec && spec.id ? Number(spec.id) : 0
+				if (!skuId) throw new Error('未找到该克重的规格')
+				const quote = await confirmGoldOrder({ product_id: Number(coin.id) || 6, sku_id: skuId, num: 1 })
+				this.quote = quote
+				this.detail = {
+					id: `bar-${this.gram}`,
+					type: 'bar',
+					title: quote.productName || `${this.gram}g 标准金条`,
+					images: [quote.productImage || `/static/images/gold/coin-${this.gram}.png`],
+					gram: quote.weight || this.gram,
+					price: quote.goldPrice,
+					labor: quote.goldFee,
+					depositRatio: quote.depositRatio
+				}
+				if (quote.weight > 0) this.gram = quote.weight
+			} catch (error) {
+				this.quote = null
+				uni.showToast({ title: (error && error.message) || '试算失败', icon: 'none' })
+			}
 		},
 		openRules() {
 			uni.navigateTo({ url: '/pages/rules/index' })
@@ -167,13 +270,14 @@ export default {
 			}
 		},
 		pickAddress() {
-			if (!this.checkout.addresses.length) {
-				return uni.showToast({ title: '请先在地址管理中新增收货地址', icon: 'none' })
-			}
-			uni.showActionSheet({
-				itemList: this.checkout.addresses.map((a) => `${a.name} ${a.phone} ${a.detail}`),
-				success: ({ tapIndex }) => {
-					this.addressId = this.checkout.addresses[tapIndex].id
+			uni.navigateTo({
+				url: '/pages/address/list/index?select=1',
+				events: {
+					picked: (item) => {
+						if (!item) return
+						this.pickedAddress = item
+						this.addressId = item.id
+					}
 				}
 			})
 		},
@@ -190,6 +294,18 @@ export default {
 			}
 			this.submitting = true
 			try {
+				if (this.type === 'bar') {
+					const spec = this.quote || {}
+					const created = await createGoldOrder({
+						product_id: spec.productId || Number(this.id) || 6,
+						sku_id: spec.skuId || 0,
+						num: 1
+					})
+					this.submitting = false
+					return uni.navigateTo({
+						url: '/pages/cashier/index?orderNo=' + created.orderNo + '&stage=deposit'
+					})
+				}
 				const order = await createOrder({
 					type: this.type,
 					goodsId: this.detail.id,
@@ -330,6 +446,15 @@ export default {
 
 .price {
 	padding-bottom: 20rpx;
+
+	&__tip {
+		margin-top: 12rpx;
+		padding-top: 14rpx;
+		border-top: 1rpx dashed #EFE3CB;
+		font-size: 22rpx;
+		line-height: 32rpx;
+		color: #A87820;
+	}
 }
 
 .line {

@@ -1,6 +1,6 @@
 <template>
 	<view class="nav-root">
-		<view v-if="fixed" class="nav__hold" :style="{ height: 'calc(88rpx + ' + statusBarHeight + 'px)' }"></view>
+		<view v-if="fixed && !overlay" class="nav__hold" :style="{ height: 'calc(88rpx + ' + statusBarHeight + 'px)' }"></view>
 		<view class="nav" :class="{ 'nav--fixed': fixed, 'nav--hairline': hairline }"
 			:style="{ background: bg, paddingTop: statusBarHeight + 'px', borderBottomColor: hairlineColor }">
 			<view v-if="back" class="nav__back" @click="goBack">
@@ -20,11 +20,14 @@ export default {
 	props: {
 		title: { type: String, default: '' },
 		back: { type: Boolean, default: true },
+		backTo: { type: String, default: '' },
 		bg: { type: String, default: 'transparent' },
 		backIcon: { type: String, default: '/static/icons/ic-back.png' },
 		titleSize: { type: Number, default: 34 },
 		color: { type: String, default: '' },
 		fixed: { type: Boolean, default: true },
+		// overlay：固定但不占位（内容从导航下方穿透显示，用于头图沉浸式页面）
+		overlay: { type: Boolean, default: false },
 		hairline: { type: Boolean, default: false },
 		hairlineColor: { type: String, default: '#F1EADB' }
 	},
@@ -39,6 +42,11 @@ export default {
 	},
 	methods: {
 		goBack() {
+			// backTo：页面自己指定返回目标（例如登录页固定回首页）
+			if (this.backTo) {
+				uni.reLaunch({ url: this.backTo })
+				return
+			}
 			const pages = getCurrentPages()
 			if (pages.length > 1) {
 				uni.navigateBack()

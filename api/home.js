@@ -93,7 +93,35 @@ function adaptHomeConfig(raw) {
 	return base
 }
 
-export async function getHome() {
+// 首页数据本地缓存：先渲染上一次的内容，再静默刷新，避免每次进首页都空白等接口
+const HOME_CACHE_KEY = 'gold_home_cache'
+const HOME_CACHE_TTL = 10 * 60 * 1000
+
+export function readHomeCache() {
+	try {
+		const cache = uni.getStorageSync(HOME_CACHE_KEY)
+		if (cache && cache.ts && Date.now() - cache.ts < HOME_CACHE_TTL && cache.data) return cache.data
+	} catch (e) {
+		// 忽略缓存异常
+	}
+	return null
+}
+
+function writeHomeCache(data) {
+	try {
+		uni.setStorageSync(HOME_CACHE_KEY, { ts: Date.now(), data })
+	} catch (e) {
+		// 存储超限时忽略
+	}
+}
+
+export async function getHome(options = {}) {
+	// mock 模式下数据是本地常量，不需要也不该用真实接口的缓存
+	if (!USE_MOCK && !options.force) {
+		const cached = readHomeCache()
+		if (cached) return cached
+	}
+
 	const raw = await withMock(async () => {
 		await wait()
 		return HOME
@@ -101,11 +129,11 @@ export async function getHome() {
 	if (USE_MOCK) return raw
 
 	const home = adaptHomeConfig(raw)
-	try {
-		const articles = await getArticles()
-		if (articles.length) home.articles = articles.slice(0, 3)
-	} catch (e) {
-		// 百科接口不通时保留本地兜底内容
-	}
+	// 首页配置已回来，百科列表慢的话不再阻塞首屏渲染
+	const articlesTask = getArticles().catch(() => [])
+	const articles = await articlesTask
+	if (articles.length) home.articles = articles.slice(0, 3)
+
+	writeHomeCache(home)
 	return home
 }

@@ -130,12 +130,28 @@ export default {
 		},
 		confirmPay() {
 			if (!this.agreed) return
-			const tx = recharge(this.amount, this.method)
+			let tx
+			try {
+				tx = recharge(this.amount, this.method)
+			} catch (e) {
+				this.showGuide = false
+				return uni.showToast({ title: e.message || '充值失败', icon: 'none' })
+			}
 			this.showGuide = false
-			uni.showToast({ title: tx.status === 'success' ? '充值成功' : '已提交，等待财务确认', icon: 'none' })
-			setTimeout(() => {
-				uni.redirectTo({ url: '/pages/wallet/records/index' })
-			}, 600)
+			if (tx.status === 'success') {
+				uni.showToast({ title: '充值成功 +' + Number(this.amount).toFixed(2), icon: 'none' })
+				// 回到钱包页即可看到余额变化（记录页仍可从钱包进入）
+				setTimeout(() => {
+					const pages = getCurrentPages()
+					if (pages.length > 1) uni.navigateBack()
+					else uni.reLaunch({ url: '/pages/wallet/index' })
+				}, 700)
+			} else {
+				uni.showToast({ title: '已提交，等待财务确认', icon: 'none' })
+				setTimeout(() => {
+					uni.redirectTo({ url: '/pages/wallet/records/index' })
+				}, 700)
+			}
 		}
 	}
 }

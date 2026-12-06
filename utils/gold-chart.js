@@ -1,0 +1,181 @@
+// 金币页 / 回收页共用的金价走势数据整理：把 /gold/trend 的原始点转成 coin-chart 需要的
+// points(价格数组) + xLabels(刻度) + ratios(点位比例) 等结构。
+// 说明：今日窗口「00:00 → 现在」，多日窗口「now-N天 → now」；后端 is_fallback 时按 source_date 锚定。
+
+export const RANGE_DAYS = { today: 1, '5d': 5, '7d': 7, '30d': 30 }
+
+// 今日横轴固定 5 个文本：00:00 / 06:00 / 12:00 / 18:00 / 窗口末端 HH:mm。
+// 这是唯一实现，页面不要再各自改写 xLabels（空态也走这里）。
+const TODAY_MARKS = [0, 6 * 3600, 12 * 3600, 18 * 3600]
+
+const pad2 = (value) => (value < 10 ? `0${value}` : `${value}`)
+
+function hhmm(ts) {
+	const d = new Date(ts * 1000)
+	return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+
+export function rangeDays(range) {
+	return RANGE_DAYS[range] || 1
+}
+
+// 今日窗口：当天 00:00 → 现在；休市回退（is_fallback）时锚到 source_date 当天并截止到最后一个数据点
+export function todayWindow(trend) {
+	const list = (trend && trend.points) || []
+	const fallbackDate = trend && trend.isFallback ? trend.sourceDate : ''
+	const anchor = fallbackDate ? new Date(`${fallbackDate}T00:00:00`) : null
+	const anchorOk = !!anchor && !Number.isNaN(anchor.getTime())
+	const start = anchorOk ? new Date(anchor.getTime()) : new Date()
+	start.setHours(0, 0, 0, 0)
+	const startTs = start.getTime() / 1000
+	const lastTs = list.reduce((max, item) => Math.max(max, Number(item.timestamp) || 0), 0)
+	let endTs = Date.now() / 1000
+	if (anchorOk && lastTs > startTs) endTs = lastTs
+	return { startTs, endTs, span: endTs - startTs }
+}
+
+function multiDayWindow(days) {
+	const endTs = Date.now() / 1000
+	return { startTs: endTs - days * 86400, endTs, span: days * 86400 }
+}
+
+// 今日横轴：文本固定 5 个，位置按序号均分 0/25/50/75/100%
+// （按真实时刻定位会把未到的整点全部钳到 100%，和「当前时间」叠成一团）
+// 末端一律写当前时钟（后端返回休市回退数据时也如此，和页面右上角的 clock 一致）。
+export function todayAxis(startTs, endTs) {
+	const endLabelTs = Math.max(Date.now() / 1000, Number(endTs) || 0)
+	const xLabels = TODAY_MARKS.map((offset) => hhmm(startTs + offset)).concat([hhmm(endLabelTs)])
+	return {
+		xLabels,
+		labelRatios: xLabels.map((_, index) => index / (xLabels.length - 1))
+	}
+}
+
+export function rangeLabels(range) {
+	const days = rangeDays(range)
+	if (days === 1) {
+		const { startTs, endTs } = todayWindow(null)
+		return todayAxis(startTs, endTs).xLabels
+	}
+	// 近5/7/30日：固定 6 档，按窗口比例取日期（最后一档 = 今天）
+	const count = 6
+	const { startTs, endTs } = multiDayWindow(days)
+	const labels = []
+	for (let i = 0; i < count; i++) {
+		const ts = startTs + ((endTs - startTs) * i) / (count - 1)
+		const d = new Date(ts * 1000)
+		labels.push(`${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`)
+	}
+	return labels
+}
+
+export function formatPointTime(item, trend) {
+	const ts = Number(item && item.timestamp)
+	const date = ts ? new Date(ts * 1000) : null
+	const pad = (value) => (value < 10 ? `0${value}` : `${value}`)
+	const granularity = Number(trend && trend.granularity) || 300
+	if (date) {
+		const day = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+		if (granularity >= 86400) return day
+		return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+	}
+	return (item && item.time) || ''
+}
+
+// 无数据时仍保留刻度，避免整块空白；withLabels=false 用于「还在加载」阶段不画刻度
+export function emptyChart(range, withLabels = true) {
+	let xLabels = []
+	if (withLabels) {
+		if (rangeDays(range) === 1) {
+			const { startTs, endTs } = todayWindow(null)
+			xLabels = todayAxis(startTs, endTs).xLabels
+		} else {
+			xLabels = rangeLabels(range)
+		}
+	}
+	return {
+		points: [],
+		xLabels,
+		labelRatios: null,
+		labelPointIndex: null,
+		pointTimes: [],
+		ratios: []
+	}
+}
+
+export function buildChartData(trend, range) {
+	const list = (trend && trend.points) || []
+	if (!list.length) return emptyChart(range)
+
+	const points = list.map((item) => item.price)
+	const days = rangeDays(range)
+	// 窗口只由 gold-chart 决定（今日含休市回退锚点），页面不要再各自改写
+	const { startTs, endTs, span } = days === 1 ? todayWindow(trend) : multiDayWindow(days)
+	const ratios = list.map((item) => {
+		const ts = Number(item.timestamp) || 0
+		if (!span || !ts) return 0
+		return Math.max(0, Math.min(1, (ts - startTs) / span))
+	})
+
+	let xLabels = rangeLabels(range)
+	let labelRatios = null
+	let labelPointIndex = null
+	if (days === 1) {
+		// 固定 5 个文本，永远显示：00:00 / 06:00 / 12:00 / 18:00 / 窗口末端 HH:mm，不做任何过滤
+		const axis = todayAxis(startTs, endTs)
+		xLabels = axis.xLabels
+		labelRatios = axis.labelRatios
+	}
+	if (days > 1 && xLabels.length > 1 && ratios.length) {
+		const dayOfTs = (ts) => {
+			const d = ts ? new Date(ts * 1000) : new Date()
+			return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000)
+		}
+		const anchors = xLabels.map((label, index) => {
+			const parts = String(label).split('-')
+			const now = new Date()
+			const month = Number(parts[0]) - 1
+			const day = Number(parts[1])
+			const year = month > now.getMonth() ? now.getFullYear() - 1 : now.getFullYear()
+			return {
+				day: Math.floor(Date.UTC(year, month, day) / 86400000),
+				ratio: index / (xLabels.length - 1)
+			}
+		})
+		const first = anchors[0]
+		const last = anchors[anchors.length - 1]
+		const mapped = list.map((item) => {
+			const day = dayOfTs(Number(item.timestamp))
+			if (day <= first.day) return 0
+			if (day >= last.day) return 1
+			for (let i = 0; i < anchors.length - 1; i++) {
+				const a = anchors[i]
+				const b = anchors[i + 1]
+				if (day >= a.day && day <= b.day) {
+					const span2 = b.day - a.day || 1
+					return a.ratio + ((day - a.day) / span2) * (b.ratio - a.ratio)
+				}
+			}
+			return 1
+		})
+		ratios.splice(0, ratios.length, ...mapped)
+		// 只认「该刻度日期当天」的点；没有数据的刻度记 null（悬停不显示任何信息）
+		labelPointIndex = anchors.map((anchorItem) => {
+			let hit = null
+			list.forEach((item, index) => {
+				const day = dayOfTs(Number(item.timestamp))
+				if (day === anchorItem.day) hit = index
+			})
+			return hit
+		})
+	}
+
+	return {
+		points,
+		xLabels,
+		labelRatios,
+		labelPointIndex,
+		pointTimes: list.map((item) => formatPointTime(item, trend)),
+		ratios
+	}
+}

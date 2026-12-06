@@ -38,7 +38,7 @@
 		</view>
 
 		<view class="bar">
-			<view class="bar__btn" :class="{ 'is-disabled': !canSubmit }" @click="submit">提现</view>
+			<view class="bar__btn" :class="{ 'is-disabled': !canSubmit || submitting }" @click="submit">{{ submitting ? '提交中…' : '提现' }}</view>
 			<view class="bar__records" @click="openRecords">
 				<image class="bar__ico" src="/static/icons/ic-clock.png" mode="aspectFit" />
 				<text class="bar__records-text">查看提现记录</text>
@@ -66,7 +66,7 @@
 <script>
 import navBar from '@/components/nav-bar/index.vue'
 import { getCards } from '@/api/bank.js'
-import { applyWithdraw, getWithdrawals } from '@/api/withdraw.js'
+import { applyWithdraw, getWithdrawals, fetchExtractInfo, submitExtractCash } from '@/api/withdraw.js'
 import { getWallet } from '@/api/wallet.js'
 import { calcArrival, calcWithdrawFee, validateWithdraw } from '@/utils/withdraw.js'
 
@@ -79,6 +79,7 @@ export default {
 			card: null,
 			todayCount: 0,
 			showPwd: false,
+			submitting: false,
 			password: '',
 			tipText: '',
 			notices: [
@@ -116,8 +117,27 @@ export default {
 	},
 	methods: {
 		async load() {
-			const wallet = await getWallet()
-			this.balance = wallet.balance
+			// 5.1 提现信息：now_money / brokerage_price / commissionCount 都返回账户余额
+			let balance = null
+			try {
+				const info = await fetchExtractInfo()
+				const raw = info || {}
+				balance = Number(
+					raw.now_money !== undefined ? raw.now_money
+						: raw.brokerage_price !== undefined ? raw.brokerage_price
+							: raw.commissionCount !== undefined ? raw.commissionCount
+								: raw.balance !== undefined ? raw.balance : NaN
+				)
+				if (!Number.isFinite(balance)) balance = null
+			} catch (error) {
+				// 接口不可用时退回本地钱包，页面仍可展示，提交时再由后端兜底
+				console.warn('[withdraw] /extract/bank 失败，回退本地余额：', error && error.message)
+			}
+			if (balance === null) {
+				const wallet = await getWallet()
+				balance = wallet.balance
+			}
+			this.balance = balance
 			const cards = getCards()
 			this.card = cards.find((c) => c.isDefault) || cards[0] || null
 			const list = getWithdrawals()
@@ -157,15 +177,38 @@ export default {
 			this.password = ''
 			this.showPwd = true
 		},
-		confirm() {
-			try {
-				applyWithdraw({ amount: Number(this.amount), cardId: this.card.id, password: this.password })
-				this.showPwd = false
-				uni.showToast({ title: '提现申请已提交', icon: 'success' })
-				setTimeout(() => this.openRecords(), 700)
-			} catch (error) {
-				uni.showToast({ title: error.message, icon: 'none' })
+		async confirm() {
+			const pwd = uni.getStorageSync('gold_pay_pwd') || '123456'
+			if (String(this.password || '') !== pwd) {
+				return uni.showToast({ title: '支付密码错误', icon: 'none' })
 			}
+			if (!this.card.number) {
+				this.showPwd = false
+				return uni.showToast({ title: '该银行卡信息不完整，请重新添加', icon: 'none' })
+			}
+			this.submitting = true
+			try {
+				// 5.2 提现申请：参数沿用 CRMEB 结构
+				await submitExtractCash({
+					extract_type: 'bank',
+					money: Number(this.amount).toFixed(2),
+					name: this.card.name,
+					cardnum: this.card.number,
+					bankname: this.card.bank
+				})
+			} catch (error) {
+				this.submitting = false
+				this.showPwd = false
+				this.password = ''
+				return uni.showToast({ title: (error && error.message) || '提现失败', icon: 'none', duration: 2600 })
+			}
+			this.submitting = false
+			this.showPwd = false
+			uni.showToast({ title: '提现申请已提交', icon: 'success' })
+			setTimeout(() => {
+				this.load()
+				this.openRecords()
+			}, 700)
 		}
 	}
 }

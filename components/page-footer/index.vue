@@ -16,6 +16,8 @@
 </template>
 
 <script>
+import { isLoggedIn } from '@/utils/guard.js'
+
 export default {
 	name: 'page-footer',
 	props: {
@@ -37,6 +39,11 @@ export default {
 	methods: {
 		go(item) {
 			if (item.key === this.active) return
+			// 「我的」需要登录：未登录时直接跳登录页，避免先进去再被踢出来（会有明显卡顿）
+			if (item.key === 'mine' && !isLoggedIn()) {
+				uni.reLaunch({ url: '/pages/login/index?redirect=' + encodeURIComponent(item.url) })
+				return
+			}
 			uni.reLaunch({ url: item.url })
 		}
 	}

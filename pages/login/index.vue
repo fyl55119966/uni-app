@@ -1,6 +1,6 @@
 <template>
 	<view class="page" :style="{ '--status-bar-height': statusBarHeight + 'px' }">
-		<nav-bar title="登录" fixed bg="#FFFAEF" />
+		<nav-bar title="登录" fixed bg="#FFFAEF" back-to="/pages/home/index" />
 
 		<view class="brand">
 			<view class="brand__logo">
@@ -138,6 +138,7 @@ export default {
 		if (sysInfo.statusBarHeight) this.statusBarHeight = sysInfo.statusBarHeight
 		if (query && query.mode === 'register') this.mode = 'register'
 		if (query && query.invite) this.inviteCode = String(query.invite).toUpperCase()
+		if (query && query.phone) this.phone = String(query.phone).slice(0, 11)
 		if (query && query.redirect) {
 			try {
 				this.redirect = decodeURIComponent(query.redirect)
@@ -267,7 +268,8 @@ export default {
 				}
 			} else {
 				if (!/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,16}$/.test(this.password)) return '密码需 6-16 位且含字母和数字'
-				if (this.smsCode !== '123456') return '短信验证码错误（测试环境 123456）'
+				if (!this.smsCode) return '请输入短信验证码'
+				if (!this.realMode && this.smsCode !== '123456') return '短信验证码错误（测试环境 123456）'
 			}
 			if (!this.agreed) return '请先阅读并同意用户协议'
 			return ''
@@ -289,8 +291,9 @@ export default {
 					key: this.captchaKey
 				}
 				if (this.mode === 'register') {
-					payload.inviteCode = this.inviteCode
-					payload.smsCode = this.smsCode
+					// 真实注册接口：短信码放 captcha，邀请码放 invite_code
+					payload.captcha = this.smsCode
+					payload.invite_code = this.inviteCode
 				}
 				const raw = this.mode === 'login' ? await login(payload) : await register(payload)
 				const user = this.mode === 'login' ? loginResultToUser(raw, this.phone) : raw

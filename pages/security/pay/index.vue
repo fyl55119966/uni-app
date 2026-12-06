@@ -5,7 +5,7 @@
 
 		<view class="head">
 			<text class="head__title">设置支付密码</text>
-			<text class="head__desc">短信验证码安全校验接入后，将发送至已绑定手机号 180****3002</text>
+			<text class="head__desc">短信验证码安全校验接入后，将发送至已绑定手机号 {{ phoneText }}</text>
 		</view>
 
 		<view class="card">
@@ -13,7 +13,7 @@
 				<text class="field__label">验证码</text>
 				<input v-model="code" class="field__input" type="number" maxlength="6" placeholder="请输入验证码"
 					placeholder-class="field__ph" />
-				<text class="field__code" :class="{ 'is-off': left > 0 }" @click="sendCode">{{ left > 0 ? left + 's' : '获取验证码' }}</text>
+				<text class="field__code" :class="{ 'is-off': left > 0 || !smsVerify }" @click="sendCode">{{ left > 0 ? left + 's' : '获取验证码' }}</text>
 			</view>
 			<view class="field">
 				<text class="field__label">新密码</text>
@@ -35,37 +35,84 @@
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { setPayPassword } from '@/api/account.js'
+import { getPayPwdStatus, setPayPwd } from '@/api/paypwd.js'
 
 export default {
 	components: { navBar },
 	data() {
-		return { code: '', password: '', confirm: '', left: 0, timer: null }
+		return {
+			code: '',
+			password: '',
+			confirm: '',
+			left: 0,
+			timer: null,
+			phone: '',
+			smsVerify: 0,
+			isSet: 0,
+			submitting: false
+		}
+	},
+	computed: {
+		phoneText() {
+			return this.phone || '（未绑定手机号）'
+		}
+	},
+	onLoad() {
+		this.loadStatus()
 	},
 	onUnload() {
 		if (this.timer) clearInterval(this.timer)
 	},
 	methods: {
+		async loadStatus() {
+			try {
+				const data = await getPayPwdStatus()
+				this.phone = (data && data.phone) || ''
+				this.smsVerify = Number((data && data.sms_verify) || 0)
+				this.isSet = Number((data && data.is_set) || 0)
+			} catch (error) {
+				// 状态拿不到不阻塞填写，提交时后端仍会校验
+			}
+		},
 		sendCode() {
 			if (this.left > 0) return
+			if (!this.smsVerify) {
+				uni.showToast({ title: '短信服务暂未开通', icon: 'none' })
+				return
+			}
 			this.left = 60
-			uni.showToast({ title: '验证码已发送（演示 123456）', icon: 'none' })
+			uni.showToast({ title: '验证码已发送', icon: 'none' })
 			this.timer = setInterval(() => {
 				this.left -= 1
 				if (this.left <= 0) clearInterval(this.timer)
 			}, 1000)
 		},
 		async submit() {
-			if (!this.code.trim() || !this.password || !this.confirm) {
-				return uni.showToast({ title: '请完整填写验证信息', icon: 'none' })
+			if (this.submitting) return
+			if (!/^\d{6}$/.test(String(this.password || ''))) {
+				return uni.showToast({ title: '支付密码必须为6位数字', icon: 'none' })
 			}
-			if (this.password !== this.confirm) return uni.showToast({ title: '两次密码不一致', icon: 'none' })
+			if (this.password !== this.confirm) {
+				return uni.showToast({ title: '两次输入的支付密码不一致', icon: 'none' })
+			}
+			if (this.smsVerify && !this.code.trim()) {
+				return uni.showToast({ title: '请输入验证码', icon: 'none' })
+			}
+			this.submitting = true
 			try {
-				await setPayPassword({ code: this.code, password: this.password })
-				uni.showToast({ title: '支付密码已设置', icon: 'success' })
-				setTimeout(() => uni.navigateBack(), 600)
+				await setPayPwd({
+					password: this.password,
+					confirm_password: this.confirm,
+					code: this.smsVerify ? this.code.trim() : ''
+				})
+				// 本地也记一份，收银台 mock 校验用同一个密码
+				uni.setStorageSync('gold_pay_pwd', this.password)
+				uni.showToast({ title: '支付密码设置成功', icon: 'success' })
+				setTimeout(() => uni.navigateBack(), 800)
 			} catch (error) {
-				uni.showToast({ title: error.message, icon: 'none' })
+				uni.showToast({ title: (error && error.message) || '设置失败，请重试', icon: 'none' })
+			} finally {
+				this.submitting = false
 			}
 		}
 	}
