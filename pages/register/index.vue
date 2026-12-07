@@ -11,7 +11,7 @@
 
 		<view class="body">
 			<text class="title">创建上金所有金店账户</text>
-			<text class="desc">短信验证码服务安全校验接入后开放注册，当前不会发送或提交资料。</text>
+			<text class="desc">输入手机号后先填图形验证码，再获取短信验证码完成注册。</text>
 
 			<view class="form">
 				<view class="row">
@@ -24,6 +24,21 @@
 						placeholder="请输入手机号"
 						placeholder-class="row__ph"
 					/>
+				</view>
+
+				<view class="row">
+					<text class="row__label">图形码</text>
+					<input
+						class="row__input"
+						v-model="captcha"
+						maxlength="4"
+						placeholder="请输入图形验证码"
+						placeholder-class="row__ph"
+					/>
+					<view class="row__captcha" @click="refreshCaptcha">
+						<image v-if="captchaUrl" class="row__captcha-img" :src="captchaUrl" mode="aspectFit" />
+						<text v-else class="row__captcha-text">{{ captchaCode }}</text>
+					</view>
 				</view>
 
 				<view class="row">
@@ -73,7 +88,8 @@
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { register } from '@/api/auth.js'
+import { register, sendRegisterSms, verifyCode, captchaImageUrl } from '@/api/auth.js'
+import { USE_MOCK } from '@/api/config.js'
 
 export default {
 	components: { navBar },
@@ -81,6 +97,14 @@ export default {
 		return {
 			inviteCode: '',
 			phone: '',
+			captcha: '',
+			captchaKey: '',
+			captchaUrl: '',
+			captchaAt: 0,
+			captchaTimer: null,
+			captchaCode: '',
+			captchaLoading: false,
+			realMode: !USE_MOCK,
 			code: '',
 			password: '',
 			agreed: false,
@@ -93,9 +117,11 @@ export default {
 	onLoad(options) {
 		const raw = (options && (options.invite_code || options.inviteCode || options.scene)) || ''
 		this.inviteCode = this.decodeCode(raw)
+		this.initCaptcha()
 	},
 	onUnload() {
 		if (this.timer) clearInterval(this.timer)
+		this.stopCaptchaTimer()
 	},
 	methods: {
 		// 扫码进入时可能是 invite_code=xxx、scene=xxx，或被 URL 编码过
@@ -107,14 +133,93 @@ export default {
 			} catch (e) {}
 			return code.replace(/\s+/g, '').toUpperCase().slice(0, 32)
 		},
-		sendCode() {
+		async initCaptcha() {
+			this.captcha = ''
+			if (!this.realMode) {
+				this.fakeCaptcha()
+				return
+			}
+			this.captchaLoading = true
+			try {
+				const res = await verifyCode()
+				this.captchaKey = (res && res.key) || ''
+				this.captchaUrl = captchaImageUrl(this.captchaKey)
+				if (!this.captchaKey) throw new Error('验证码 key 为空')
+				this.captchaAt = Date.now()
+				this.startCaptchaTimer()
+			} catch (e) {
+				this.captchaUrl = ''
+				this.toast(e.message || '验证码加载失败')
+			} finally {
+				this.captchaLoading = false
+			}
+		},
+		refreshCaptcha() {
+			this.captcha = ''
+			if (!this.realMode) {
+				this.fakeCaptcha()
+				return
+			}
+			// 每次都重新取 key：key 只有 5 分钟有效期，复用会导致图形码对不上
+			this.initCaptcha()
+		},
+		startCaptchaTimer() {
+			this.stopCaptchaTimer()
+			this.captchaTimer = setTimeout(() => {
+				this.initCaptcha()
+			}, 5 * 60 * 1000)
+		},
+		stopCaptchaTimer() {
+			if (this.captchaTimer) {
+				clearTimeout(this.captchaTimer)
+				this.captchaTimer = null
+			}
+		},
+		captchaExpired() {
+			return !!this.captchaAt && Date.now() - this.captchaAt > 5 * 60 * 1000
+		},
+		fakeCaptcha() {
+			const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+			let code = ''
+			for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)]
+			this.captchaCode = code
+			this.captchaUrl = ''
+		},
+		async sendCode() {
 			if (this.counting) return
 			if (!/^1\d{10}$/.test(this.phone)) {
 				this.toast('请输入正确的手机号')
 				return
 			}
-			// 短信服务未开通，先给出提示，接入后在这里调用发送接口
-			this.toast('短信服务暂未开通')
+			if (!this.realMode) {
+				this.toast('测试环境验证码 123456')
+				this.startCountdown()
+				return
+			}
+			if (!this.captcha.trim()) {
+				this.toast('请先输入图形验证码')
+				return
+			}
+			if (!this.captchaKey || this.captchaExpired()) {
+				this.toast('图形验证码已过期，请重新输入')
+				this.initCaptcha()
+				return
+			}
+			try {
+				await sendRegisterSms({
+					phone: this.phone,
+					type: 'register',
+					key: this.captchaKey,
+					captcha: this.captcha.trim()
+				})
+				uni.showToast({ title: '验证码已发送', icon: 'none' })
+				this.startCountdown()
+			} catch (e) {
+				this.toast((e && e.message) || '发送失败，请重试')
+				this.initCaptcha()
+			}
+		},
+		startCountdown() {
 			this.counting = true
 			this.countdown = 60
 			this.timer = setInterval(() => {
@@ -265,6 +370,29 @@ export default {
 		&.is-disabled {
 			color: #BDB6A8;
 		}
+	}
+
+	&__captcha {
+		flex: 0 0 190rpx;
+		height: 62rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		background: #F7F4EC;
+		border-radius: 8rpx;
+		overflow: hidden;
+	}
+
+	&__captcha-img {
+		width: 182rpx;
+		height: 58rpx;
+	}
+
+	&__captcha-text {
+		font-size: 28rpx;
+		font-weight: 600;
+		letter-spacing: 4rpx;
+		color: #6B5A38;
 	}
 
 	&__code {

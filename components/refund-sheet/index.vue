@@ -68,7 +68,7 @@
 
 <script>
 import { previewGoldCancel, cancelGoldOrder } from '@/api/gold-order.js'
-import { isMarketOpen } from '@/utils/market.js'
+import { isMarketAllowed } from '@/utils/market.js'
 
 export default {
 	name: 'refund-sheet',
@@ -121,7 +121,7 @@ export default {
 			this.agree = false
 			this.submitting = false
 			this.coolingLeft = 0
-			this.marketClosed = !isMarketOpen()
+			this.marketClosed = !isMarketAllowed()
 			if (!this.orderNo) {
 				this.close()
 				return

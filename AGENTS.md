@@ -33,12 +33,14 @@
 ### 4. 开发纪律
 
 - 动手前先读 `docs/SPEC.md`、`docs/需求确认单.md` 及相关页面与现有代码。
+- **只做用户明确要求的改动**：不得擅自删除现有功能/入口/选项、调整交互与文案、改动未被要求的页面、组件或工具链。判断某处"看起来该改"时，先说明原因与方案并征得同意，再动手；用户没点头的一律不动。
 - 未经确认不得大规模重构；一次只处理明确指定的页面或组件。
-- 改完跑 `npm run check`：编译（模板多根节点 / SCSS 语法 / 脚本语法）+ 路由·静态资源·UTF-8·样式类覆盖 + 单测。它抓不到的问题才靠截图。
-- 截图与页面状态用 `node tools/shot.mjs --route /pages/xxx/index [--seed logged|guest] [--click .sel] [--assert ".sel|color|rgb(…)"] [--bbox .sel] [--text .sel] [--eval "<js>"] [--net]`；命令会打印图片 sha，同一页面两次 sha 相同 = 改动没生效（HBuilderX 有缓存）。要看页面数据/尺寸/接口就用 `--eval/--bbox/--text/--net`，不要再往 `.scratch/` 里新建一次性 Playwright 脚本。
+- 改完跑 `npm run check`（编译 + 路由·静态资源·UTF-8·样式类 + 单测）；只动模板/脚本的小改可先跑 `npm run check:fast`（仅编译校验），交付前仍跑全量。
+- 小程序构建用 `npm run mp`：`--clean` 全量重编、`--wait pages/xxx/index.js` 等指定产物、`--status/--tail/--stop`。它自己等「编译成功」并打印产物时间；不要再直接 `cli.exe launch mp-weixin` 再 sleep/等到超时。`--clean` 报 EPERM 时先关微信开发者工具里的该项目。
+- 截图与页面状态用 `node tools/shot.mjs --route /pages/xxx/index [--seed logged|guest] [--click .sel] [--assert ".sel|color|rgb(…)"] [--bbox .sel] [--text .sel] [--eval "<js>"] [--net]`；命令会打印图片 sha，同一页面两次 sha 相同 = 改动没生效（HBuilderX 有缓存）。要看页面数据/尺寸/接口就用 `--eval/--bbox/--text/--net`，不要再往 `.scratch/` 里新建一次性 Playwright 脚本。`--stub-file "<glob>=<json>"` 里的 json 就是接口 `data`，工具会自动包成 `{status,msg,data}`，不要自己再包一层。
 - 尺寸只从 `images/页面/微信图片_*_772.png`（621px = 750rpx）量；缩放未知的截图只用来判断"像不像"。
 - 读文件用 read/grep 工具：本机 PowerShell 5.1 会把 UTF-8 读成 GBK（`Get-Content` 乱码、`ConvertFrom-Json` 读 `pages.json` 直接报错）；必须用 PS 时加 `-Encoding utf8`。写源码用 edit/write 工具，它们本身就是 UTF-8。
-- 发现问题先分析原因再改；未实际做截图对比，不得声称已验证视觉相似度。
+- 发现问题先分析原因再改；截图只在用户明确要求时做（见全局规则），其余验证用 `--bbox/--text/--net` 的数值结果；未实际对比不得声称已验证视觉相似度。
 
 ### 5. 验收
 

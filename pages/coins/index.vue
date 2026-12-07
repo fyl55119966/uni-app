@@ -126,7 +126,7 @@ import coinChart from '@/components/coin-chart/index.vue'
 import { getCoin, getGoldPrice, getGoldTrend, coinQuote } from '@/api/coins.js'
 import { buildChartData, emptyChart } from '@/utils/gold-chart.js'
 import { requireLogin, canBuyNow } from '@/utils/guard.js'
-import { MOCK_MARKET_OPEN } from '@/api/config.js'
+import { isMarketAllowed, isMarketCheckSkipped } from '@/utils/market.js'
 
 export default {
 	components: { pageFooter, coinChart },
@@ -176,8 +176,11 @@ export default {
 		isToday() {
 			return this.periodKey === 'today'
 		},
+		skipMarket() {
+			return isMarketCheckSkipped()
+		},
 		isTrading() {
-			if (MOCK_MARKET_OPEN) return true
+			if (this.skipMarket) return true
 			if (!this.gold || typeof this.gold.isTrading !== 'boolean') return true
 			return this.gold.isTrading
 		},
@@ -282,7 +285,7 @@ export default {
 				if (delta !== 0) this.flashArrow(delta > 0)
 			}
 			// 今日走势 10 秒刷新一次，多日区间 60 秒一次（休市则完全不刷新）
-			if (gold && gold.isTrading === false && !MOCK_MARKET_OPEN) {
+			if (gold && gold.isTrading === false && !this.skipMarket) {
 				this.stopTrendTimer()
 			} else if (this.trendTs && Date.now() - this.trendTs > this.trendTtl()) {
 				this.loadTrend(true)
@@ -349,7 +352,7 @@ export default {
 				this.stopPolling()
 				return
 			}
-			if (this.gold && this.gold.isTrading === false && !MOCK_MARKET_OPEN) {
+			if (this.gold && this.gold.isTrading === false && !this.skipMarket) {
 				this.stopPolling()
 				return
 			}
@@ -358,7 +361,7 @@ export default {
 				const gold = await getGoldPrice()
 				this._failCount = 0
 				this.applyGold(gold)
-				if (gold.isTrading === false && !MOCK_MARKET_OPEN) this.stopPolling()
+				if (gold.isTrading === false && !this.skipMarket) this.stopPolling()
 			} catch (e) {
 				this._failCount = (this._failCount || 0) + 1
 				console.warn('[coins] 行情轮询失败', this._failCount, e && (e.message || e.errMsg || e))
@@ -414,7 +417,7 @@ export default {
 		startTrendTimer() {
 			this.stopTrendTimer()
 			// 休市时走势不再刷新（首屏那次仍由 load() 负责）
-			if (this.gold && this.gold.isTrading === false && !MOCK_MARKET_OPEN) return
+			if (this.gold && this.gold.isTrading === false && !this.skipMarket) return
 			this._trendTimer = setInterval(() => {
 				if (this.loading) return
 				if (this.gold && this.gold.isTrading === false) return
@@ -462,7 +465,7 @@ export default {
 		buy() {
 			if (!requireLogin('/pages/coins/index')) return
 			const gold = this.gold
-			const trading = MOCK_MARKET_OPEN ? true : (gold && typeof gold.isTrading === 'boolean' ? gold.isTrading : canBuyNow())
+			const trading = this.skipMarket ? true : (gold && typeof gold.isTrading === 'boolean' ? gold.isTrading : isMarketAllowed())
 			if (!trading) {
 				this.showClosed = true
 				return

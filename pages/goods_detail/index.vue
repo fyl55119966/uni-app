@@ -128,7 +128,7 @@ import { getBar, getCoin } from '@/api/coins.js'
 import { getProduct, getProductMock } from '@/api/shop.js'
 import { confirmGoldOrder } from '@/api/gold-order.js'
 import { setQuote } from '@/utils/quote-store.js'
-import { requireLogin } from '@/utils/guard.js'
+import { requireLogin, canBuyNow } from '@/utils/guard.js'
 
 export default {
 	components: { navBar },
@@ -297,7 +297,10 @@ export default {
 		},
 		async buy() {
 			if (!requireLogin(`/pages/goods_detail/index?type=${this.type}&id=${this.id}&gram=${this.gram}`)) return
-			// 交易时段校验暂时关闭（后端未就绪）；需要恢复时从 utils/guard 引入 canBuyNow 并在此处拦截
+			if (!canBuyNow()) {
+				uni.showToast({ title: '现在休市中', icon: 'none' })
+				return
+			}
 			const url = `/pages/order_confirm/index?type=${this.type}&id=${this.detail.id}&gram=${this.gram}`
 
 			// 饰品下单前先走后端试算（POST /gold/order/confirm），金额以服务端为准

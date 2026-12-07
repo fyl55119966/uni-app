@@ -37,7 +37,7 @@
 			</view>
 			<text v-if="mode === 'register'" class="field__hint">6-16位密码，应包含字母、数字</text>
 
-			<view v-if="mode === 'login'" class="field">
+			<view class="field">
 				<input v-model="captcha" class="field__input" maxlength="4" placeholder="请输入图形验证码"
 					placeholder-class="field__ph" />
 				<view class="captcha" @click="refreshCaptcha">
@@ -50,7 +50,7 @@
 				</view>
 			</view>
 
-			<view v-else class="field">
+			<view v-if="mode === 'register'" class="field">
 				<input v-model="smsCode" class="field__input" type="number" maxlength="6" placeholder="请输入验证码"
 					placeholder-class="field__ph" />
 				<text class="field__link" :class="{ 'is-disabled': countdown > 0 }" @click="sendSms">
@@ -104,7 +104,7 @@
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { login, register, wechatLogin as wechatApi, verifyCode, captchaImageUrl, loginResultToUser } from '@/api/auth.js'
+import { login, register, wechatLogin as wechatApi, verifyCode, captchaImageUrl, loginResultToUser, sendRegisterSms } from '@/api/auth.js'
 import { setSession } from '@/utils/token.js'
 import { USE_MOCK } from '@/api/config.js'
 
@@ -122,6 +122,8 @@ export default {
 			captchaCode: '',
 			captchaKey: '',
 			captchaUrl: '',
+			captchaAt: 0,
+			captchaTimer: null,
 			captchaLoading: false,
 			realMode: !USE_MOCK,
 			agreed: false,
@@ -150,6 +152,7 @@ export default {
 	},
 	onUnload() {
 		if (this.timer) clearInterval(this.timer)
+		this.stopCaptchaTimer()
 	},
 	methods: {
 		switchMode(mode) {
@@ -171,6 +174,8 @@ export default {
 				this.captchaKey = (res && res.key) || ''
 				this.captchaUrl = captchaImageUrl(this.captchaKey)
 				if (!this.captchaKey) throw new Error('验证码 key 为空')
+				this.captchaAt = Date.now()
+				this.startCaptchaTimer()
 			} catch (e) {
 				this.captchaUrl = ''
 				uni.showToast({ title: e.message || '验证码加载失败', icon: 'none' })
@@ -184,12 +189,24 @@ export default {
 				this.fakeCaptcha()
 				return
 			}
-			// key 不变，只追加时间戳破缓存；key 丢失或过期时重新取
-			if (!this.captchaKey) {
+			// 每次都重新取 key：key 只有 5 分钟有效期，复用会导致图形码对不上
+			this.initCaptcha()
+		},
+		// key 与图形码 5 分钟过期：到点自动换新图，避免用户填了旧码
+		startCaptchaTimer() {
+			this.stopCaptchaTimer()
+			this.captchaTimer = setTimeout(() => {
 				this.initCaptcha()
-				return
+			}, 5 * 60 * 1000)
+		},
+		stopCaptchaTimer() {
+			if (this.captchaTimer) {
+				clearTimeout(this.captchaTimer)
+				this.captchaTimer = null
 			}
-			this.captchaUrl = captchaImageUrl(this.captchaKey)
+		},
+		captchaExpired() {
+			return !!this.captchaAt && Date.now() - this.captchaAt > 5 * 60 * 1000
 		},
 		fakeCaptcha() {
 			const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -198,13 +215,41 @@ export default {
 			this.captchaCode = code
 			this.captchaUrl = ''
 		},
-		sendSms() {
+		async sendSms() {
 			if (this.countdown > 0) return
 			if (!/^1\d{10}$/.test(this.phone)) {
 				uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
 				return
 			}
-			uni.showToast({ title: '测试环境验证码 123456', icon: 'none' })
+			if (!this.captcha.trim()) {
+				uni.showToast({ title: '请先输入图形验证码', icon: 'none' })
+				return
+			}
+			if (!this.realMode) {
+				uni.showToast({ title: '测试环境验证码 123456', icon: 'none' })
+				this.startCountdown()
+				return
+			}
+			if (!this.captchaKey || this.captchaExpired()) {
+				uni.showToast({ title: '图形验证码已过期，请重新输入', icon: 'none' })
+				this.refreshCaptcha()
+				return
+			}
+			try {
+				await sendRegisterSms({
+					phone: this.phone,
+					type: 'register',
+					key: this.captchaKey,
+					captcha: this.captcha.trim()
+				})
+				uni.showToast({ title: '验证码已发送', icon: 'none' })
+				this.startCountdown()
+			} catch (e) {
+				uni.showToast({ title: (e && e.message) || '发送失败，请重试', icon: 'none' })
+				this.refreshCaptcha()
+			}
+		},
+		startCountdown() {
 			this.countdown = 60
 			this.timer = setInterval(() => {
 				this.countdown--

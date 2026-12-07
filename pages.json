@@ -131,6 +131,15 @@
 			}
 		},
 		{
+			"path": "pages/recycle/detail/index",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#F6F5F2",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
 			"path": "pages/security/reset/index",
 			"style": {
 				"navigationStyle": "custom",

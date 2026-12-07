@@ -5,7 +5,9 @@
     "test": "node --test --test-isolation=none tests/price.test.js tests/auth.test.js tests/settle.test.js tests/orderState.test.js tests/recycle.test.js tests/withdraw.test.js tests/goldChart.test.js",
     "check": "node tools/compile-check.mjs && node tools/check.mjs && node --test --test-isolation=none tests/price.test.js tests/auth.test.js tests/settle.test.js tests/orderState.test.js tests/recycle.test.js tests/withdraw.test.js tests/goldChart.test.js",
     "dev": "node tools/dev.mjs",
-    "shot": "node tools/shot.mjs"
+    "shot": "node tools/shot.mjs",
+    "check:fast": "node tools/compile-check.mjs",
+    "mp": "node tools/mp.mjs"
   },
   "devDependencies": {
     "sass": "^1.77.8",

@@ -2,7 +2,8 @@ import { getUser, setSession } from '../utils/token.js'
 import { MOCK_RECHARGE } from './config.js'
 
 const TX_KEY = 'gold_transactions'
-const SEEDED = 'gold_transactions_seeded'
+// 种子数据改过就要换 key，否则老浏览器里已种下的旧流水不会更新
+const SEEDED = 'gold_transactions_seeded_v2'
 
 const SEED = [
 	{
@@ -14,6 +15,16 @@ const SEED = [
 		status: 'success',
 		method: '奖励',
 		createdAt: '2026-11-07T13:01:46+08:00'
+	},
+	{
+		id: 'tx-seed-2',
+		type: 'recharge',
+		title: '测试充值（mock 初始余额）',
+		amount: 1000000,
+		direction: 'in',
+		status: 'success',
+		method: '转账',
+		createdAt: '2026-11-07T13:02:46+08:00'
 	}
 ]
 

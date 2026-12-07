@@ -6,7 +6,8 @@ const USER = {
 	name: '用户3002',
 	member: 'M2611073017816310',
 	avatar: '/static/images/gold/avatar.png',
-	balance: 5.0,
+	// 展示用余额实际取 api/wallet.js 的流水合计，这里只是兜底常量
+	balance: 1000000,
 	fans: 0,
 	subsidy: 1000.0,
 	subsidyStatus: '待领取'

@@ -1,5 +1,5 @@
 import { getToken, getUser } from './token.js'
-import { isTradingNow } from './price.js'
+import { isMarketAllowed } from './market.js'
 
 export function isLoggedIn() {
 	return Boolean(getToken())
@@ -19,6 +19,5 @@ export function hasRealname() {
 }
 
 export function canBuyNow(now = new Date()) {
-	if (uni.getStorageSync('gold_force_trading')) return true
-	return isTradingNow(now)
+	return isMarketAllowed(now)
 }

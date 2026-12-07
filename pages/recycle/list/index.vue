@@ -12,26 +12,26 @@
 
 		<view class="tabs">
 			<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
-				@click="active = tab.key">{{ tab.label }}</view>
+				@click="switchTab(tab.key)">{{ tab.label }}</view>
 		</view>
 
 		<view class="list">
-			<view v-for="item in filtered" :key="item.recycleNo" class="card">
+			<view v-for="item in list" :key="item.orderId" class="card">
 				<view class="card__head">
-					<text class="card__no">{{ item.recycleNo }}</text>
-					<text class="card__status" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
+					<text class="card__no">{{ item.orderId }}</text>
+					<text class="card__status" :class="'is-' + item.status">{{ item.statusText || statusText(item.status) }}</text>
 				</view>
 
 				<view class="card__main">
-					<image class="card__img" :src="item.image" mode="aspectFill" />
+					<image class="card__img" :src="item.productImage" mode="aspectFill" />
 					<view class="card__body">
-						<text class="card__title">{{ item.title }}</text>
-						<text class="card__spec">{{ item.gram }}g × {{ item.quantity }} 件 · {{ item.grade }}</text>
-						<text class="card__price">回收价 ¥{{ money(item.price) }}/g</text>
+						<text class="card__title">{{ item.productName || '投资金条' }}</text>
+						<text class="card__spec">{{ item.declareWeight }}g × {{ item.num }} 件 · 99.99%</text>
+						<text class="card__price">回收价 ¥{{ money(item.recyclePrice) }}/g</text>
 					</view>
 					<view class="card__sum">
-						<text class="card__total">¥{{ money(item.total) }}</text>
-						<text class="card__deposit">保证金 ¥{{ money(item.deposit) }}</text>
+						<text class="card__total">¥{{ money(item.settleTotal) }}</text>
+						<text class="card__deposit">保证金 ¥{{ money(item.depositAmount) }}</text>
 					</view>
 				</view>
 
@@ -42,85 +42,138 @@
 					</view>
 				</view>
 
+				<recycle-deliver-sheet :show="deliverShow" :order-no="deliverNo" @close="deliverShow = false" @success="onDelivered" />
+
 				<view class="card__actions">
-					<text class="card__link" @click="openContract(item)">查看合同</text>
-					<text class="card__link" @click="detail(item)">查看详情</text>
+					<view v-if="item.canCancel === 1" class="card__btn card__btn--refund" @click.stop="refund(item)">退订</view>
+					<view v-if="item.status === 10" class="card__btn card__btn--primary" @click.stop="openDeliver(item)">填写物流</view>
+					<view class="card__btn" @click.stop="openContract(item)">查看合同</view>
+					<view class="card__btn" @click.stop="detail(item)">查看详情</view>
 				</view>
 
-				<text v-if="item.status === 'breach'" class="card__error">违约扣款：{{ item.breachReason || '成色不足，按实测差额扣除保证金' }}</text>
+				<text v-if="item.status === 85" class="card__error">{{ item.finalAmountText || '违约扣款：按实测差额扣除保证金' }}</text>
 			</view>
 		</view>
 
-		<view v-if="!filtered.length" class="empty">
-			<text class="empty__text">没有更多了</text>
+		<view v-if="loading" class="empty">
+			<text class="empty__text">加载中…</text>
 		</view>
 
+		<view v-else-if="!list.length" class="empty">
+			<text class="empty__text">暂无回收订单</text>
+		</view>
+
+		<recycle-refund-sheet :show="refundShow" :order-no="refundNo" @close="refundShow = false" @success="onRefunded" />
 	</view>
 </template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { getRecycles } from '@/api/recycle.js'
+import recycleDeliverSheet from '@/components/recycle-deliver-sheet/index.vue'
+import recycleRefundSheet from '@/components/recycle-refund-sheet/index.vue'
+import { listRecycles, RECYCLE_TABS } from '@/api/recycle.js'
 import { getCoin } from '@/api/coins.js'
 
 export default {
-	components: { navBar },
+	components: { navBar, recycleRefundSheet, recycleDeliverSheet },
 	data() {
 		return {
 			active: 'all',
 			list: [],
+			refundShow: false,
+			deliverShow: false,
+			deliverNo: '',
+			refundNo: '',
 			price: '861.42',
-			tabs: [
-				{ key: 'all', label: '全部' },
-				{ key: 'pending_ship', label: '待交货' },
-				{ key: 'inspecting', label: '待验收' },
-				{ key: 'done', label: '交货完成' },
-				{ key: 'closed', label: '已关闭' },
-				{ key: 'breach', label: '已违约' }
-			],
-			nodes: ['提交', '寄出', '验收', '完成']
-		}
-	},
-	computed: {
-		filtered() {
-			if (this.active === 'all') return this.list
-			return this.list.filter((item) => item.status === this.active)
+			tabs: RECYCLE_TABS,
+			nodes: ['提交', '寄出', '验收', '完成'],
+			page: 1,
+			limit: 10,
+			count: 0,
+			loading: false,
+			hasMore: true
 		}
 	},
 	onShow() {
-		this.load()
+		this.load(true)
+	},
+	onReachBottom() {
+		this.load(false)
 	},
 	methods: {
-		async load() {
-			const coin = await getCoin().catch(() => null)
-			if (coin) this.price = Number(coin.price).toFixed(2)
-			this.list = (await getRecycles()) || []
+		async load(reset = true) {
+			if (this.loading) return
+			if (!reset && !this.hasMore) return
+			if (reset) {
+				this.page = 1
+				this.list = []
+			}
+			this.loading = true
+			try {
+				const coin = await getCoin().catch(() => null)
+				if (coin && coin.price) this.price = Number(coin.price).toFixed(2)
+				const res = await listRecycles({ tab: this.active, page: this.page, limit: this.limit })
+				const rows = res.list || []
+				this.list = reset ? rows : this.list.concat(rows)
+				this.count = res.count || this.list.length
+				this.hasMore = rows.length >= this.limit
+			} catch (error) {
+				uni.showToast({ title: (error && error.message) || '回收单加载失败', icon: 'none' })
+			} finally {
+				this.loading = false
+			}
+		},
+		switchTab(key) {
+			if (this.active === key) return
+			this.active = key
+			this.load(true)
 		},
 		statusText(status) {
 			return {
-				pending_ship: '待交货',
-				shipping: '运输中',
-				inspecting: '待验收',
-				done: '交货完成',
-				closed: '已关闭',
-				breach: '已违约'
+				10: '待交货',
+				20: '待验收',
+				30: '交货完成',
+				70: '已退订',
+				80: '已关闭',
+				85: '已违约',
+				99: '异常'
 			}[status] || '处理中'
 		},
 		stepIndex(status) {
-			return { pending_ship: 0, shipping: 1, inspecting: 2, done: 3, breach: 2, closed: 0 }[status] ?? 0
+			return { 10: 0, 20: 2, 30: 3, 70: 0, 80: 0, 85: 2, 99: 0 }[status] ?? 0
 		},
 		money(value) {
 			return Number(value || 0).toFixed(2)
 		},
+		openDeliver(item) {
+			if (!item.payTime) {
+				uni.showToast({ title: '请先缴纳保证金', icon: 'none' })
+				return
+			}
+			this.deliverNo = item.orderId
+			this.deliverShow = true
+		},
+		onDelivered() {
+			this.deliverShow = false
+			uni.showToast({ title: '物流已提交', icon: 'none' })
+			this.load(true)
+		},
+		refund(item) {
+			if (!item || !item.orderId) return
+			this.refundNo = item.orderId
+			this.refundShow = true
+		},
+
+		onRefunded() {
+			this.refundShow = false
+			uni.showToast({ title: '退订成功', icon: 'none' })
+			this.load(true)
+		},
 		openContract(item) {
-			uni.navigateTo({ url: '/pages/recycle/contract/index' })
+			uni.navigateTo({ url: '/pages/recycle/contract/index?orderNo=' + item.orderId })
 		},
 		detail(item) {
-			uni.showModal({
-				title: '回收单 ' + item.recycleNo,
-				content: `${this.statusText(item.status)}\n${item.gram}g × ${item.quantity} · ${item.grade}\n回收价 ¥${this.money(item.price)}/g\n结算 ¥${this.money(item.total)}\n保证金 ¥${this.money(item.deposit)}`,
-				showCancel: false
-			})
+			uni.navigateTo({ url: '/pages/recycle/detail/index?orderNo=' + item.orderId })
 		},
 		apply() {
 			uni.navigateTo({ url: '/pages/recycle/apply/index' })
@@ -357,4 +410,41 @@ export default {
 
 }
 
+
+.card__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	margin-top: 16rpx;
+}
+
+.card__btn {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 70rpx;
+	margin-left: 12rpx;
+	padding: 0 22rpx;
+	font-size: 26rpx;
+	font-weight: 600;
+	white-space: nowrap;
+	color: #352E24;
+	background: #FFF9EF;
+	border: 1rpx solid #EFE9D2;
+	border-radius: 14rpx;
+}
+
+.card__btn--primary {
+	color: #FFFFFF;
+	background: linear-gradient(135deg, #E8C06A, #D8A840);
+	border-color: transparent;
+}
+
+.card__btn--refund {
+	color: #A47722;
+	background: #FFFFFF;
+	border: 1rpx solid #EFE8D7;
+}
 </style>

@@ -8,7 +8,8 @@ export const BASE_URL = 'http://pai1.zxyj18.xyz/api'
 export const H5_BASE = 'https://pay.shangjinhuangjin.com'
 export const TOKEN_KEY = 'gold_token'
 export const USER_KEY = 'gold_user'
-// 仅测试用：为 true 时忽略后端 is_trading，允许在休市时段走下单流程
-export const MOCK_MARKET_OPEN = true
+// 休市校验总开关（仅测试/开发环境生效；正式版一律强制校验）
+// false = 按交易时段校验；true = 全局跳过休市校验（前后端休市提示都不再拦截）
+export const SKIP_MARKET_CHECK = false
 
 export const SHARE_INVITE_IMAGE = '/static/images/gold/share-invite.png'

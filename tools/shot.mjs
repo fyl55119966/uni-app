@@ -7,6 +7,8 @@
 // 选项：--route 页面路径（#/ 后的部分）  --out 输出文件  --seed logged|guest|none（默认 logged）
 //       --click 选择器（可重复）  --assert "选择器|属性|期望值"（可重复）  --width 视口宽（默认 375）  --full 整页
 //       --wait 加载后额外等待毫秒（默认 1200）  --net 打印 /api/ 请求与状态
+//       --offline 把所有 /api/ 请求打回 500（页面走本地回退，不触发登录跳转），用于离线截 UI
+//       --stub-file "<url glob>=<json 文件>" 把文件内容当作该接口的 data 返回（可重复），用于按真实结构截 UI
 //       --bbox 选择器（可重复）打印位置/尺寸/字号/颜色  --text 选择器（可重复）打印文本
 //       --eval 在页面里执行的 JS（可重复）打印返回值 JSON；写 `@脚本.js` 则从文件读取（绕开 PowerShell 引号）
 // 查页面状态优先用 --eval/--bbox/--text，不要再往 .scratch 里新建一次性脚本。
@@ -45,7 +47,8 @@ const opt = {
 	width: 375,
 	wait: 1200,
 	full: false,
-	net: false
+	net: false,
+	stubs: []
 }
 for (let i = 0; i < argv.length; i++) {
 	const a = argv[i]
@@ -61,6 +64,8 @@ for (let i = 0; i < argv.length; i++) {
 	else if (a === '--wait') opt.wait = Number(argv[++i])
 	else if (a === '--full') opt.full = true
 	else if (a === '--net') opt.net = true
+	else if (a === '--offline') opt.offline = true
+	else if (a === '--stub-file') opt.stubs.push(argv[++i])
 	else if (a === '--help' || a === '-h') {
 		console.log('用法见文件头部注释')
 		process.exit(0)
@@ -92,17 +97,42 @@ if (opt.net) {
 	})
 }
 
+for (const item of opt.stubs) {
+	const idx = item.indexOf('=')
+	const pattern = item.slice(0, idx).trim()
+	const file = item.slice(idx + 1).trim()
+	const payload = JSON.parse(await readFile(file, 'utf8'))
+	await page.route(pattern, (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ status: 200, msg: 'ok', data: payload })
+		})
+	)
+}
+
+if (opt.offline) {
+	await page.route('**/api/**', (route) =>
+		route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ status: 500, msg: 'offline' }) })
+	)
+}
+
 await page.goto(base + '/', { waitUntil: 'networkidle' })
 await page.evaluate((seed) => {
 	localStorage.clear()
 	if (seed === 'logged' || seed === 'guest') {
-		localStorage.setItem('gold_token', seed === 'logged' ? 'mock-shot' : '')
+		// uni-app H5 的 getStorageSync 读的是带 {type,data} 包装的值，裸字符串会被当成空
+		const token = seed === 'logged' ? 'mock-shot' : ''
+		localStorage.setItem('gold_token', JSON.stringify({ type: 'string', data: token }))
 		localStorage.setItem('gold_user', JSON.stringify({
-			token: seed === 'logged' ? 'mock-shot' : '',
-			phone: '13800000000',
-			nickname: '用户3002',
-			memberNo: 'M2611073017816310',
-			avatar: '/static/images/gold/avatar.png'
+			type: 'object',
+			data: {
+				token,
+				phone: '13800000000',
+				nickname: '用户3002',
+				memberNo: 'M2611073017816310',
+				avatar: '/static/images/gold/avatar.png'
+			}
 		}))
 	}
 	if (seed === 'guest') localStorage.removeItem('gold_token')

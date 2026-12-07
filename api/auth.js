@@ -1,5 +1,5 @@
 import { BASE_URL, USE_MOCK } from './config.js'
-import { withMock, joinUrl, ApiError } from './request.js'
+import { withMock, joinUrl, ApiError, request } from './request.js'
 import { clearSession } from '../utils/token.js'
 
 const wait = (ms = 320) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -87,13 +87,8 @@ export function register(payload = {}) {
 // 发送注册短信验证码：POST /api/register/verify
 // 需要图形验证码（captcha + key）或滑块（captchaType + captchaVerification）
 // 后端短信服务开通后可直接启用
-export function sendRegisterSms(payload = {}) {
-	const data = {
-		phone: payload.phone || '',
-		type: payload.type || 'register',
-		key: payload.key || '',
-		captcha: payload.captcha || ''
-	}
+export function sendRegisterSms({ phone, type = 'register', key, captcha }) {
+	const data = { phone, type, key, captcha }
 	return withMock(
 		async () => {
 			await wait(120)
