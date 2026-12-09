@@ -23,8 +23,13 @@
 			</view>
 		</view>
 
-		<view class="hero" @touchstart="onTouchStart" @touchend="onTouchEnd">
-			<image :key="activeGram" class="hero__img" :src="specImage(activeGram)" mode="aspectFill" @load="onHeroLoad" />
+		<view class="hero-wrap">
+			<swiper class="hero" :current="heroIndex" :autoplay="false" :circular="true" :duration="240"
+				@change="onHeroChange">
+				<swiper-item v-for="gram in coin.specs" :key="gram" class="hero__item">
+					<image class="hero__img" :src="specImage(gram)" mode="aspectFill" @load="onHeroLoad" />
+				</swiper-item>
+			</swiper>
 			<view class="hero__rule" @click="openRule">规则说明</view>
 		</view>
 
@@ -64,7 +69,7 @@
 			</view>
 		</view>
 		<view class="chart-wrap">
-			<coin-chart :collapsed="chart.xLabels.length === 0" :points="chart.points" :x-labels="chart.xLabels"
+			<coin-chart v-show="!overlayOpen" :collapsed="chart.xLabels.length === 0" :points="chart.points" :x-labels="chart.xLabels"
 				:height="500" :interactive="true" :time-labels="chart.pointTimes" :x-ratios="chart.ratios"
 				:label-ratios="chart.labelRatios" :label-points="chart.labelPointIndex"
 				:free-pointer="rangeDays() === 1" />
@@ -107,6 +112,21 @@
 			</view>
 		</view>
 
+
+		<view v-if="showRealnameTip" class="rn-mask">
+			<view class="rn">
+				<text class="rn__title">提示</text>
+				<view class="rn__text">
+					<text class="rn__text-line">系统检测到您尚未完成实名认证，</text>
+					<text class="rn__text-line">请先完成认证!</text>
+				</view>
+				<view class="rn__actions">
+					<view class="rn__btn rn__btn--ghost" @click="showRealnameTip = false">取消</view>
+					<view class="rn__btn rn__btn--primary" @click="goRealname">去实名</view>
+				</view>
+			</view>
+		</view>
+
 		<view v-if="showRule" class="rule-mask" @click="closeRule">
 			<view class="rule-dialog" @click.stop>
 				<text class="rule-dialog__title">金币订购规则</text>
@@ -127,6 +147,7 @@ import { getCoin, getGoldPrice, getGoldTrend, coinQuote } from '@/api/coins.js'
 import { buildChartData, emptyChart } from '@/utils/gold-chart.js'
 import { requireLogin, canBuyNow } from '@/utils/guard.js'
 import { isMarketAllowed, isMarketCheckSkipped } from '@/utils/market.js'
+import { getRealname, REALNAME_STATUS } from '@/api/realname.js'
 
 export default {
 	components: { pageFooter, coinChart },
@@ -139,6 +160,8 @@ export default {
 			loading: true,
 			showRule: false,
 			showClosed: false,
+			showRealnameTip: false,
+			realnameChecking: false,
 			detailReady: false,
 			gold: null,
 			flashing: false,
@@ -155,6 +178,14 @@ export default {
 		}
 	},
 	computed: {
+		overlayOpen() {
+			return this.showClosed || this.showRealnameTip || this.showRule
+		},
+		heroIndex() {
+			const list = (this.coin && this.coin.specs) || []
+			const i = list.map(Number).indexOf(Number(this.activeGram))
+			return i < 0 ? 0 : i
+		},
 		// 详情长图体积大（每张 ~1.2MB），等首图加载完再挂载，避免和首图抢带宽
 		detailList() {
 			return this.detailReady ? this.coin.detailImages : []
@@ -444,25 +475,12 @@ export default {
 		selectGram(gram) {
 			this.activeGram = gram
 		},
-		onTouchStart(e) {
-			const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0])
-			this._touchX = t ? t.clientX : 0
-		},
-		onTouchEnd(e) {
-			const t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0])
-			const start = this._touchX
-			this._touchX = 0
-			if (!t || !start) return
-			const dx = t.clientX - start
-			if (Math.abs(dx) < 40) return
+		onHeroChange(e) {
 			const list = this.coin.specs || []
-			const i = list.map(Number).indexOf(Number(this.activeGram))
-			if (i < 0) return
-			const next = dx < 0 ? i + 1 : i - 1
-			if (next < 0 || next >= list.length) return
-			this.activeGram = list[next]
+			const gram = list[e.detail.current]
+			if (gram !== undefined && Number(gram) !== Number(this.activeGram)) this.activeGram = gram
 		},
-		buy() {
+		async buy() {
 			if (!requireLogin('/pages/coins/index')) return
 			const gold = this.gold
 			const trading = this.skipMarket ? true : (gold && typeof gold.isTrading === 'boolean' ? gold.isTrading : isMarketAllowed())
@@ -470,7 +488,33 @@ export default {
 				this.showClosed = true
 				return
 			}
-			uni.navigateTo({ url: `/pages/goods_detail/index?type=bar&gram=${this.activeGram}` })
+			if (!(await this.ensureRealname())) return
+			uni.navigateTo({
+				url: '/pages/goods_detail/index?type=bar&gram=' + this.activeGram
+			})
+		},
+		// 实名校验：仅「已通过(1)」放行；其余弹出与参考图一致的提示弹窗
+		async ensureRealname() {
+			if (this.realnameChecking) return false
+			this.realnameChecking = true
+			try {
+				const info = await getRealname()
+				const status = Number(info && info.status)
+				if (status === REALNAME_STATUS.APPROVED) return true
+				this.showRealnameTip = true
+				return false
+			} catch (e) {
+				// 实名接口不可用（404/500/网络异常）时不阻断下单：仅记录日志，交给下单接口兜底校验。
+				// 只有接口明确返回“未提交/待审核/已驳回”时才拦截。
+				console.warn('[coins] 实名状态读取失败，放行进入订购抽屉：', e && (e.message || e))
+				return true
+			} finally {
+				this.realnameChecking = false
+			}
+		},
+		goRealname() {
+			this.showRealnameTip = false
+			uni.navigateTo({ url: '/pages/realname/index' })
 		}
 	}
 }
@@ -606,11 +650,19 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 	}
 }
 
+.hero-wrap {
+	position: relative;
+	margin: 20rpx 32rpx 0;
+}
+
 .hero {
 	position: relative;
 	height: 508rpx;
-	margin: 20rpx 32rpx 0;
 	overflow: hidden;
+
+	&__item {
+		overflow: hidden;
+	}
 
 	&__img {
 		display: block;
@@ -795,6 +847,78 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 	}
 }
 
+.rn-mask {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	z-index: 1000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.58);
+}
+
+.rn {
+	width: 558rpx;
+	padding: 38rpx 32rpx 26rpx;
+	background: #23221E;
+	border: 1rpx solid #50402D;
+	border-radius: 20rpx;
+	text-align: center;
+	box-sizing: border-box;
+
+	&__title {
+		display: block;
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #F2D8AB;
+		letter-spacing: 2rpx;
+	}
+
+	&__text {
+		margin-top: 30rpx;
+		font-size: 25rpx;
+		line-height: 44rpx;
+		color: #DCD4C4;
+
+		&-line {
+			display: block;
+		}
+	}
+
+	&__actions {
+		display: flex;
+		justify-content: space-between;
+		margin-top: 40rpx;
+		gap: 24rpx;
+	}
+
+	&__btn {
+		height: 76rpx;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 38rpx;
+		font-size: 26rpx;
+		font-weight: 600;
+		box-sizing: border-box;
+
+		&--ghost {
+			flex: 0 0 234rpx;
+			color: #EDE0C0;
+			border: 1rpx solid #7E7A66;
+		}
+
+		&--primary {
+			flex: 1 1 auto;
+			color: #2E1A08;
+			background: #D8A64F;
+		}
+	}
+}
+
 .rule-mask {
 	position: fixed;
 	left: 0;
@@ -942,6 +1066,7 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 	margin: 0 32rpx;
 }
 
+
 .section-title {
 	display: block;
 	margin: 24rpx 32rpx 0;
@@ -981,10 +1106,10 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 		align-items: center;
 		justify-content: center;
 		height: 108rpx;
-		background: linear-gradient(180deg, #FF7343 0%, #FF6B3D 100%);
+		background: linear-gradient(90deg, #FF8A4C 0%, #FF5A2E 100%);
 		border: 4rpx solid rgba(255, 255, 255, 0.92);
 		border-radius: 16rpx;
-		box-shadow: 0 8rpx 20rpx rgba(255, 107, 61, 0.25);
+		box-shadow: 0 8rpx 20rpx rgba(255, 90, 46, 0.28);
 		color: #fff;
 	}
 

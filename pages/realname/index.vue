@@ -4,8 +4,7 @@
 			hairline-color="#EFE6D3" />
 
 		<view class="tabs">
-			<view class="tabs__item" :class="{ 'is-on': tab === 'personal' }" @click="switchTab('personal')">个人认证</view>
-			<view class="tabs__item" :class="{ 'is-on': tab === 'company' }" @click="switchTab('company')">企业认证</view>
+			<view class="tabs__item is-on">个人认证</view>
 		</view>
 
 		<view v-if="status === STATUS.APPROVED" class="result">
@@ -15,27 +14,35 @@
 			<view class="btn btn--strong" @click="back">返回</view>
 		</view>
 
-		<view v-else-if="status === STATUS.REVIEWING" class="result">
-			<text class="result__icon is-loading">…</text>
-			<text class="result__title">审核中</text>
-			<text class="result__desc">资料已提交，请等待审核结果</text>
-			<view v-if="detail" class="result__card">
-				<view class="result__row">
-					<text class="result__label">真实姓名</text>
-					<text class="result__value">{{ detail.realName }}</text>
+		<view v-else-if="status === STATUS.REVIEWING" class="review-wrap">
+			<view class="steps">
+				<view v-for="(node, i) in steps" :key="node" class="steps__cell">
+					<view class="steps__dot is-on">{{ i + 1 }}</view>
+					<text class="steps__label is-on">{{ node }}</text>
+					<view v-if="i < steps.length - 1" class="steps__line" />
 				</view>
-				<view class="result__row">
-					<text class="result__label">身份证号</text>
-					<text class="result__value">{{ maskCard(detail.cardId) }}</text>
+			</view>
+			<view class="review">
+				<view class="review__icon">
+					<image class="review__ico" src="/static/icons/ic-clock.png" mode="aspectFit" />
 				</view>
+				<text class="review__title">资料已提交，等待审核</text>
+				<text class="review__desc">审核完成前不能进行订购、卖出、回收和提现等资金操作。请稍后返回本页查看审核状态。</text>
+				<view v-if="detail" class="review__rows">
+					<view class="review__row">
+						<text class="review__label">真实姓名</text>
+						<text class="review__value">{{ detail.realName }}</text>
+					</view>
+					<view class="review__row">
+						<text class="review__label">身份证号</text>
+						<text class="review__value">{{ maskCard(detail.cardId) }}</text>
+					</view>
+				</view>
+				<view class="btn btn--ghost" @click="back">返回设置</view>
 			</view>
 		</view>
 
 		<template v-else>
-			<view v-if="status === STATUS.REJECTED" class="reject">
-				<text class="reject__title">认证未通过</text>
-				<text class="reject__desc">{{ rejectReason || '请核对资料后重新提交' }}</text>
-			</view>
 			<!-- 个人认证 · 上传证件 -->
 			<template v-if="tab === 'personal' && step === 1">
 				<view class="steps">
@@ -44,6 +51,10 @@
 						<text class="steps__label" :class="{ 'is-on': step >= i + 1 }">{{ node }}</text>
 						<view v-if="i < steps.length - 1" class="steps__line" />
 					</view>
+				</view>
+
+				<view v-if="status === STATUS.REJECTED" class="reject">
+					<text class="reject__text">上次提交未通过审核：{{ rejectReason || '请核对资料后重新提交' }}</text>
 				</view>
 
 				<view class="head">
@@ -206,7 +217,15 @@ export default {
 			}
 		}
 	},
-	onLoad() {
+	onLoad(options) {
+		// 调试预览：/pages/realname/index?preview=step2|reviewing|approved|rejected
+		// 只在开发环境生效（生产构建时 NODE_ENV=production，这段被编译为 false），
+		// 不走接口、不落库；上线前也可整段删除
+		const preview = options && options.preview
+		if (process.env.NODE_ENV !== 'production' && preview) {
+			this.applyPreview(preview)
+			return
+		}
 		this.loadStatus()
 	},
 	methods: {
@@ -219,9 +238,45 @@ export default {
 				this.status = REALNAME_STATUS.UNSUBMITTED
 			}
 		},
+		applyPreview(name) {
+			const demo = {
+				realName: '一周',
+				cardId: '418235452147586687',
+				frontImage: '',
+				backImage: ''
+			}
+			this.form.realName = demo.realName
+			this.form.idNo = demo.cardId
+			this.form.front = demo.frontImage
+			this.form.back = demo.backImage
+			this.agreed = true
+			if (name === 'step2') {
+				this.status = REALNAME_STATUS.UNSUBMITTED
+				this.step = 2
+				return
+			}
+			if (name === 'reviewing') {
+				this.status = REALNAME_STATUS.REVIEWING
+				this.detail = {
+					realName: demo.realName,
+					cardId: demo.cardId,
+					frontImage: demo.frontImage,
+					backImage: demo.backImage,
+					status: REALNAME_STATUS.REVIEWING
+				}
+				return
+			}
+			if (name === 'approved') {
+				this.status = REALNAME_STATUS.APPROVED
+				return
+			}
+			this.status = REALNAME_STATUS.REJECTED
+			this.rejectReason = '身份证照片模糊，请重新上传清晰照片'
+		},
 		applyRemote(res) {
 			if (!res) return
 			this.status = Number(res.status)
+			if (this.status === REALNAME_STATUS.REVIEWING || this.status === REALNAME_STATUS.APPROVED) this.step = 3
 			this.detail = res.detail || null
 			this.rejectReason = (res.detail && res.detail.rejectReason) || ''
 			if (this.detail) {
@@ -247,13 +302,32 @@ export default {
 			let filePath = ''
 			try {
 				const res = await new Promise((resolve, reject) => {
-					uni.chooseImage({ count: 1, success: resolve, fail: reject })
+					uni.chooseImage({
+						count: 1,
+						sizeType: ['compressed'],
+						sourceType: ['album', 'camera'],
+						success: resolve,
+						fail: reject
+					})
 				})
 				filePath = res.tempFilePaths && res.tempFilePaths[0]
+				if (!filePath) {
+					uni.showToast({ title: '没有选到图片，请重试', icon: 'none' })
+					return
+				}
 			} catch (e) {
+				const msg = (e && (e.errMsg || e.message)) || ''
+				if (/cancel/i.test(msg)) return
+				let tip = '打开相册失败，请重试'
+				if (/privacy|scope|not declared/i.test(msg)) {
+					tip = '请在「用户隐私保护指引」勾选相册/摄像头后重试'
+				} else if (/deny|denied|auth/i.test(msg)) {
+					tip = '请在设置中允许访问相册或相机'
+				}
+				console.error('[realname] chooseImage fail:', msg)
+				uni.showToast({ title: tip, icon: 'none' })
 				return
 			}
-			if (!filePath) return
 			this.uploading[key] = true
 			uni.showLoading({ title: '上传中...', mask: true })
 			try {
@@ -412,6 +486,76 @@ export default {
 	}
 }
 
+/* 审核中卡片 */
+.review {
+	margin: 40rpx 26rpx 0;
+	padding: 56rpx 32rpx 40rpx;
+	background: #fff;
+	border-radius: 15rpx;
+	border: 1rpx solid #F0ECE1;
+	text-align: center;
+
+	&__icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 148rpx;
+		height: 148rpx;
+		margin: 0 auto;
+		border-radius: 50%;
+		background: #FBF6EC;
+	}
+
+	&__ico {
+		width: 72rpx;
+		height: 72rpx;
+	}
+
+	&__title {
+		display: block;
+		margin-top: 30rpx;
+		font-size: 38rpx;
+		font-weight: 700;
+		color: #2B2B2B;
+	}
+
+	&__desc {
+		display: block;
+		margin-top: 18rpx;
+		font-size: 24rpx;
+		line-height: 1.7;
+		color: #8A8A8A;
+	}
+
+	&__rows {
+		margin-top: 34rpx;
+		text-align: left;
+	}
+
+	&__row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 76rpx;
+	}
+
+	&__label {
+		font-size: 28rpx;
+		color: #6F6A62;
+	}
+
+	&__value {
+		font-size: 28rpx;
+		color: #2B2B2B;
+	}
+}
+
+.btn.btn--ghost {
+	color: #A87110;
+	background: #FFFDF8;
+	border: 1rpx solid #E7D9B8;
+}
+
 /* 标题区 */
 .head {
 	padding: 40rpx 26rpx 0;
@@ -518,7 +662,7 @@ export default {
 
 	&__label {
 		flex: none;
-		width: 250rpx;
+		width: 190rpx;
 		font-size: 28rpx;
 		color: #4D4841;
 	}
@@ -528,7 +672,7 @@ export default {
 		min-width: 0;
 		font-size: 28rpx;
 		color: #2B2B2B;
-		text-align: right;
+		text-align: left;
 	}
 
 	&__ph {
@@ -689,6 +833,17 @@ export default {
 		line-height: 1.5;
 		color: #A0524D;
 	}
+
+	&__text {
+		display: block;
+		font-size: 26rpx;
+		line-height: 1.6;
+		color: #B4524C;
+	}
+}
+
+.review-wrap {
+	background: transparent;
 }
 
 @keyframes pulse {

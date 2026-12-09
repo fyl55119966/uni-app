@@ -10,6 +10,7 @@
 			</view>
 		</view>
 
+		<view class="promos-wrap">
 		<swiper class="promos" :indicator-dots="true" indicator-color="rgba(90,53,8,.28)"
 			indicator-active-color="#D9A133" :autoplay="true" :interval="4000" :circular="true">
 			<swiper-item v-for="item in home.promos" :key="item.key">
@@ -22,15 +23,17 @@
 				</view>
 			</swiper-item>
 		</swiper>
+		</view>
 
 		<view class="section">
 			<view class="section__head">
 				<text class="section__title">全国运营中心</text>
 				<text class="section__more" @click="openCenterList">查看全部 ›</text>
 			</view>
+			<view class="centers-wrap">
 			<swiper class="centers" :autoplay="true" :interval="5000" :circular="true">
 				<swiper-item v-for="item in home.centers" :key="item.name">
-					<view class="center" @click="openCenter(item)">
+					<view class="center">
 						<view class="center__logo">
 							<view class="center__logo-inner">
 								<image class="center__img" :src="item.image || home.brand.logo" mode="aspectFill" lazy-load />
@@ -44,6 +47,7 @@
 					</view>
 				</swiper-item>
 			</swiper>
+			</view>
 		</view>
 
 		<view class="section section--wiki">
@@ -72,7 +76,7 @@
 		<view class="hold" />
 
 		<view v-if="showRealname" class="realname">
-			<text class="realname__text">完成实名认证或企业认证后才可进行交易</text>
+			<text class="realname__text">实名认证后才可进行交易</text>
 			<view class="realname__btn" @click="openRealname">去实名</view>
 		</view>
 
@@ -175,19 +179,21 @@ export default {
 			try {
 				const res = await getRealname()
 				const status = Number(res && res.status)
-				this.showRealname = status === -1 || status === 2
+				this.showRealname = status === -1 || status === 0 || status === 2
 			} catch (e) {
 				const user = getUser()
 				this.showRealname = Boolean(user && !user.realname)
 			}
 		},
 		openPromo(item) {
-			if (item.link) return uni.navigateTo({ url: item.link, fail: () => {} })
+			// 先按语义跳转：后台轮播的 link 常是占位值 /pages/mine/index，不能直接信
+			if (item.target === 'invite') return uni.navigateTo({ url: '/pages/invite/index' })
 			if (item.target === 'coins') return uni.reLaunch({ url: '/pages/coins/index' })
 			if (item.target === 'fans') return uni.navigateTo({ url: '/pages/fans/index' })
-		},
-		openCenter(item) {
-			uni.navigateTo({ url: '/pages/content/centers/index' })
+			// 其余轮播才用后台配置的 link，且忽略占位的「我的」页
+			if (item.link && item.link !== '/pages/mine/index') {
+				return uni.navigateTo({ url: item.link, fail: () => {} })
+			}
 		},
 		openCenterList() {
 			uni.navigateTo({ url: '/pages/content/centers/index' })
@@ -339,9 +345,19 @@ export default {
 	}
 }
 
+.promos-wrap {
+	margin: 20rpx $gold-page-pad 0;
+	overflow: hidden;
+	border-radius: $gold-radius-lg;
+	/* WebKit/微信下强制按圆角裁剪子层，避免滑动切换时露直角 */
+	-webkit-mask-image: -webkit-radial-gradient(white, black);
+	transform: translateZ(0);
+}
+
 .promos {
 	height: 220rpx;
-	margin: 20rpx $gold-page-pad 0;
+	border-radius: $gold-radius-lg;
+	overflow: hidden;
 }
 
 .promo {
@@ -349,8 +365,11 @@ export default {
 	height: 220rpx;
 	overflow: hidden;
 	background: $gold-cream-100;
-	border: 1rpx solid $gold-line;
-	border-radius: $gold-radius-lg;
+	border: none;
+	border-radius: 0;
+	/* 圆角由外层 .promos-wrap 裁剪，滑块本身保持直角，滑动时接缝才是直的 */
+	transform: translateZ(0);
+	-webkit-backface-visibility: hidden;
 
 	&__text {
 		position: absolute;
@@ -431,8 +450,18 @@ export default {
 	}
 }
 
+.centers-wrap {
+	overflow: hidden;
+	border-radius: $gold-radius-lg;
+	/* 同轮播：外层强制圆角裁剪，避免切换瞬间露直角 */
+	-webkit-mask-image: -webkit-radial-gradient(white, black);
+	transform: translateZ(0);
+}
+
 .centers {
 	height: 250rpx;
+	border-radius: $gold-radius-lg;
+	overflow: hidden;
 }
 
 .center {
@@ -441,7 +470,7 @@ export default {
 	height: 250rpx;
 	padding: 0 28rpx;
 	background: #fff;
-	border-radius: $gold-radius-lg;
+	border-radius: 0;
 
 	&__logo {
 		display: flex;
@@ -603,28 +632,35 @@ export default {
 
 .realname {
 	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: calc(10px + 108rpx);
+	left: $gold-page-pad;
+	right: $gold-page-pad;
+	bottom: calc(16px + 108rpx);
 	z-index: 98;
 	display: flex;
 	align-items: center;
-	height: 80rpx;
-	padding: 0 $gold-page-pad;
+	height: 72rpx;
+	padding: 0 16rpx;
 	background: #FFEBA8;
+	border-radius: 8rpx;
 
 	&__text {
 		flex: 1;
-		font-size: 24rpx;
-		color: #745300;
+		font-size: 30rpx;
+		font-weight: 700;
+		color: #6B4A00;
 	}
 
 	&__btn {
-		padding: 10rpx 22rpx;
-		background: #8A5A00;
-		border-radius: 8rpx;
-		font-size: 22rpx;
-		color: #FFEBA8;
+		flex: none;
+		height: 52rpx;
+		line-height: 52rpx;
+		margin-left: 16rpx;
+		padding: 0 20rpx;
+		background: #7C5B00;
+		border-radius: 10rpx;
+		font-size: 28rpx;
+		font-weight: 700;
+		color: #FFFFFF;
 	}
 }
 

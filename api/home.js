@@ -23,7 +23,7 @@ const HOME = {
 			subtitle: '好友完成注册，双方均享好礼',
 			image: '/static/images/gold/promo-invite.png',
 			overlay: false,
-			target: 'fans'
+			target: 'invite'
 		}
 	],
 	centers: [
@@ -72,18 +72,32 @@ function adaptHomeConfig(raw) {
 
 	const swiper = Array.isArray(data.swiper) ? data.swiper : []
 	if (swiper.length) {
-		base.promos = swiper.map((item, index) => ({
-			key: 'swiper-' + (item.id || index),
-			image: item.image || '',
-			link: item.link || '',
-			overlay: false
-		}))
+		// 后台只下发图片，前端按位置兜底：第 1 张=邀请有礼，第 2 张=金币；
+		// 若后台填了 link，则优先按 link 关键字识别，避免调整顺序后跳错。
+		// 生产后台顺序：第 1 张=实物黄金(金币)，第 2 张=邀请好友
+		const fallbackTargets = ['coins', 'invite']
+		base.promos = swiper.map((item, index) => {
+			const link = item.link || ''
+			let target = ''
+			if (/invite/i.test(link)) target = 'invite'
+			else if (/coins|gold/i.test(link)) target = 'coins'
+			else target = fallbackTargets[index] || ''
+			return {
+				key: 'swiper-' + (item.id || index),
+				image: item.image || '',
+				link,
+				target,
+				overlay: false
+			}
+		})
 	}
 
 	const centers = Array.isArray(data.operation_center) ? data.operation_center : []
 	if (centers.length) {
 		base.centers = centers.map((item) => ({
 			name: item.name || '',
+			contact: item.contact || '',
+			phone: item.phone || '',
 			manager: [item.contact, item.phone].filter(Boolean).join(' '),
 			address: item.address || '',
 			image: item.image || ''
@@ -136,4 +150,10 @@ export async function getHome(options = {}) {
 
 	writeHomeCache(home)
 	return home
+}
+
+// 运营中心列表：复用首页配置接口 GET /home/config 的 operation_center 字段
+export async function getOperationCenters(options = {}) {
+	const home = await getHome(options)
+	return (home && home.centers) || []
 }

@@ -3,7 +3,24 @@
 		<nav-bar title="百科知识" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
 			hairline-color="#EFE6D3" />
 
-		<view v-if="articles.length" class="card">
+		<view v-if="loading" class="card card--skeleton">
+			<view v-for="n in 3" :key="'sk' + n" class="item item--sk" :class="{ 'is-last': n === 3 }">
+				<view class="item__row">
+					<view class="sk sk--badge" />
+					<view class="sk sk--title" />
+				</view>
+				<view class="item__row">
+					<view class="sk sk--badge" />
+					<view class="sk sk--text" />
+				</view>
+				<view class="item__meta">
+					<view class="sk sk--meta" />
+					<view class="sk sk--meta sk--meta-r" />
+				</view>
+			</view>
+		</view>
+
+		<view v-else-if="articles.length" class="card">
 			<view v-for="(item, index) in articles" :key="item.id" class="item" :class="{ 'is-last': index === articles.length - 1 }"
 				@click="open(item)">
 				<view class="item__row">
@@ -33,10 +50,16 @@ import { getArticles } from '@/api/content.js'
 export default {
 	components: { navBar },
 	data() {
-		return { articles: [] }
+		return { articles: [], loading: true }
 	},
 	async onLoad() {
-		this.articles = await getArticles()
+		try {
+			this.articles = await getArticles()
+		} catch (e) {
+			this.articles = []
+		} finally {
+			this.loading = false
+		}
 	},
 	methods: {
 		open(item) {
@@ -64,6 +87,10 @@ export default {
 	background: #fff;
 	border-radius: 16rpx;
 	overflow: hidden;
+}
+
+.card--skeleton {
+	pointer-events: none;
 }
 
 .item {
@@ -152,5 +179,60 @@ export default {
 	text-align: center;
 	font-size: 24rpx;
 	color: #756F66;
+}
+
+/* 骨架屏：首屏用灰条占位，避免先闪「暂无百科内容」 */
+.sk {
+	background: #F1EDE4;
+	border-radius: 6rpx;
+	animation: sk-pulse 1.2s ease-in-out infinite;
+
+	&--badge {
+		flex-shrink: 0;
+		width: 38rpx;
+		height: 38rpx;
+		margin: 4rpx 12rpx 0 0;
+		border-radius: 8rpx;
+	}
+
+	&--title {
+		flex: 1;
+		height: 30rpx;
+		margin-top: 7rpx;
+		max-width: 88%;
+	}
+
+	&--text {
+		flex: 1;
+		height: 26rpx;
+		margin-top: 7rpx;
+		max-width: 96%;
+	}
+
+	&--meta {
+		width: 120rpx;
+		height: 20rpx;
+	}
+
+	&--meta-r {
+		width: 90rpx;
+		margin-left: auto;
+	}
+}
+
+.item--sk {
+	&:nth-child(2) .sk {
+		animation-delay: 0.12s;
+	}
+
+	&:nth-child(3) .sk {
+		animation-delay: 0.24s;
+	}
+}
+
+@keyframes sk-pulse {
+	0% { opacity: 1; }
+	50% { opacity: 0.55; }
+	100% { opacity: 1; }
 }
 </style>

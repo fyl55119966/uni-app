@@ -19,8 +19,7 @@ export function rangeDays(range) {
 	return RANGE_DAYS[range] || 1
 }
 
-// 今日窗口：固定「当天 00:00 → 24:00」的整天，数据按真实时钟落位
-// （休市回退时锚到 source_date 当天；此时当天没有「现在」，横轴末档用 24:00）
+// 今日窗口：当天 00:00 → 现在；休市回退（is_fallback）时锚到 source_date 当天并截止到最后一个数据点
 export function todayWindow(trend) {
 	const list = (trend && trend.points) || []
 	const fallbackDate = trend && trend.isFallback ? trend.sourceDate : ''
@@ -30,13 +29,9 @@ export function todayWindow(trend) {
 	start.setHours(0, 0, 0, 0)
 	const startTs = start.getTime() / 1000
 	const lastTs = list.reduce((max, item) => Math.max(max, Number(item.timestamp) || 0), 0)
-	return {
-		startTs,
-		endTs: startTs + 86400,
-		span: 86400,
-		lastTs,
-		isFallback: !!fallbackDate
-	}
+	let endTs = Date.now() / 1000
+	if (anchorOk && lastTs > startTs) endTs = lastTs
+	return { startTs, endTs, span: endTs - startTs, lastTs, isFallback: !!fallbackDate }
 }
 
 function multiDayWindow(days) {
@@ -44,20 +39,15 @@ function multiDayWindow(days) {
 	return { startTs: endTs - days * 86400, endTs, span: days * 86400 }
 }
 
-// 今日横轴：文本固定 5 个 = 00:00 / 06:00 / 12:00 / 18:00 / 末档
-// 位置：四个整点按整天 24 小时定在 0/25/50/75%，末档 = 现在（休市回退时 = 24:00，落在 100%）
-export function todayAxis(startTs, lastTs, isFallback) {
-	const fixed = TODAY_MARKS.map((offset) => hhmm(startTs + offset))
-	if (isFallback) {
-		return {
-			xLabels: fixed.concat(['24:00']),
-			labelRatios: [0, 0.25, 0.5, 0.75, 1]
-		}
-	}
-	const nowTs = Date.now() / 1000
+// 今日横轴：文本固定 5 个，位置按序号均分 0/25/50/75/100%
+// ！！！定稿：必须平均分布。不要按「真实时刻/24h」定位（会把未到的整点钳到 100%，和当前时间叠成一团）
+// 末端一律写当前时钟（后端返回休市回退数据时也如此，和页面右上角的 clock 一致）。
+export function todayAxis(startTs, endTs) {
+	const endLabelTs = Math.max(Date.now() / 1000, Number(endTs) || 0)
+	const xLabels = TODAY_MARKS.map((offset) => hhmm(startTs + offset)).concat([hhmm(endLabelTs)])
 	return {
-		xLabels: fixed.concat([hhmm(nowTs)]),
-		labelRatios: [0, 0.25, 0.5, 0.75, Math.max(0, Math.min(1, (nowTs - startTs) / 86400))]
+		xLabels,
+		labelRatios: xLabels.map((_, index) => index / (xLabels.length - 1))
 	}
 }
 
@@ -99,8 +89,8 @@ export function emptyChart(range, withLabels = true) {
 	let labelPointIndex = null
 	if (withLabels) {
 		if (rangeDays(range) === 1) {
-			const { startTs, lastTs, isFallback } = todayWindow(null)
-			const axis = todayAxis(startTs, lastTs, isFallback)
+			const { startTs, endTs } = todayWindow(null)
+			const axis = todayAxis(startTs, endTs)
 			xLabels = axis.xLabels
 			labelRatios = axis.labelRatios
 		} else {
@@ -137,7 +127,7 @@ export function buildChartData(trend, range) {
 	let labelPointIndex = null
 	if (days === 1) {
 		// 固定 5 个文本，永远显示：00:00 / 06:00 / 12:00 / 18:00 / 末档，不做任何过滤
-		const axis = todayAxis(startTs, win.lastTs, win.isFallback)
+		const axis = todayAxis(startTs, endTs)
 		xLabels = axis.xLabels
 		labelRatios = axis.labelRatios
 	}

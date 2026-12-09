@@ -53,8 +53,8 @@ export default {
 <style lang="scss" scoped>
 .footer {
 	position: fixed;
-	left: 0;
-	right: 0;
+	left: 12rpx;
+	right: 12rpx;
 	bottom: 10px;
 	z-index: 99;
 	background: #fff;

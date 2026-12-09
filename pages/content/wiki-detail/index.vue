@@ -30,7 +30,25 @@ export default {
 		return { id: '', article: null, loading: true }
 	},
 	onLoad(query) {
-		this.query = query || {}
+		// 首页/列表用 encodeURIComponent 拼参数，小程序 onLoad 拿到的可能还是编码串，
+		// 不先解码会在详情页先闪一下 %E8%80%81… 这类乱码，再被接口数据覆盖。
+		const decode = (v) => {
+			if (v === undefined || v === null || v === '') return v
+			const s = String(v)
+			try {
+				return decodeURIComponent(s)
+			} catch (e) {
+				return s
+			}
+		}
+		const q = query || {}
+		this.query = {
+			id: decode(q.id),
+			title: decode(q.title),
+			source: decode(q.source),
+			date: decode(q.date),
+			views: decode(q.views)
+		}
 		this.id = this.query.id || ''
 		// 先用列表带过来的信息渲染头部，避免网络慢/失败时整页空白
 		if (this.query.title) {
