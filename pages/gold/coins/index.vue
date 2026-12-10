@@ -192,7 +192,7 @@ export default {
 	},
 	computed: {
 		overlayOpen() {
-			return this.showClosed || this.showRealnameTip || this.showRule
+			return this.showClosed || this.showRealnameTip || this.showRule || this.buyVisible
 		},
 		heroIndex() {
 			const list = (this.coin && this.coin.specs) || []

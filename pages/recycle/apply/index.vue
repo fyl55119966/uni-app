@@ -21,7 +21,7 @@
 				<text class="chart__time">{{ clock }}</text>
 				<text class="chart__price">¥{{ live.toFixed(2) }}</text>
 			</view>
-			<coin-chart :collapsed="chart.points.length === 0" :points="chart.points" :x-labels="chart.xLabels"
+			<coin-chart v-show="!pickerVisible" :collapsed="chart.points.length === 0" :points="chart.points" :x-labels="chart.xLabels"
 				:height="420" :interactive="true" :snap-to-labels="period !== 'today'"
 				:time-labels="chart.pointTimes" :x-ratios="chart.ratios" :label-ratios="chart.labelRatios"
 				:label-points="chart.labelPointIndex" :free-pointer="period === 'today'" :range="period" />
