@@ -25,6 +25,8 @@
 </template>
 
 <script>
+import { fixedFiveTickAxis } from '@/utils/gold-chart.js'
+
 const PAD_LEFT = 44
 const PAD_RIGHT = 24
 const PAD_TOP = 10
@@ -94,6 +96,11 @@ export default {
 			default: () => null
 		},
 		freePointer: {
+			type: Boolean,
+			default: false
+		},
+		// 今日金币图使用固定 5 档纵轴；其他页面/周期保持原有自适应刻度
+		anchorCurrent: {
 			type: Boolean,
 			default: false
 		}
@@ -423,26 +430,41 @@ export default {
 			const plotHeight = height - PAD_TOP - PAD_BOTTOM
 			const dataMin = Math.min.apply(null, points)
 			const dataMax = Math.max.apply(null, points)
-			const range = dataMax - dataMin < 0.01 ? 1 : dataMax - dataMin
-			let step = niceStep(range / 4)
-			let bottom = Math.floor(dataMin / step) * step
-			let guard = 0
-			while (bottom + step * 4 < dataMax && guard < 20) {
-				step = niceStep(step * 1.01)
+			const fixedAxis = this.anchorCurrent ? fixedFiveTickAxis(points) : null
+			let step
+			let bottom
+			let top
+			let decimals
+			if (fixedAxis) {
+				step = fixedAxis.step
+				bottom = fixedAxis.bottom
+				top = fixedAxis.top
+				decimals = fixedAxis.decimals
+			} else {
+				const range = dataMax - dataMin < 0.01 ? 1 : dataMax - dataMin
+				step = niceStep(range / 4)
 				bottom = Math.floor(dataMin / step) * step
-				guard += 1
+				let guard = 0
+				while (bottom + step * 4 < dataMax && guard < 20) {
+					step = niceStep(step * 1.01)
+					bottom = Math.floor(dataMin / step) * step
+					guard += 1
+				}
+				top = bottom + step * 4
+				decimals = Number.isInteger(step) ? 0 : 1
 			}
-			const top = bottom + step * 4
 			this._axis = { top, bottom }
-			const ticks = [0, 1, 2, 3, 4].map((index) => bottom + step * index)
-			const decimals = Number.isInteger(step) ? 0 : 1
+			const ticks = fixedAxis ? fixedAxis.ticks : [0, 1, 2, 3, 4].map((index) => bottom + step * index)
 			this.plotLeft = PAD_LEFT
 			this.plotWidth = plotWidth
 			const ratios = this.xRatios && this.xRatios.length === points.length ? this.xRatios : null
 			const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0))
 			const xOf = (index) => PAD_LEFT + (ratios ? clamp01(ratios[index]) : index / (points.length - 1)) * plotWidth
 			const yOf = (value) => PAD_TOP + ((top - value) / (top - bottom)) * plotHeight
-			const tickText = (value) => value.toFixed(decimals)
+			const tickText = (value) => {
+				const text = value.toFixed(decimals)
+				return decimals > 0 ? text.replace(/\.0+$/, '') : text
+			}
 
 			ctx.setLineWidth(1)
 			ctx.setStrokeStyle('#E9E4DF')

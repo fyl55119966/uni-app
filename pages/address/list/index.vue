@@ -65,12 +65,25 @@ export default {
 				return
 			}
 			if (this.pick === 'gold') {
-				this.fillGoldAddress(item)
+				this.confirmGoldAddress(item)
 				return
 			}
 			const channel = this.getOpenerEventChannel ? this.getOpenerEventChannel() : null
 			if (channel && channel.emit) channel.emit('picked', item)
 			uni.navigateBack()
+		},
+		confirmGoldAddress(item) {
+			if (this.submitting) return
+			const address = `${item.region || ''}${item.detail || ''}`
+			uni.showModal({
+				title: '确认收货地址',
+				content: `收货人：${item.name}\n手机号：${item.phone}\n地址：${address}`,
+				confirmText: '确认选择',
+				cancelText: '取消',
+				success: (res) => {
+					if (res.confirm) this.fillGoldAddress(item)
+				}
+			})
 		},
 		async fillGoldAddress(item) {
 			if (this.submitting) return

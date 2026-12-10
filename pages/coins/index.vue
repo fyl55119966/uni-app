@@ -72,7 +72,8 @@
 			<coin-chart v-show="!overlayOpen" :collapsed="chart.xLabels.length === 0" :points="chart.points" :x-labels="chart.xLabels"
 				:height="500" :interactive="true" :time-labels="chart.pointTimes" :x-ratios="chart.ratios"
 				:label-ratios="chart.labelRatios" :label-points="chart.labelPointIndex"
-				:free-pointer="rangeDays() === 1" :range="periodKey" />
+				:free-pointer="rangeDays() === 1" :range="periodKey"
+				:anchor-current="periodKey === 'today'" />
 			<view v-if="chart.xLabels.length === 0" class="chart-state" @click="retryTrend">
 				<image class="chart-state__icon" src="/static/icons/ic-clock-retry.png" mode="aspectFit" />
 				<text class="chart-state__text">{{ chartError ? '走势加载失败，点击重试' : chartHint }}</text>

@@ -5,7 +5,7 @@
 			<text class="pp__title">请输入支付密码</text>
 		</view>
 
-		<text class="pp__label">支付回收定金</text>
+		<text class="pp__label">{{ label }}</text>
 		<view class="pp__amount"><text class="pp__sign">¥</text>{{ amountText }}</view>
 
 		<view class="pp__pay">
@@ -34,12 +34,15 @@
 
 <script>
 import { payRecycleOrder } from '@/api/recycle.js'
-import { getMine } from '@/api/mine.js'
+import { payGoldOrder, payGoldBalance } from '@/api/gold-order.js'
+import { fetchBalance } from '@/utils/balance.js'
 
 export default {
 	data() {
 		return {
 			orderId: '',
+			scene: 'recycle-deposit',
+			from: '',
 			amount: 0,
 			balance: 0,
 			pwd: '',
@@ -49,6 +52,11 @@ export default {
 		}
 	},
 	computed: {
+		label() {
+			if (this.scene === 'gold-deposit') return '支付订购定金'
+			if (this.scene === 'gold-balance') return '支付尾款'
+			return '支付回收定金'
+		},
 		amountText() {
 			return Number(this.amount || 0).toFixed(2)
 		},
@@ -58,26 +66,36 @@ export default {
 	},
 	onLoad(options) {
 		this.orderId = options.orderId || options.order_id || ''
+		this.scene = options.scene || 'recycle-deposit'
+		this.from = options.from || ''
 		this.amount = Number(options.amount || 0)
 		this.balance = Number(options.balance || 0)
 		if (!this.balance) this.loadBalance()
 	},
 	methods: {
 		async loadBalance() {
-			try {
-				const mine = await getMine()
-				this.balance = Number((mine && mine.balance) || 0)
-			} catch (e) {
-				// 余额取不到时保持传入值
-			}
+			this.balance = await fetchBalance()
 		},
 		close() {
 			// 关闭密码页进入订单详情，避免用户以为没下单；详情返回走列表
-			if (this.orderId) {
-				uni.redirectTo({ url: '/pages/recycle/detail/index?orderNo=' + encodeURIComponent(this.orderId) })
-			} else {
+			if (!this.orderId) {
 				uni.navigateBack()
+				return
 			}
+			if (this.scene === 'recycle-deposit') {
+				uni.redirectTo({ url: '/pages/recycle/detail/index?orderNo=' + encodeURIComponent(this.orderId) })
+				return
+			}
+			this.backToDetail()
+		},
+		backToDetail() {
+			// 从详情页进来：返回原详情（onShow 会重新拉数据）；从列表进来：跳到新详情
+			if (this.from === 'detail' && getCurrentPages().length > 1) {
+				uni.navigateBack()
+				return
+			}
+			const url = '/pages/order_detail/index?orderNo=' + encodeURIComponent(this.orderId)
+			uni.redirectTo({ url, fail: () => uni.navigateTo({ url }) })
 		},
 		goForgot() {
 			uni.navigateTo({ url: '/pages/security/pay/index' })
@@ -96,6 +114,22 @@ export default {
 		async submit() {
 			this.paying = true
 			try {
+				if (this.scene === 'gold-deposit') {
+					await payGoldOrder({ order_id: this.orderId, password: this.pwd })
+					uni.showToast({ title: '定金支付成功', icon: 'none' })
+					setTimeout(() => {
+						this.backToDetail()
+					}, 600)
+					return
+				}
+				if (this.scene === 'gold-balance') {
+					await payGoldBalance(this.orderId, this.pwd)
+					uni.showToast({ title: '尾款支付成功', icon: 'none' })
+					setTimeout(() => {
+						this.backToDetail()
+					}, 600)
+					return
+				}
 				await payRecycleOrder({ orderId: this.orderId, password: this.pwd })
 				uni.showToast({ title: '保证金缴纳成功', icon: 'none' })
 				setTimeout(() => {
@@ -135,6 +169,7 @@ export default {
 	left: 34rpx;
 	top: 50%;
 	transform: translateY(-50%);
+	z-index: 9;
 	width: 56rpx;
 	height: 56rpx;
 	line-height: 52rpx;
@@ -142,6 +177,14 @@ export default {
 	font-size: 44rpx;
 	color: #9A958B;
 	font-weight: 300;
+}
+
+.pp__close--fixed {
+	position: fixed;
+	left: 34rpx;
+	top: 50%;
+	transform: none;
+	z-index: 999;
 }
 
 .pp__title {

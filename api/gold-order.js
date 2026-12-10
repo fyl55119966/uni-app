@@ -80,6 +80,10 @@ export function normalizeOrder(raw) {
 		cancelType: data.cancel_type || '',
 		canCancel: toNum(data.can_cancel) === 1,
 		canceling: toNum(data.canceling) === 1,
+		// 3.7 提交收货地址后，后端订单详情若返回收件信息则透传（兼容不同字段命名）
+		receiverName: data.real_name || data.receiver_name || '',
+		receiverPhone: data.user_phone || data.receiver_phone || '',
+		receiverAddress: data.user_address || data.receiver_address || '',
 		addTime: toNum(data.add_time),
 		addTimeText: data.add_time_text || ''
 	}

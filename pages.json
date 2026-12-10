@@ -428,6 +428,14 @@
 			}
 		},
 		{
+			"path": "pages/refund-contract/index",
+			"style": {
+				"navigationStyle": "custom",
+				"navigationBarTextStyle": "black",
+				"backgroundColor": "#FFFFFF"
+			}
+		},
+		{
 			"path": "pages/buy-sheet/index",
 			"style": {
 				"navigationBarTitleText": ""
@@ -444,6 +452,7 @@
 		{
 			"path": "pages/pay-password/index",
 			"style": {
+				"navigationStyle": "custom",
 				"navigationBarTitleText": ""
 			}
 		},

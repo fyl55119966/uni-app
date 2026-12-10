@@ -158,17 +158,27 @@ export default {
 			}
 		},
 		openRules() {
-			uni.navigateTo({ url: '/pages/refund-rules/index' })
+			uni.navigateTo({ url: '/pages/refund-contract/index' })
 		},
 		submit() {
+			if (this.submitting) return
 			if (this.marketClosed) {
 				uni.showToast({ title: '休市期间暂停受理退订', icon: 'none' })
 				return
 			}
-			if (this.submitDisabled) {
-				if (!this.agree && this.preview) {
-					uni.showToast({ title: '请先阅读并同意退订规则', icon: 'none' })
-				}
+			if (this.coolingActive) {
+				const tip = this.coolingLeft > 0
+					? `缴纳保证金后10分钟内不可退订，还需等待 ${this.coolingLeftText}`
+					: '缴纳保证金后10分钟内不可退订'
+				uni.showToast({ title: tip, icon: 'none', duration: 2400 })
+				return
+			}
+			if (!this.preview) {
+				uni.showToast({ title: '退订信息加载中，请稍候', icon: 'none' })
+				return
+			}
+			if (!this.agree) {
+				uni.showToast({ title: '请先阅读并同意退订规则', icon: 'none' })
 				return
 			}
 			this.submitting = true

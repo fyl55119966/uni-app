@@ -64,6 +64,23 @@
 				</view>
 			</view>
 
+			<view v-if="hasReceiver" class="card">
+				<text class="card__title">收货信息</text>
+				<view class="card__line" />
+				<view v-if="order.receiverName" class="row">
+					<text class="row__label">收货人</text>
+					<text class="row__value">{{ order.receiverName }}</text>
+				</view>
+				<view v-if="order.receiverPhone" class="row">
+					<text class="row__label">手机号</text>
+					<text class="row__value">{{ order.receiverPhone }}</text>
+				</view>
+				<view v-if="order.receiverAddress" class="row row--address">
+					<text class="row__label">收货地址</text>
+					<text class="row__value">{{ order.receiverAddress }}</text>
+				</view>
+			</view>
+
 			<view class="card">
 				<text class="card__title">费用明细</text>
 				<view class="card__line" />
@@ -120,13 +137,13 @@
 
 			<view v-if="showBar" class="bar">
 				<view
-					v-if="canRefund || canceling"
+					v-if="canRefund || refundProcessing"
 					class="bar__btn bar__btn--ghost"
-					:class="canceling ? 'is-disabled' : ''"
+					:class="refundProcessing ? 'is-disabled' : ''"
 					@click="refund"
-				>{{ canceling ? '退订处理中' : '退订' }}</view>
+				>{{ refundProcessing ? '退订处理中' : '退订' }}</view>
 				<view v-if="isRefunded || isCancelled" class="bar__btn bar__btn--primary bar__btn--single" @click="goOrders">返回订单列表</view>
-				<view v-if="needAddress" class="bar__btn bar__btn--primary" @click="pickAddress">选择收货地址</view>
+				<view v-if="needAddress" class="bar__btn bar__btn--primary bar__btn--single" @click="pickAddress">选择收货地址</view>
 				<view v-if="payText" class="bar__btn bar__btn--primary" @click="action">{{ payText }}</view>
 			</view>
 
@@ -140,6 +157,7 @@ import navBar from '@/components/nav-bar/index.vue'
 import { getOrder } from '@/api/order.js'
 import refundSheet from '@/components/refund-sheet/index.vue'
 import { getGoldOrderDetail } from '@/api/gold-order.js'
+import { ensurePayPwdSet } from '@/utils/pay-guard.js'
 
 const STATUS_MAP = {
 	pending_deposit: '待付定金',
@@ -239,6 +257,14 @@ export default {
 		canceling() {
 			return !!(this.order && this.order.canceling)
 		},
+		refundProcessing() {
+			// 后端在支付后的 10 分钟退订冷却期内也会返回 canceling=1，这只是冷却锁；
+			// 全款已付（不可退订）或仍处于冷却期时，都不显示「退订处理中」
+			if (!this.order || !this.order.canceling) return false
+			if (this.order.balancePaid) return false
+			const coolingUntil = Number(this.order.coolingUntil || 0) * 1000
+			return coolingUntil <= Date.now()
+		},
 		tailDisplay() {
 			// 详情按接口口径展示「预计尾款」= 当前金价计算值；最终以支付时后台实时金价为准
 			if (!this.order) return 0
@@ -252,11 +278,14 @@ export default {
 			return ''
 		},
 		needAddress() {
-			// 3.7：仅 30 全款待发货需要补充收货地址
-			return !!(this.order && this.order.statusCode === 30)
+			// 3.7：仅 30 全款待发货需要补充收货地址；已有收件信息则不再提示
+			return !!(this.order && this.order.statusCode === 30 && !this.hasReceiver)
+		},
+		hasReceiver() {
+			return !!(this.order && (this.order.receiverName || this.order.receiverAddress))
 		},
 		showBar() {
-			return this.isRefunded || this.isCancelled || this.canRefund || !!this.payText || this.needAddress
+			return this.isRefunded || this.isCancelled || this.canRefund || this.refundProcessing || !!this.payText || this.needAddress
 		}
 	},
 	onLoad(query) {
@@ -360,7 +389,19 @@ export default {
 		goOrders() {
 			uni.reLaunch({ url: '/pages/orders/index' })
 		},
-		action() {
+		async action() {
+			if (!this.order) return
+			// 真实金币订单统一进支付密码页；本地 mock 订单仍走收银台的本地支付
+			if (this.order.statusCode) {
+				const ready = await ensurePayPwdSet()
+				if (!ready) return
+				const isTail = this.order.depositPaid && !this.order.balancePaid
+				const scene = isTail ? 'gold-balance' : 'gold-deposit'
+				const amount = isTail ? this.tailDisplay : this.order.deposit
+				return uni.navigateTo({
+					url: `/pages/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(this.orderNo)}&amount=${this.money(amount)}&from=detail`
+				})
+			}
 			const stage = this.order.depositPaid ? 'balance' : 'deposit'
 			uni.navigateTo({ url: `/pages/cashier/index?orderNo=${this.orderNo}&stage=${stage}` })
 		},
@@ -649,6 +690,22 @@ export default {
 	&--tail .row__label,
 	&--tail .row__value {
 		color: #DC8418;
+	}
+
+	&--address {
+		align-items: flex-start;
+
+		.row__label {
+			flex: 0 0 auto;
+		}
+
+		.row__value {
+			flex: 1;
+			margin-left: 32rpx;
+			text-align: right;
+			line-height: 1.5;
+			word-break: break-all;
+		}
 	}
 
 	&--closed .row__label,

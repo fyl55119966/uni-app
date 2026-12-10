@@ -368,8 +368,10 @@ export default {
 						num: this.num
 					})
 					this.submitting = false
+					const deposit = Number(created.depositAmount || spec.depositAmount || 0)
 					return uni.navigateTo({
-						url: '/pages/cashier/index?orderNo=' + created.orderNo + '&stage=deposit'
+						url: '/pages/pay-password/index?scene=gold-deposit&orderId=' + encodeURIComponent(created.orderNo) +
+							'&amount=' + deposit
 					})
 				}
 				const order = await createOrder({

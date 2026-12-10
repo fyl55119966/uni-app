@@ -5,7 +5,7 @@
 export const RANGE_DAYS = { today: 1, '5d': 5, '7d': 7, '30d': 30 }
 
 // 今日横轴：5 档永远按序号均分（0 / 25 / 50 / 75 / 100%），这是定稿。
-// 中间三档固定写 06:00 / 12:00 / 18:00；末档写窗口末端（实时=现在，休市回退=最后一个数据点）。
+// 中间三档写「该位置的真实时刻」并取整到 15 分钟；末档写窗口末端（实时=现在，休市回退=最后一个数据点）。
 // 例：00:55 → 00:00 / 00:15 / 00:30 / 00:45 / 00:55；09:30 → 00:00 / 02:30 / 04:45 / 07:15 / 09:30。
 const AXIS_RATIOS = [0, 0.25, 0.5, 0.75, 1]
 const AXIS_SNAP_MIN = 15
@@ -46,12 +46,81 @@ function multiDayWindow(days) {
 export function todayAxis(startTs, endTs) {
 	const start = Number(startTs) || 0
 	const end = Math.max(start, Number(endTs) || start)
-	// 定稿（有测试守护）：5 档文本固定为 00:00 / 06:00 / 12:00 / 18:00 / 窗口末端，
-	// 比例恒为 0 / 25% / 50% / 75% / 100%，不按真实时刻定位（否则未到的整点会叠在一起）。
-	const xLabels = ['00:00', '06:00', '12:00', '18:00', hhmm(end)]
+	const spanMin = (end - start) / 60
+	const cap = Math.max(0, spanMin - 0.5)
+	const xLabels = []
+	let prev = -1
+	AXIS_RATIOS.forEach((ratio, index) => {
+		const last = index === AXIS_RATIOS.length - 1
+		let minute = spanMin * ratio
+		if (!last) {
+			minute = Math.min(Math.round(minute / AXIS_SNAP_MIN) * AXIS_SNAP_MIN, cap)
+			// 兜底：取整后撞车/回退时退回精确分钟，再不行顺延，保证严格递增且不越过末端
+			if (minute <= prev) minute = Math.min(Math.round(spanMin * ratio), cap)
+			if (minute <= prev) minute = Math.min(prev + 1, cap)
+		}
+		if (minute <= prev) minute = prev + 0.5
+		prev = minute
+		xLabels.push(hhmm(start + Math.round(minute * 60)))
+	})
 	return {
 		xLabels,
 		labelRatios: AXIS_RATIOS.slice()
+	}
+}
+
+// 固定 5 档纵轴（今日金币图定稿）：步长优先取小，保证「现价不低于 25% 高度、最高/最低点不裁」。
+// 5 档 = 4 段；现价≥25% ⇒ bottom≤current-step；整数步长无法同时满足时取 1.5，刻度保留一位小数。
+const FIXED_AXIS_FACTORS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
+const roundAxis = (value) => Math.round(value * 1e6) / 1e6
+
+function axisDecimals(step) {
+	let decimals = 0
+	while (decimals < 6 && Math.abs(step * Math.pow(10, decimals) - Math.round(step * Math.pow(10, decimals))) > 1e-6) {
+		decimals += 1
+	}
+	return decimals
+}
+
+export function fixedFiveTickAxis(points) {
+	const values = (points || []).map(Number).filter((item) => Number.isFinite(item))
+	if (!values.length) return null
+	const dataMin = Math.min.apply(null, values)
+	const dataMax = Math.max.apply(null, values)
+	const current = values[values.length - 1]
+	let span = dataMax - dataMin
+	if (span < 0.01) span = Math.max(Math.abs(current) * 0.004, 0.02)
+	const pad = Math.max(span * 0.05, 0.01)
+
+	const candidates = []
+	for (let power = -4; power <= 4; power++) {
+		const base = Math.pow(10, power)
+		FIXED_AXIS_FACTORS.forEach((factor) => candidates.push(factor * base))
+	}
+	candidates.sort((a, b) => a - b)
+
+	for (let index = 0; index < candidates.length; index++) {
+		const step = candidates[index]
+		const target = Math.min(dataMin - pad, current - step)
+		const bottom = roundAxis(Math.floor(target / step + 1e-9) * step)
+		const top = roundAxis(bottom + step * 4)
+		if (top + 1e-9 >= dataMax + pad) {
+			const decimals = axisDecimals(step)
+			const ticks = [0, 1, 2, 3, 4].map((item) => roundAxis(bottom + step * item))
+			return { bottom, top, step, decimals, ticks }
+		}
+	}
+
+	// 理论到不了这里；兜底仍保持 5 档并覆盖全部数据
+	const step = Math.max((dataMax - dataMin) / 4, 0.01)
+	const bottom = Math.floor(dataMin / step) * step
+	const decimals = axisDecimals(step)
+	return {
+		bottom,
+		top: bottom + step * 4,
+		step,
+		decimals,
+		ticks: [0, 1, 2, 3, 4].map((item) => bottom + step * item)
 	}
 }
 

@@ -126,7 +126,7 @@ import { getRecycleProducts, confirmRecycle, createRecycleOrder, getRecycleConfi
 import coinChart from '@/components/coin-chart/index.vue'
 import { getGoldTrend } from '@/api/coins.js'
 import { buildChartData, emptyChart } from '@/utils/gold-chart.js'
-import { getMine } from '@/api/mine.js'
+import { fetchBalance } from '@/utils/balance.js'
 
 // 临时开关：为 true 时「立即预约」跳过实名认证校验（用户要求先放行，恢复时改回 false）
 const SKIP_REALNAME = true
@@ -284,9 +284,9 @@ export default {
 		},
 		async loadBalance() {
 			try {
-				const res = await getMine()
+				const balance = await fetchBalance()
 				const info = (res && res.user) || res || {}
-				this.balance = Number(info.balance || 0)
+				this.balance = balance
 			} catch (e) {
 				this.balance = 0
 			}

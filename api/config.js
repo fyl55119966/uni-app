@@ -10,6 +10,6 @@ export const TOKEN_KEY = 'gold_token'
 export const USER_KEY = 'gold_user'
 // 休市校验总开关（仅测试/开发环境生效；正式版一律强制校验）
 // false = 按交易时段校验；true = 全局跳过休市校验（前后端休市提示都不再拦截）
-export const SKIP_MARKET_CHECK = false
+export const SKIP_MARKET_CHECK = true
 
 export const SHARE_INVITE_IMAGE = '/static/images/gold/share-invite.png'

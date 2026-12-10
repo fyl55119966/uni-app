@@ -120,6 +120,7 @@
 					<text v-if="refundAmount(order)" class="ocard__btn-amount">（+¥{{ refundAmount(order) }}）</text>
 				</view>
 				<view class="ocard__btn ocard__btn--detail" :class="{ 'ocard__btn--block': isRefunded(order) }" @click.stop="openDetail(order)">查看详情</view>
+				<view v-if="needAddress(order)" class="ocard__btn ocard__btn--primary" @click.stop="pickAddress(order)">选择收货地址</view>
 				<view v-if="payable(order)" class="ocard__btn ocard__btn--primary" @click.stop="pay(order)">
 					{{ order.depositPaid ? '支付尾款' : '支付定金' }}
 				</view>
@@ -139,6 +140,7 @@ import { getOrders } from '@/api/order.js'
 import refundSheet from '@/components/refund-sheet/index.vue'
 import { listGoldOrders } from '@/api/gold-order.js'
 import { getCoin } from '@/api/coins.js'
+import { ensurePayPwdSet } from '@/utils/pay-guard.js'
 
 // tab 直接对应后端 3.9 的取值
 const TABS = [
@@ -363,9 +365,13 @@ export default {
 			if (order.canceling) return false
 			return !!order.coolingUntil && (order.status === 'pending_balance' || order.depositPaid)
 		},
-		// 当前 item 实际显示的按钮数量（退订 + 查看详情 + 支付）
+		// 当前 item 实际显示的按钮数量（退订 + 查看详情 + 选择收货地址 + 支付）
 		actionCount(order) {
-			return 1 + (this.canRefund(order) ? 1 : 0) + (this.payable(order) ? 1 : 0)
+			return 1 + (this.canRefund(order) ? 1 : 0) + (this.needAddress(order) ? 1 : 0) + (this.payable(order) ? 1 : 0)
+		},
+		// 3.7：全款待发货（30）且还没有收件信息时需要补充收货地址
+		needAddress(order) {
+			return !!(order && order.statusCode === 30 && !(order.receiverName || order.receiverAddress))
 		},
 		refundAmount(order) {
 			const v = Number((order && order.refundAmount) || 0)
@@ -375,8 +381,20 @@ export default {
 			if (!order || this.isClosed(order)) return false
 			return order.status === 'pending_deposit' || (order.depositPaid && !order.balancePaid)
 		},
-		pay(order) {
-			const stage = order && order.balancePaid ? 'balance' : order.depositPaid ? 'balance' : 'deposit'
+		async pay(order) {
+			if (!order) return
+			// 真实金币订单统一进支付密码页；本地 mock 订单仍走收银台的本地支付
+			if (order.statusCode) {
+				const ready = await ensurePayPwdSet()
+				if (!ready) return
+				const isTail = order.depositPaid && !order.balancePaid
+				const scene = isTail ? 'gold-balance' : 'gold-deposit'
+				const amount = isTail ? (order.balance || order.tail) : order.deposit
+				return uni.navigateTo({
+					url: `/pages/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(order.orderNo)}&amount=${Number(amount || 0).toFixed(2)}`
+				})
+			}
+			const stage = order.balancePaid || order.depositPaid ? 'balance' : 'deposit'
 			uni.navigateTo({ url: '/pages/cashier/index?orderNo=' + order.orderNo + '&stage=' + stage })
 		},
 		refund(order) {
@@ -390,6 +408,11 @@ export default {
 		},
 		openDetail(order) {
 			uni.navigateTo({ url: `/pages/order_detail/index?orderNo=${order.orderNo}&from=orders` })
+		},
+		pickAddress(order) {
+			uni.navigateTo({
+				url: `/pages/address/list/index?select=1&pick=gold&orderNo=${order.orderNo}`
+			})
 		},
 		toggleSort() {
 			this.sortDesc = !this.sortDesc
