@@ -33,6 +33,7 @@
 		<view class="bar">
 			<view class="bar__btn" @click="add">＋ 新增收货地址</view>
 		</view>
+		<app-toast />
 	</view>
 </template>
 
@@ -41,8 +42,12 @@ import navBar from '@/components/nav-bar/index.vue'
 import { getAddresses, setDefaultAddress, removeAddress } from '@/api/address.js'
 import { submitGoldAddress } from '@/api/gold-order.js'
 
+import AppToast from '@/components/app-toast/index.vue'
+import { showSuccess } from '@/utils/success-toast.js'
+
 export default {
-	components: { navBar },
+	components: {
+		AppToast, navBar },
 	data() {
 		return { list: [], selectMode: false, pick: '', orderNo: '', submitting: false }
 	},
@@ -106,7 +111,7 @@ export default {
 			}
 			uni.hideLoading()
 			this.submitting = false
-			uni.showToast({ title: '收货地址已提交', icon: 'none' })
+			showSuccess('收货地址已提交')
 			setTimeout(() => {
 				uni.redirectTo({ url: `/pages/trade/order_detail/index?orderNo=${this.orderNo}` })
 			}, 600)

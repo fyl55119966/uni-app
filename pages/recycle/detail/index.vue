@@ -139,6 +139,7 @@
 		<view v-else-if="!loading" class="empty">
 			<text class="empty__text">{{ errorText || '回收单不存在或已删除' }}</text>
 		</view>
+		<app-toast />
 	</view>
 </template>
 
@@ -148,8 +149,12 @@ import recycleRefundSheet from '@/components/recycle-refund-sheet/index.vue'
 import { getRecycleDetail } from '@/api/recycle.js'
 import { getMine } from '@/api/mine.js'
 
+import AppToast from '@/components/app-toast/index.vue'
+import { showSuccess } from '@/utils/success-toast.js'
+
 export default {
-	components: { navBar, recycleRefundSheet },
+	components: {
+		AppToast, navBar, recycleRefundSheet },
 	data() {
 		return {
 			orderNo: '',
@@ -348,7 +353,7 @@ export default {
 		},
 		onRefunded() {
 			this.refundShow = false
-			uni.showToast({ title: '订单已退订', icon: 'success' })
+			showSuccess('订单已退订')
 			this.load()
 		},
 		backList() {

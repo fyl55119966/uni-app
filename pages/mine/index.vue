@@ -186,6 +186,7 @@ export default {
 	onShow() {
 		// 从登录页返回时也走一遍：已登录则加载，未登录则送回登录页
 		if (this.ensureLogin()) this.load()
+
 	},
 	methods: {
 		// 未登录直接送登录页（只在首次触发，避免重复 reLaunch）

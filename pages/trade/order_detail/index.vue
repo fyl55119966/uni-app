@@ -149,6 +149,7 @@
 
 			<refund-sheet :show="showRefund" :order-no="orderNo" @close="showRefund = false" @success="onRefunded" />
 		</block>
+		<app-toast />
 	</view>
 </template>
 
@@ -187,8 +188,12 @@ const STATUS_BY_CODE = {
 	99: 'closed'
 }
 
+import AppToast from '@/components/app-toast/index.vue'
+import { showSuccess } from '@/utils/success-toast.js'
+
 export default {
-	components: { navBar, refundSheet },
+	components: {
+		AppToast, navBar, refundSheet },
 	data() {
 		return {
 			orderNo: '',
@@ -399,12 +404,7 @@ export default {
 				const scene = isTail ? 'gold-balance' : 'gold-deposit'
 				const amount = isTail ? this.tailDisplay : this.order.deposit
 				const payUrl = `/pages/trade/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(this.orderNo)}&amount=${this.money(amount)}`
-				// 把「我的订购」放到支付页下面：支付页返回手势/返回键也直接回列表
-				return uni.redirectTo({
-					url: '/pages/trade/orders/index?tab=all',
-					success: () => uni.navigateTo({ url: payUrl, animationType: 'none' }),
-					fail: () => uni.navigateTo({ url: payUrl })
-				})
+				return uni.navigateTo({ url: payUrl })
 			}
 			const stage = this.order.depositPaid ? 'balance' : 'deposit'
 			uni.navigateTo({ url: `/pages/trade/cashier/index?orderNo=${this.orderNo}&stage=${stage}` })
@@ -418,7 +418,7 @@ export default {
 		},
 		onRefunded() {
 			this.showRefund = false
-			uni.showToast({ title: '退订成功', icon: 'success' })
+			showSuccess('退订成功')
 			this.load()
 		}
 	}

@@ -165,6 +165,7 @@
 			<view class="bar__btn bar__btn--solid" hover-class="bar__btn--hover" @click="inviteNow">立即邀请</view>
 			<!-- #endif -->
 		</view>
+		<app-toast />
 	</view>
 </template>
 
@@ -174,8 +175,12 @@ import qrcode from '@/utils/qrcode.js'
 import { getInviteIndex, getInviteRanking } from '@/api/invite.js'
 import { H5_BASE, SHARE_INVITE_IMAGE } from '@/api/config.js'
 
+import AppToast from '@/components/app-toast/index.vue'
+import { showTextToast } from '@/utils/success-toast.js'
+
 export default {
-	components: { navBar },
+	components: {
+		AppToast, navBar },
 	data() {
 		return {
 			inviteCode: '',
@@ -393,12 +398,41 @@ export default {
 			uni.showToast({ title, icon: 'none' })
 		},
 		copyCode() {
+			const done = () => showTextToast(`邀请码 ${this.inviteCode} 已复制`)
+			// #ifdef H5
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(this.inviteCode).then(done).catch(() => this.copyByTextarea(done))
+				return
+			}
+			this.copyByTextarea(done)
+			// #endif
+			// #ifndef H5
 			uni.setClipboardData({
 				data: this.inviteCode,
 				success: () => {
-					uni.showToast({ title: `邀请码 ${this.inviteCode} 已复制`, icon: 'none' })
+					// 微信剪贴板会自动弹「内容已复制」，延时关掉再显示自定义提示
+					setTimeout(() => {
+						uni.hideToast()
+						done()
+					}, 100)
 				}
 			})
+			// #endif
+		},
+		copyByTextarea(done) {
+			// #ifdef H5
+			const el = document.createElement('textarea')
+			el.value = this.inviteCode
+			el.style.position = 'fixed'
+			el.style.opacity = '0'
+			document.body.appendChild(el)
+			el.select()
+			try {
+				document.execCommand('copy')
+			} catch (error) {}
+			document.body.removeChild(el)
+			// #endif
+			done()
 		},
 		showRules() {
 		uni.navigateTo({ url: '/pages/invite/rules' })

@@ -84,6 +84,7 @@
 		</view>
 
 		<recycle-refund-sheet :show="refundShow" :order-no="refundNo" :image="refundItem ? refundItem.productImage : ''" :num="refundItem ? refundItem.num : 1" @close="refundShow = false" @success="onRefunded" />
+		<app-toast />
 	</view>
 </template>
 
@@ -94,8 +95,12 @@ import { listRecycles, RECYCLE_TABS } from '@/api/recycle.js'
 import { getCoin, getGoldPrice } from '@/api/coins.js'
 import { getMine } from '@/api/mine.js'
 
+import AppToast from '@/components/app-toast/index.vue'
+import { showSuccess } from '@/utils/success-toast.js'
+
 export default {
-	components: { navBar, recycleRefundSheet },
+	components: {
+		AppToast, navBar, recycleRefundSheet },
 	data() {
 		return {
 			active: 'all',
@@ -117,7 +122,8 @@ export default {
 			stickyTop: 44
 		}
 	},
-	onLoad() {
+	onLoad(options = {}) {
+		if (options.from === 'pay') showSuccess('保证金缴纳成功')
 		let statusBar = 0
 		try {
 			statusBar = uni.getSystemInfoSync().statusBarHeight || 0
@@ -314,7 +320,7 @@ export default {
 		},
 		onRefunded() {
 			this.refundShow = false
-			uni.showToast({ title: '订单已退订', icon: 'success' })
+			showSuccess('订单已退订')
 			this.load(true)
 		},
 		detail(item) {

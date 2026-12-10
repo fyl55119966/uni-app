@@ -30,6 +30,7 @@
 		<text class="note">支付密码仅用于资金、订购和卖出等敏感操作。</text>
 
 		<view class="btn" @click="submit">确认修改</view>
+		<app-toast />
 	</view>
 </template>
 
@@ -37,8 +38,12 @@
 import navBar from '@/components/nav-bar/index.vue'
 import { getPayPwdStatus, setPayPwd } from '@/api/paypwd.js'
 
+import AppToast from '@/components/app-toast/index.vue'
+import { showSuccess } from '@/utils/success-toast.js'
+
 export default {
-	components: { navBar },
+	components: {
+		AppToast, navBar },
 	data() {
 		return {
 			code: '',
@@ -107,7 +112,7 @@ export default {
 				})
 				// 本地也记一份，收银台 mock 校验用同一个密码
 				uni.setStorageSync('gold_pay_pwd', this.password)
-				uni.showToast({ title: '支付密码设置成功', icon: 'success' })
+				showSuccess('支付密码设置成功')
 				setTimeout(() => uni.navigateBack(), 800)
 			} catch (error) {
 				uni.showToast({ title: (error && error.message) || '设置失败，请重试', icon: 'none' })

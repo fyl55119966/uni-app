@@ -29,6 +29,7 @@
 				<text v-else>{{ k }}</text>
 			</view>
 		</view>
+		<app-toast />
 	</view>
 </template>
 
@@ -37,7 +38,11 @@ import { payRecycleOrder } from '@/api/recycle.js'
 import { payGoldOrder, payGoldBalance } from '@/api/gold-order.js'
 import { fetchBalance } from '@/utils/balance.js'
 
+import AppToast from '@/components/app-toast/index.vue'
+import { showSuccess } from '@/utils/success-toast.js'
+
 export default {
+	components: { AppToast },
 	data() {
 		return {
 			orderId: '',
@@ -104,8 +109,9 @@ export default {
 			this.backToDetail()
 		},
 		backToOrders(paid) {
-			const url = '/pages/trade/orders/index?tab=all' + (paid ? '&paid=1' : '')
-			uni.redirectTo({ url, fail: () => uni.reLaunch({ url }) })
+			// 只保留一份列表：直接以列表为根页，列表的返回固定回「我的」
+			const listUrl = '/pages/trade/orders/index?tab=all' + (paid ? '&paid=1' : '')
+			uni.reLaunch({ url: listUrl })
 		},
 		backToDetail() {
 			// 从详情页进来：返回原详情（onShow 会重新拉数据）；从列表进来：跳到新详情
@@ -144,10 +150,8 @@ export default {
 					return
 				}
 				await payRecycleOrder({ orderId: this.orderId, password: this.pwd })
-				uni.showToast({ title: '保证金缴纳成功', icon: 'none' })
-				setTimeout(() => {
-					uni.reLaunch({ url: '/pages/recycle/list/index' })
-				}, 600)
+				// 成功提示交给回收列表页展示（跳转不再打断提示）
+				uni.reLaunch({ url: '/pages/recycle/list/index?from=pay' })
 			} catch (error) {
 				this.pwd = ''
 				this.paying = false

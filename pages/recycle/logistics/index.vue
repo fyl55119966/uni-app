@@ -42,6 +42,7 @@
 				{{ submitting ? '提交中…' : '确认提交' }}
 			</view>
 		</view>
+		<app-toast />
 	</view>
 </template>
 
@@ -49,8 +50,12 @@
 import navBar from '@/components/nav-bar/index.vue'
 import { getRecycleDetail, deliverRecycleOrder } from '@/api/recycle.js'
 
+import AppToast from '@/components/app-toast/index.vue'
+import { showSuccess } from '@/utils/success-toast.js'
+
 export default {
-	components: { navBar },
+	components: {
+		AppToast, navBar },
 	data() {
 		return {
 			orderNo: '',
@@ -104,7 +109,7 @@ export default {
 			deliverRecycleOrder({ orderId: this.orderNo, company, no })
 				.then(() => {
 					this.submitting = false
-					uni.showToast({ title: '提交成功', icon: 'success' })
+					showSuccess('提交成功')
 					setTimeout(() => {
 						const pages = getCurrentPages()
 						if (pages.length > 1) uni.navigateBack()

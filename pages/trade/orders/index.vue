@@ -131,6 +131,7 @@
 
 		<view v-if="loading" class="loading">加载中…</view>
 		<view v-else-if="orderCount > pageSize && !hasMore" class="end">没有更多了</view>
+		<app-toast />
 	</view>
 </template>
 
@@ -153,8 +154,12 @@ const TABS = [
 	{ key: 'default', label: '已违约' }
 ]
 
+import AppToast from '@/components/app-toast/index.vue'
+import { showSuccess } from '@/utils/success-toast.js'
+
 export default {
-	components: { refundSheet,  gEmpty },
+	components: {
+		AppToast, refundSheet,  gEmpty },
 	data() {
 		return {
 			price: '861.42',
@@ -208,7 +213,7 @@ export default {
 		}
 		// 金币订单支付成功跳回列表时带 paid=1：在列表页提示「支付成功」
 		if (query && query.paid === '1') {
-			uni.showToast({ title: '支付成功', icon: 'none' })
+			showSuccess('支付成功')
 		}
 		this.load()
 	},
@@ -407,7 +412,7 @@ export default {
 		},
 		onRefunded() {
 			this.refundShow = false
-			uni.showToast({ title: '退订成功', icon: 'success' })
+			showSuccess('退订成功')
 			this.load()
 		},
 		openDetail(order) {
@@ -432,9 +437,8 @@ export default {
 			return Number(value || 0).toFixed(2)
 		},
 		back() {
-			const pages = getCurrentPages()
-			if (pages.length > 1) uni.navigateBack()
-			else uni.reLaunch({ url: '/pages/mine/index' })
+			// 需求：订购列表返回固定回「我的」
+			uni.reLaunch({ url: '/pages/mine/index' })
 		}
 	}
 }
