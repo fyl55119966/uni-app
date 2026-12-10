@@ -2,38 +2,57 @@
 	<view>
 		<view v-if="show" class="rmask" @click="close" @touchmove.stop.prevent />
 		<view v-if="show" class="rsheet" @touchmove.stop.prevent>
-			<view class="rsheet__head">
-				<text class="rsheet__title">确认退订</text>
-				<text class="rsheet__close" @click="close">✕</text>
+			<view v-if="preview" class="rprice">
+				<text class="rprice__caret">⌄</text>
+				<text class="rprice__num">¥{{ money(preview.currentPrice) }}</text>
+				<text class="rprice__unit">/g</text>
 			</view>
 
-			<view v-if="preview" class="rsheet__body">
+			<text class="rsheet__title">确认退订信息</text>
+
+			<scroll-view v-if="preview" scroll-y class="rsheet__body" @touchmove.stop>
+				<view class="rprod">
+					<image class="rprod__img" :src="image || '/static/images/gold/coin-1g.png'" mode="aspectFill" />
+					<view class="rprod__main">
+						<view class="rprod__head">
+							<text class="rprod__tag">回收</text>
+							<text class="rprod__name">商品回收</text>
+						</view>
+						<text class="rprod__weight">克重: {{ weightText }}g</text>
+					</view>
+					<text class="rprod__num">×{{ num || 1 }}</text>
+				</view>
+
+				<view class="rdivider" />
+
+				<view class="rrow">
+					<text class="rrow__label">退回账户：</text>
+					<text class="rrow__value">账户余额</text>
+				</view>
+
 				<view class="rrefund">
-					<text class="rrefund__label">预估退款</text>
-					<text class="rrefund__value">¥{{ money(preview.refundAmount) }}</text>
+					<view class="rrefund__top">
+						<text class="rrefund__label">退款金额：</text>
+						<text class="rrefund__value">¥{{ money(preview.refundAmount) }}</text>
+					</view>
+					<text class="rrefund__formula">(¥{{ money(preview.recyclePrice) }} − ¥{{ money(preview.currentPrice) }}) × {{ weightText }}g</text>
 				</view>
 
 				<view class="rrow">
-					<text class="rrow__label">回收价</text>
-					<text class="rrow__value">{{ money(preview.recyclePrice) }} → {{ money(preview.currentPrice) }} /g</text>
+					<text class="rrow__label">整单克重</text>
+					<text class="rrow__value">{{ weightText }}g</text>
 				</view>
 				<view class="rrow">
 					<text class="rrow__label">整单盈亏</text>
-					<text class="rrow__value" :class="preview.pnlAmount >= 0 ? 'is-up' : 'is-down'">
-						{{ preview.pnlAmount >= 0 ? '+' : '-' }}¥{{ money(Math.abs(preview.pnlAmount)) }}
-					</text>
+					<text class="rrow__value" :class="pnlAmount >= 0 ? 'is-green' : 'is-red'">{{ pnlText }}</text>
 				</view>
 				<view class="rrow">
-					<text class="rrow__label">克重</text>
-					<text class="rrow__value">{{ Number(preview.weight || 0).toFixed(4) }}g</text>
-				</view>
-				<view class="rrow">
-					<text class="rrow__label">已缴保证金</text>
-					<text class="rrow__value">¥{{ money(preview.depositAmount) }}</text>
-				</view>
-				<view v-if="preview.serviceFeeRefund > 0" class="rrow">
 					<text class="rrow__label">服务费退款</text>
 					<text class="rrow__value">¥{{ money(preview.serviceFeeRefund) }}</text>
+				</view>
+				<view class="rrow rrow--total">
+					<text class="rrow__label">实际退款</text>
+					<text class="rrow__value is-green">¥{{ money(preview.refundAmount) }}</text>
 				</view>
 
 				<view v-if="marketClosed" class="rnote rnote--warn">
@@ -48,15 +67,14 @@
 					<view class="rrule__box" :class="agree ? 'is-on' : ''">
 						<text v-if="agree" class="rrule__tick">✓</text>
 					</view>
-					<text class="rrule__text">我已阅读并同意</text>
+					<text class="rrule__text">我已知晓并同意</text>
 					<text class="rrule__link" @click.stop="openRules">《退订规则》</text>
 				</view>
-			</view>
+			</scroll-view>
 
 			<view class="rsheet__foot">
-				<view class="rbtn rbtn--ghost" @click="close">再想想</view>
 				<view class="rbtn rbtn--primary" :class="submitDisabled ? 'is-disabled' : ''" @click="submit">
-					{{ submitting ? '提交中…' : '确认退订' }}
+					{{ submitting ? '提交中…' : '提交申请' }}
 				</view>
 			</view>
 		</view>
@@ -71,7 +89,9 @@ export default {
 	name: 'recycle-refund-sheet',
 	props: {
 		show: { type: Boolean, default: false },
-		orderNo: { type: String, default: '' }
+		orderNo: { type: String, default: '' },
+		image: { type: String, default: '' },
+		num: { type: Number, default: 1 }
 	},
 	data() {
 		return {
@@ -84,6 +104,16 @@ export default {
 		}
 	},
 	computed: {
+		weightText() {
+			return Number((this.preview && this.preview.weight) || 0).toFixed(4)
+		},
+		pnlAmount() {
+			return Number((this.preview && this.preview.pnlAmount) || 0)
+		},
+		pnlText() {
+			const v = Math.abs(this.pnlAmount)
+			return (this.pnlAmount >= 0 ? '+' : '-') + '¥' + Number(v).toFixed(2)
+		},
 		coolingActive() {
 			const p = this.preview
 			if (!p) return false
@@ -217,32 +247,21 @@ export default {
 	right: 0;
 	bottom: 0;
 	z-index: 101;
-	padding: 32rpx 32rpx calc(28rpx + env(safe-area-inset-bottom));
+	max-height: 84vh;
+	box-sizing: border-box;
+	padding: 24rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
 	background: #ffffff;
-	border-radius: 28rpx 28rpx 0 0;
+	border-radius: 32rpx 32rpx 0 0;
 	box-shadow: 0 -10rpx 40rpx rgba(60, 48, 30, 0.12);
 	animation: sheet-in 0.22s ease-out;
 
-	&__head {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		position: relative;
-		padding-bottom: 8rpx;
-	}
-
 	&__title {
-		font-size: 34rpx;
+		display: block;
+		margin: 6rpx 0 28rpx;
+		font-size: 36rpx;
 		font-weight: 700;
+		text-align: center;
 		color: #1f1b14;
-	}
-
-	&__close {
-		position: absolute;
-		right: 0;
-		top: -4rpx;
-		font-size: 32rpx;
-		color: #a8a196;
 	}
 
 	&__body {
@@ -251,60 +270,159 @@ export default {
 	}
 
 	&__foot {
-		display: flex;
-		align-items: center;
-		padding-top: 24rpx;
+		padding-top: 28rpx;
 	}
 }
 
-.rrefund {
+.rprice {
 	display: flex;
-	flex-direction: column;
-	align-items: center;
-	padding: 20rpx 0 24rpx;
+	align-items: baseline;
+	justify-content: flex-end;
+	padding: 4rpx 0 2rpx;
 
-	&__label {
+	&__caret {
+		margin-right: 6rpx;
 		font-size: 26rpx;
-		color: #8b8378;
+		color: #1fa37a;
 	}
 
-	&__value {
-		margin-top: 10rpx;
-		font-size: 64rpx;
+	&__num {
+		font-size: 34rpx;
 		font-weight: 700;
-		color: #b89840;
-		letter-spacing: 1rpx;
+		color: #1fa37a;
 	}
+
+	&__unit {
+		margin-left: 2rpx;
+		font-size: 24rpx;
+		color: #1fa37a;
+	}
+}
+
+.rprod {
+	display: flex;
+	align-items: center;
+
+	&__img {
+		width: 112rpx;
+		height: 112rpx;
+		margin-right: 20rpx;
+		border-radius: 12rpx;
+		background: #f6f5f2;
+	}
+
+	&__main {
+		flex: 1;
+		min-width: 0;
+	}
+
+	&__head {
+		display: flex;
+		align-items: center;
+	}
+
+	&__tag {
+		margin-right: 10rpx;
+		padding: 2rpx 10rpx;
+		font-size: 20rpx;
+		color: #e5484d;
+		background: #fdecec;
+		border-radius: 6rpx;
+	}
+
+	&__name {
+		font-size: 30rpx;
+		font-weight: 600;
+		color: #26221c;
+	}
+
+	&__weight {
+		display: block;
+		margin-top: 10rpx;
+		font-size: 24rpx;
+		color: #9a9388;
+	}
+
+	&__num {
+		margin-left: 16rpx;
+		font-size: 24rpx;
+		color: #9a9388;
+	}
+}
+
+.rdivider {
+	height: 1rpx;
+	margin: 26rpx 0 6rpx;
+	background: #f0ece5;
 }
 
 .rrow {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 14rpx 0;
-	border-top: 1rpx solid #f5f1e9;
+	padding: 16rpx 0;
 
 	&__label {
-		font-size: 26rpx;
-		color: #8b8378;
+		font-size: 28rpx;
+		color: #35302a;
 	}
 
 	&__value {
-		font-size: 26rpx;
-		color: #2b2723;
+		font-size: 28rpx;
+		color: #35302a;
 
-		&.is-up {
-			color: #d74842;
+		&.is-red {
+			color: #e5484d;
 		}
 
-		&.is-down {
-			color: #00a870;
+		&.is-green {
+			color: #1fa37a;
+		}
+	}
+
+	&--total {
+		.rrow__label {
+			font-size: 28rpx;
+		}
+
+		.rrow__value {
+			font-size: 32rpx;
+			font-weight: 700;
 		}
 	}
 }
 
+.rrefund {
+	padding: 4rpx 0 8rpx;
+
+	&__top {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+	}
+
+	&__label {
+		font-size: 28rpx;
+		color: #35302a;
+	}
+
+	&__value {
+		font-size: 44rpx;
+		font-weight: 700;
+		color: #e5484d;
+	}
+
+	&__formula {
+		display: block;
+		margin-top: 6rpx;
+		font-size: 22rpx;
+		color: #e5484d;
+		text-align: left;
+	}
+}
+
 .rnote {
-	margin-top: 16rpx;
+	margin-top: 14rpx;
 	padding: 16rpx 20rpx;
 	font-size: 24rpx;
 	line-height: 36rpx;
@@ -321,21 +439,21 @@ export default {
 .rrule {
 	display: flex;
 	align-items: center;
-	margin-top: 24rpx;
+	margin-top: 20rpx;
 
 	&__box {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 32rpx;
-		height: 32rpx;
+		width: 34rpx;
+		height: 34rpx;
 		margin-right: 12rpx;
 		border: 1rpx solid #d8cfbc;
 		border-radius: 6rpx;
 
 		&.is-on {
-			background: #d8a840;
-			border-color: #d8a840;
+			background: #c8901c;
+			border-color: #c8901c;
 		}
 	}
 
@@ -345,13 +463,13 @@ export default {
 	}
 
 	&__text {
-		font-size: 24rpx;
-		color: #8b8378;
+		font-size: 26rpx;
+		color: #35302a;
 	}
 
 	&__link {
-		font-size: 24rpx;
-		color: #a47722;
+		font-size: 26rpx;
+		color: #a5453d;
 	}
 }
 
@@ -359,27 +477,19 @@ export default {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 88rpx;
+	height: 92rpx;
 	font-size: 30rpx;
-	border-radius: 16rpx;
-
-	&--ghost {
-		flex: 0 0 240rpx;
-		color: #4a443b;
-		background: #ffffff;
-		border: 1rpx solid #e7dfcf;
-	}
+	border-radius: 46rpx;
 
 	&--primary {
-		flex: 1;
-		margin-left: 20rpx;
+		width: 100%;
 		font-weight: 700;
 		color: #ffffff;
 		background: linear-gradient(135deg, #e8b94f 0%, #d8a840 100%);
 
 		&.is-disabled {
-			color: #fff6e2;
-			background: #e5d6b8;
+			color: #ffffff;
+			background: #e6e6e6;
 		}
 	}
 }
