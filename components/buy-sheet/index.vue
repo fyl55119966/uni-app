@@ -186,10 +186,6 @@
 					uni.showToast({ title: '请先阅读并签署订购合同', icon: 'none' })
 					return
 				}
-				if (!this.price) {
-					uni.showToast({ title: '金价获取中，请稍后重试', icon: 'none' })
-					return
-				}
 				this.$emit('confirm', { gram: Number(this.gram), num: this.num })
 			}
 		}
