@@ -83,9 +83,9 @@
 			</view>
 			<view class="submit" @click="submit">{{ shortfall > 0 ? '余额不足，去充值' : '立即预约' }}</view>
 		</view>
-		<view v-if="pickerVisible" class="picker-mask" @click="closePicker" />
+		<view v-if="pickerVisible" class="picker-mask" @click="closePicker" @touchmove.stop.prevent />
 
-		<view v-if="pickerVisible" class="picker">
+		<view v-if="pickerVisible" class="picker" @touchmove.stop.prevent>
 			<view class="picker__handle" />
 			<text class="picker__title">选择回收商品</text>
 			<text class="picker__sub">选择常用商品，或在列表底部手动输入克重</text>

@@ -1,5 +1,15 @@
 <template>
 	<view class="coin-chart" @touchstart="onTouchStart" @touchmove.stop.prevent="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchEnd" @mousemove="onHover" @mouseleave="onLeave">
+		<!-- #ifdef MP-WEIXIN -->
+		<canvas
+			id="coinChart"
+			type="2d"
+			class="coin-chart__canvas"
+			disable-scroll
+			:style="{ width: (collapsed ? 0 : canvasWidth) + 'px', height: (collapsed ? 0 : canvasHeight) + 'px' }"
+		/>
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
 		<canvas
 			id="coinChart"
 			canvas-id="coinChart"
@@ -7,6 +17,7 @@
 			disable-scroll
 			:style="{ width: (collapsed ? 0 : canvasWidth) + 'px', height: (collapsed ? 0 : canvasHeight) + 'px' }"
 		/>
+		<!-- #endif -->
 		<view v-if="dotVisible" class="coin-chart__dot" :style="{ left: dotLeft + 'px', top: dotTop + 'px' }">
 			<view class="coin-chart__halo" />
 			<view class="coin-chart__core" />
@@ -45,6 +56,29 @@ function roundRect(ctx, x, y, w, h, r) {
 	ctx.lineTo(x, y + r)
 	ctx.arcTo(x, y, x + r, y, r)
 	ctx.closePath()
+}
+
+// 2D canvas 适配层：把老式 ctx.setXxx() 调用映射到 2D 属性，其余方法直接转发
+function make2dCtx(ctx) {
+	const api = {
+		setFillStyle(value) { ctx.fillStyle = value },
+		setStrokeStyle(value) { ctx.strokeStyle = value },
+		setLineWidth(value) { ctx.lineWidth = value },
+		setLineDash(value) { if (ctx.setLineDash) ctx.setLineDash(value || []) },
+		setFontSize(value) { ctx.font = value + 'px sans-serif' },
+		setTextAlign(value) { ctx.textAlign = value },
+		setTextBaseline(value) { ctx.textBaseline = value },
+		setLineJoin(value) { ctx.lineJoin = value },
+		setLineCap(value) { ctx.lineCap = value },
+		setGlobalAlpha(value) { ctx.globalAlpha = value },
+		draw() {}
+	}
+	const forward = ['beginPath', 'moveTo', 'lineTo', 'arc', 'arcTo', 'closePath', 'fill', 'stroke',
+		'clearRect', 'fillText', 'createLinearGradient', 'save', 'restore', 'translate', 'scale', 'measureText']
+	forward.forEach((name) => {
+		if (typeof ctx[name] === 'function') api[name] = ctx[name].bind(ctx)
+	})
+	return api
 }
 
 function niceStep(raw) {
@@ -122,6 +156,8 @@ export default {
 			tipPrice: '',
 			activeIndex: -1,
 			highlightIndex: -1,
+			ctx2d: null,
+			dpr: 1,
 			axisStyle: '',
 			axisWidth: 0,
 			plotLeft: 0,
@@ -153,6 +189,10 @@ export default {
 		this.canvasHeight = Math.round((this.height / 750) * system.windowWidth)
 		this.axisWidth = this.canvasWidth - PAD_LEFT - PAD_RIGHT
 		this.$nextTick(() => {
+			// #ifdef MP-WEIXIN
+			this.init2d()
+			// #endif
+			// #ifndef MP-WEIXIN
 			uni.createSelectorQuery()
 				.in(this)
 				.select('.coin-chart')
@@ -164,12 +204,55 @@ export default {
 					this.redraw()
 				})
 				.exec()
+			// #endif
 		})
 	},
 	beforeDestroy() {
 		clearTimeout(this._timer)
 	},
 	methods: {
+		// 小程序端必须用 2D canvas（同层渲染），否则原生 canvas 会盖住弹层与按钮
+		init2d(retry = 0) {
+			// #ifdef MP-WEIXIN
+			uni.createSelectorQuery()
+				.in(this)
+				.select('#coinChart')
+				.fields({ node: true, size: true })
+				.exec((res) => {
+					const item = res && res[0]
+					const width = item && Math.round(item.width)
+					const height = item && Math.round(item.height)
+					if (!item || !item.node || !width || !height) {
+						if (retry < 12) setTimeout(() => this.init2d(retry + 1), 60)
+						return
+					}
+					const system = uni.getSystemInfoSync()
+					const dpr = system.pixelRatio || 2
+					const canvas = item.node
+					canvas.width = width * dpr
+					canvas.height = height * dpr
+					const ctx = canvas.getContext('2d')
+					ctx.scale(dpr, dpr)
+					this.ctx2d = ctx
+					this.dpr = dpr
+					this.canvasWidth = width
+					this.canvasHeight = height
+					this.axisWidth = width - PAD_LEFT - PAD_RIGHT
+					this.redraw()
+				})
+			// #endif
+		},
+		getCtx() {
+			if (this.ctx2d) return make2dCtx(this.ctx2d)
+			// #ifdef MP-WEIXIN
+			// 2D 画布初始化前不要回退到 createCanvasContext：
+			// 那个会走原生层，画出来会盖住弹层与底部按钮
+			return null
+			// #endif
+			// #ifndef MP-WEIXIN
+			return uni.createCanvasContext('coinChart', this)
+			// #endif
+		},
 		pointIndexByRatio(ratio) {
 			const total = (this.points || []).length
 			if (total < 2) return -1
@@ -393,7 +476,8 @@ export default {
 			const width = this.canvasWidth
 			const height = this.canvasHeight
 			if (!width || !height) return
-			const ctx = uni.createCanvasContext('coinChart', this)
+			const ctx = this.getCtx()
+			if (!ctx) return
 			ctx.clearRect(0, 0, width, height)
 			const points = this.points || []
 			const emptyLabels = this.xLabels || []
@@ -423,7 +507,7 @@ export default {
 						ctx.fillText(label, this.labelX(index), height - 15)
 					})
 				}
-				ctx.draw()
+				if (!this.ctx2d) ctx.draw()
 				return
 			}
 			const plotWidth = width - PAD_LEFT - PAD_RIGHT
@@ -576,7 +660,7 @@ export default {
 			this.dotTop = endY
 			this.dotVisible = true
 
-			ctx.draw()
+			if (!this.ctx2d) ctx.draw()
 		}
 	}
 }

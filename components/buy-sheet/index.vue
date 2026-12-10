@@ -1,5 +1,5 @@
 <template>
-	<view v-if="visible" class="buy-mask" @click="onMask">
+	<view v-if="visible" class="buy-mask" @click="onMask" @touchmove.stop.prevent>
 		<view class="buy-sheet" @click.stop>
 			<view class="buy-sheet__bar"></view>
 			<text class="buy-sheet__title">确认订购信息</text>

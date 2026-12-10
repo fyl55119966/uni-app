@@ -1,7 +1,7 @@
 <template>
 	<view>
-		<view v-if="show" class="rmask" @click="close" />
-		<view v-if="show" class="rsheet">
+		<view v-if="show" class="rmask" @click="close" @touchmove.stop.prevent />
+		<view v-if="show" class="rsheet" @touchmove.stop.prevent>
 			<view class="rsheet__head">
 				<text class="rsheet__title">{{ preview && preview.unpaid ? '取消订单' : '确认退订' }}</text>
 				<text class="rsheet__close" @click="close">✕</text>

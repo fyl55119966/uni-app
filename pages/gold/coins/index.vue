@@ -128,8 +128,8 @@
 			</view>
 		</view>
 
-		<view v-if="showRule" class="rule-mask" @click="closeRule">
-			<view class="rule-dialog" @click.stop>
+		<view v-if="showRule" class="rule-mask" @click="closeRule" @touchmove.stop.prevent>
+			<view class="rule-dialog" @click.stop @touchmove.stop.prevent>
 				<text class="rule-dialog__title">金币订购规则</text>
 				<text class="rule-dialog__body">选择金币克重后，订购金价、工费、定金及订单总额均以后端实时结算结果为准。</text>
 				<view class="rule-dialog__line" />
