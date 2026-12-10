@@ -54,7 +54,8 @@
 <script>
 import navBar from '@/components/nav-bar/index.vue'
 import { getProfile, updateProfile } from '@/api/profile.js'
-import { USE_MOCK, BASE_URL } from '@/api/config.js'
+import { USE_MOCK } from '@/api/config.js'
+import { joinUrl, upgradeMediaUrl } from '@/api/request.js'
 import { getToken } from '@/utils/token.js'
 
 const DEFAULT_AVATAR = '/static/images/gold/avatar.png'
@@ -260,10 +261,10 @@ export default {
 		uploadToServer(tempPath) {
 			return new Promise((resolve, reject) => {
 				uni.uploadFile({
-					url: BASE_URL + '/api/upload/image',
+					url: joinUrl('/upload/image'),
 					filePath: tempPath,
 					name: 'file',
-					header: { Authorization: 'Bearer ' + (getToken() || '') },
+					header: { 'Authori-zation': 'Bearer ' + (getToken() || '') },
 					success: (res) => {
 						let body = res.data
 						try {
@@ -272,7 +273,7 @@ export default {
 							return reject(new Error('上传返回解析失败'))
 						}
 						const data = (body && body.data) || {}
-						const url = data.url || data.path || ''
+						const url = upgradeMediaUrl(data.url || data.path || '')
 						if (!url) return reject(new Error((body && body.msg) || '上传失败'))
 						resolve(url)
 					},
