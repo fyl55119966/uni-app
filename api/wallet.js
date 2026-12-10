@@ -1,5 +1,6 @@
 import { getUser, setSession } from '../utils/token.js'
 import { MOCK_RECHARGE } from './config.js'
+import { request } from './request.js'
 
 const TX_KEY = 'gold_transactions'
 // 种子数据改过就要换 key，否则老浏览器里已种下的旧流水不会更新
@@ -40,6 +41,40 @@ export function getTransactions() {
 function save(list) {
 	uni.setStorageSync(TX_KEY, list)
 	return list
+}
+
+
+function pickMoney(src, keys) {
+	for (const key of keys) {
+		const value = src && src[key]
+		if (value !== undefined && value !== null && value !== '') {
+			const num = Number(value)
+			if (!Number.isNaN(num)) return num
+		}
+	}
+	return null
+}
+
+// 真实余额：优先 /user（now_money），再退 /user/balance、/extract/bank；都失败返回 null
+export async function getRemoteWallet() {
+	const tries = ['/user', '/user/balance', '/extract/bank']
+	for (const url of tries) {
+		try {
+			const res = await request({ url })
+			const src = (res && (res.user || res.info)) || res || {}
+			const balance = pickMoney(src, ['now_money', 'balance', 'money', 'nowMoney'])
+			if (balance === null) continue
+			return {
+				balance,
+				total: pickMoney(src, ['total_income', 'total_money', 'total_recharge', 'recharge_total']),
+				withdrawn: pickMoney(src, ['total_extract', 'extract_total', 'withdrawal_total', 'total_withdraw']),
+				transactions: Array.isArray(src.bill) ? src.bill : (Array.isArray(src.list) ? src.list : null)
+			}
+		} catch (e) {
+			// 换下一个接口继续尝试
+		}
+	}
+	return null
 }
 
 export function getWallet() {

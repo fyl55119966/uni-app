@@ -1,4 +1,54 @@
-import { withMock } from './request.js'
+import { withMock, joinUrl } from './request.js'
+
+// 后端商品图目前返回 http，小程序 image 不再支持，统一升级 https
+function httpsUrl(url) {
+	const value = String(url || '')
+	return value.indexOf('http://') === 0 ? 'https://' + value.slice(7) : value
+}
+
+// 小店分类/商品是公开接口：H5 下浏览器对「带自定义头 + 带查询串」的跨域 GET 会直接拦截
+// （preflight 之后仍 request:fail），所以这里用不带 Authori-zation/Content-Type 的裸请求。
+function shopGet(path) {
+	return new Promise((resolve, reject) => {
+		uni.request({
+			url: joinUrl(path),
+			method: 'GET',
+			timeout: 15000,
+			success(res) {
+				const body = res.data
+				if (body && typeof body === 'object' && Number(body.status) === 200) resolve(body.data)
+				else reject(new Error((body && body.msg) || `请求失败（${res.statusCode}）`))
+			},
+			fail(err) {
+				reject(new Error((err && err.errMsg) || '网络异常'))
+			}
+		})
+	})
+}
+
+// 小店分类：GET /api/category
+export async function getShopCategories() {
+	const list = await shopGet('/category')
+	return (Array.isArray(list) ? list : []).map((item) => ({
+		id: Number(item.id),
+		name: item.cate_name || ''
+	}))
+}
+
+// 小店商品：GET /api/products，sid 为分类 id
+export async function getShopProducts(sid) {
+	const list = await shopGet(sid ? '/products?sid=' + encodeURIComponent(sid) : '/products')
+	return (Array.isArray(list) ? list : []).map((item) => ({
+		id: item.id,
+		title: item.store_name || '',
+		image: httpsUrl(item.image || item.recommend_image || ''),
+		price: Number(item.price) || 0,
+		sold: Number(item.sales) || 0,
+		labor: Number(item.gold_fee) || 0,
+		category: String(item.cate_id || ''),
+		stock: Number(item.stock) || 0
+	}))
+}
 
 const CATEGORIES = ['全部', '黄金饰品', '白银饰品', '翡翠饰品']
 
@@ -59,5 +109,46 @@ export function getProductMock(id) {
 
 export function getProduct(id) {
 	return withMock(() => getProductMock(id), { url: '/goods/' + id })
+}
+
+// 商品详情：GET /api/product/detail/{id}（CRMEB 标准结构：storeInfo + productAttr + productValue）
+function httpsList(list) {
+	const out = []
+	;(list || []).forEach((url) => {
+		const value = httpsUrl(url)
+		if (value && out.indexOf(value) === -1) out.push(value)
+	})
+	return out
+}
+
+export async function getProductDetail(id) {
+	const data = await shopGet('/product/detail/' + encodeURIComponent(id))
+	const info = (data && data.storeInfo) || null
+	if (!info || !info.id) throw new Error('商品不存在')
+	const price = Number(info.price) || 0
+	return {
+		id: info.id,
+		productId: info.id,
+		skuId: 0,
+		type: 'jewelry',
+		title: info.store_name || '',
+		subtitle: info.keyword || '',
+		images: httpsList([info.image].concat(info.slider_image || [])),
+		image: httpsUrl(info.image),
+		gram: 0,
+		specs: [],
+		unit: price,
+		price,
+		unitName: info.unit_name || '件',
+		labor: Number(info.gold_fee) || 0,
+		depositRatio: Number(info.gold_deposit_ratio) || 0,
+		isGold: Number(info.is_gold) === 1,
+		stock: Number(info.stock) || 0,
+		sold: Number(info.sales) || 0,
+		description: info.store_info || '',
+		skus: data.productValue || [],
+		limit: 1,
+		delivery: ['快递配送', '到店自提']
+	}
 }
 

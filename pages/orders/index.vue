@@ -60,6 +60,7 @@
 		<view v-for="order in visible" :key="order.orderNo" class="ocard" @click="openDetail(order)">
 			<view class="ocard__top">
 				<text class="ocard__status">{{ statusTitle(order) }}</text>
+				<text v-if="isRefunded(order)" class="ocard__created">下单时间 {{ createdText(order) }}</text>
 				<text v-if="remainText(order)" class="ocard__remain">剩余时间 {{ remainText(order) }}</text>
 			</view>
 			<view class="ocard__no-row" hover-class="ocard__no-row--tap" hover-stay-time="120" @click.stop="copyNo(order.orderNo)">
@@ -90,6 +91,18 @@
 					<text class="ocard__label">已付定金</text>
 					<text class="ocard__value">¥{{ money(order.deposit) }}</text>
 				</view>
+				<view v-if="isPendingDeposit(order)" class="ocard__row ocard__row--strong">
+					<text class="ocard__labelStrong">待付定金</text>
+					<text class="ocard__valueStrong">¥{{ money(order.deposit) }}</text>
+				</view>
+				<view v-if="isRefunded(order) && order.depositPaid" class="ocard__row">
+					<text class="ocard__label">原付定金</text>
+					<text class="ocard__value">¥{{ money(order.deposit) }}</text>
+				</view>
+				<view v-if="isRefunded(order)" class="ocard__row">
+					<text class="ocard__label ocard__label--closed">订单已关闭</text>
+					<text class="ocard__value ocard__value--closed">¥0.00</text>
+				</view>
 				<view v-if="order.depositPaid && !order.balancePaid && !isClosed(order)" class="ocard__row ocard__row--strong">
 					<text class="ocard__labelStrong">待付尾款</text>
 					<text class="ocard__valueStrong">¥{{ money(order.balance || order.tail) }}</text>
@@ -101,12 +114,12 @@
 				<text class="ocard__refund-text">{{ refundText(order) }}</text>
 			</view>
 
-			<view class="ocard__actions">
+			<view class="ocard__actions" :class="{ 'ocard__actions--single': actionCount(order) === 1 }">
 				<view v-if="canRefund(order)" class="ocard__btn ocard__btn--refund" @click.stop="refund(order)">
 					<text class="ocard__btn-label">退订</text>
 					<text v-if="refundAmount(order)" class="ocard__btn-amount">（+¥{{ refundAmount(order) }}）</text>
 				</view>
-				<view class="ocard__btn" @click.stop="openDetail(order)">查看详情</view>
+				<view class="ocard__btn ocard__btn--detail" :class="{ 'ocard__btn--block': isRefunded(order) }" @click.stop="openDetail(order)">查看详情</view>
 				<view v-if="payable(order)" class="ocard__btn ocard__btn--primary" @click.stop="pay(order)">
 					{{ order.depositPaid ? '支付尾款' : '支付定金' }}
 				</view>
@@ -159,18 +172,15 @@ export default {
 		}
 	},
 	computed: {
+		// tab 只负责把 key 传给后端；每个 tab 展示哪些状态完全以后端返回为准
 		tabs() {
-			return TABS.map((tab) => ({
-				...tab,
-				count: this.remote ? 0 : this.orders.filter((o) => this.match(o, tab.key)).length
-			}))
+			return TABS
 		},
 		orderCount() {
-			return this.remote ? this.total : this.filtered.length
+			return this.remote ? this.total : this.orders.length
 		},
 		filtered() {
-			if (this.remote) return this.orders
-			return this.orders.filter((o) => this.match(o, this.active))
+			return this.orders
 		},
 		visible() {
 			if (this.remote) {
@@ -182,14 +192,18 @@ export default {
 				})
 				return list
 			}
-			return this.filtered.slice(0, this.page * this.pageSize)
+			return this.orders.slice(0, this.page * this.pageSize)
 		},
 		hasMore() {
 			if (this.remote) return this.orders.length < this.total
-			return this.visible.length < this.filtered.length
+			return this.visible.length < this.orders.length
 		}
 	},
-	onLoad() {
+	onLoad(query) {
+		// 从收银台「暂不支付」回来时带 tab=unpaid，直接落在待支付
+		if (query && query.tab && TABS.some((t) => t.key === query.tab)) {
+			this.active = query.tab
+		}
 		this.load()
 	},
 	onShow() {
@@ -248,17 +262,12 @@ export default {
 			}
 			this.loading = false
 		},
-		match(order, key) {
-			if (key === 'all') return true
-			if (key === 'performing') return order.status === 'pending_pickup' && !order.balancePaid
-			if (key === 'receiving') return order.status === 'pending_pickup' && order.balancePaid && order.mode === 'logistics'
-			return order.status === key
-		},
 		statusText(order) {
 			if (order.status === 'pending_deposit') return '待支付定金'
 			if (order.status === 'pending_pickup') return order.balancePaid ? '待收货' : '履约中'
 			if (order.status === 'paid') return '已完成'
 			if (order.status === 'breach') return '已违约'
+			if (order.status === 'refunded') return '已退订'
 			return '已关闭'
 		},
 		actionText(order) {
@@ -298,10 +307,16 @@ export default {
 		},
 		remainText(order) {
 			if (!order) return ''
-			// 已取消/已完成/已违约 不再倒计时
-			if (!order.depositPaid || order.balancePaid) return ''
+			// 已退订/已取消/已完成/已违约 不再倒计时
+			if (this.isRefunded(order)) return ''
+			const atDeposit = order.status === 'pending_deposit' && !order.depositPaid
+			if (!atDeposit && (!order.depositPaid || order.balancePaid)) return ''
 			if (order.status === 'closed' || order.status === 'paid' || order.status === 'breach') return ''
-			const dl = Number((order.tailDeadline || order.tail_deadline) || 0)
+			// 待付定金：创建后 30 分钟内需支付，否则自动取消（后端 crontab）
+			// 待付尾款：用 tail_deadline
+			const dl = atDeposit
+				? Number(order.addTime || 0) + 30 * 60
+				: Number((order.tailDeadline || order.tail_deadline) || 0)
 			if (!dl) return ''
 			const left = dl * 1000 - (this.clock || Date.now())
 			if (left <= 0) return ''
@@ -312,6 +327,7 @@ export default {
 			return (d ? d + '天' : '') + h + '时' + m + '分' + sec + '秒'
 		},
 		refundText(order) {
+			if (!order || order.balancePaid || order.paid) return ''
 			const until = Number((order && order.coolingUntil) || 0)
 			if (!until) return ''
 			const d = new Date(until * 1000)
@@ -319,14 +335,37 @@ export default {
 			const t = p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
 			return '退订时间：' + t + '（' + ((this.clock || Date.now()) >= until * 1000 ? '已可退订' : '退订冷却中') + '）'
 		},
+		isPendingDeposit(order) {
+			return !!order && order.status === 'pending_deposit' && !order.depositPaid && !this.isClosed(order)
+		},
 		isClosed(order) {
 			const st = order && order.status
-			return st === 'closed' || st === 'paid' || st === 'breach'
+			return st === 'closed' || st === 'paid' || st === 'breach' || st === 'refunded'
+		},
+		isRefunded(order) {
+			if (!order) return false
+			return order.status === 'refunded' || order.statusText === '已退订'
+		},
+		createdText(order) {
+			if (!order) return ''
+			if (order.addTimeText) return order.addTimeText
+			const raw = Number(order.createdAt || order.addTime || 0)
+			if (!raw) return ''
+			const d = new Date(raw < 1e12 ? raw * 1000 : raw)
+			const p = (n) => String(n).padStart(2, '0')
+			return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 		},
 
 		canRefund(order) {
 			if (!order || this.isClosed(order)) return false
+			// 已付全款（30/40/50）不再显示退订；列表没有 can_cancel，用支付状态兜底
+			if (order.balancePaid || order.paid) return false
+			if (order.canceling) return false
 			return !!order.coolingUntil && (order.status === 'pending_balance' || order.depositPaid)
+		},
+		// 当前 item 实际显示的按钮数量（退订 + 查看详情 + 支付）
+		actionCount(order) {
+			return 1 + (this.canRefund(order) ? 1 : 0) + (this.payable(order) ? 1 : 0)
 		},
 		refundAmount(order) {
 			const v = Number((order && order.refundAmount) || 0)
@@ -350,7 +389,7 @@ export default {
 			this.load()
 		},
 		openDetail(order) {
-			uni.navigateTo({ url: `/pages/order_detail/index?orderNo=${order.orderNo}` })
+			uni.navigateTo({ url: `/pages/order_detail/index?orderNo=${order.orderNo}&from=orders` })
 		},
 		toggleSort() {
 			this.sortDesc = !this.sortDesc
@@ -713,7 +752,7 @@ export default {
 
 .ocard__top {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 }
 
 .ocard__status {
@@ -723,6 +762,12 @@ export default {
 }
 
 .ocard__remain {
+	margin-left: 12rpx;
+	font-size: 24rpx;
+	color: #D9695E;
+}
+
+.ocard__created {
 	margin-left: 12rpx;
 	font-size: 24rpx;
 	color: #D9695E;
@@ -833,6 +878,16 @@ export default {
 	color: $gold-500;
 }
 
+.ocard__label--closed {
+	color: #C0852A;
+	font-weight: 600;
+}
+
+.ocard__value--closed {
+	color: #C0852A;
+	font-weight: 700;
+}
+
 .ocard__refund {
 	display: flex;
 	align-items: center;
@@ -858,7 +913,30 @@ export default {
 .ocard__actions {
 	display: flex;
 	justify-content: flex-end;
-	margin-top: 22rpx;
+	margin-top: 28rpx;
+	padding-top: 24rpx;
+	border-top: 1rpx solid $gold-line;
+}
+
+/* 只有一个按钮时拉长到整行，与已退订 item 的查看详情等长 */
+.ocard__actions--single .ocard__btn {
+	flex: 1;
+	justify-content: center;
+	height: 88rpx;
+	margin-left: 0;
+	font-size: 30rpx;
+	border-radius: 12rpx;
+}
+
+.ocard__btn.ocard__btn--block {
+	flex: 1;
+	justify-content: center;
+	height: 88rpx;
+	margin-left: 0;
+	font-size: 30rpx;
+	border-radius: 12rpx;
+	background: #FFFDF6;
+	border-color: #E9D9B2;
 }
 
 .ocard__btn {
@@ -873,6 +951,12 @@ export default {
 	background: #FFF9EF;
 	border: 1rpx solid #EFE9D2;
 	border-radius: 14rpx;
+}
+
+/* 查看详情：配色与已退订 item 的整宽按钮一致 */
+.ocard__btn.ocard__btn--detail {
+	background: #FFFDF6;
+	border-color: #E9D9B2;
 }
 
 .ocard__btn--refund {

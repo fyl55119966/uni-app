@@ -18,7 +18,7 @@ export function marketClosedText() {
 
 // 是否正式环境：小程序看 envVersion=release，H5 看 NODE_ENV=production
 export function isProductionEnv() {
-	// #ifdef MP-WEIXIN
+
 	try {
 		const info = uni.getAccountInfoSync()
 		const version = info && info.miniProgram && info.miniProgram.envVersion
@@ -26,10 +26,10 @@ export function isProductionEnv() {
 	} catch (e) {
 		return false
 	}
-	// #endif
-	// #ifndef MP-WEIXIN
-	return process.env.NODE_ENV === 'production'
-	// #endif
+
+
+
+
 }
 
 // 测试环境可全局跳过；正式环境永远不跳过

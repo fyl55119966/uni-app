@@ -72,7 +72,7 @@
 			<coin-chart v-show="!overlayOpen" :collapsed="chart.xLabels.length === 0" :points="chart.points" :x-labels="chart.xLabels"
 				:height="500" :interactive="true" :time-labels="chart.pointTimes" :x-ratios="chart.ratios"
 				:label-ratios="chart.labelRatios" :label-points="chart.labelPointIndex"
-				:free-pointer="rangeDays() === 1" />
+				:free-pointer="rangeDays() === 1" :range="periodKey" />
 			<view v-if="chart.xLabels.length === 0" class="chart-state" @click="retryTrend">
 				<image class="chart-state__icon" src="/static/icons/ic-clock-retry.png" mode="aspectFit" />
 				<text class="chart-state__text">{{ chartError ? '走势加载失败，点击重试' : chartHint }}</text>
@@ -232,6 +232,9 @@ export default {
 			return change < 0 ? '#00A870' : '#D74842'
 		}
 	},
+	onLoad() {
+		uni.$on('coins:set-gram', this.onSheetGram)
+	},
 	onShow() {
 		this.load()
 		this.startClock()
@@ -249,6 +252,7 @@ export default {
 		this.stopTrendTimer()
 		clearTimeout(this.detailTimer)
 		clearTimeout(this.detailFallback)
+		uni.$off('coins:set-gram', this.onSheetGram)
 	},
 	methods: {
 		// 首图就绪后再加载详情长图（失败也兜底放行，别一直空着）
@@ -424,7 +428,7 @@ export default {
 			const date = new Date()
 			const pad = (value) => (value < 10 ? `0${value}` : `${value}`)
 			this.chartTime = `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-			// 横轴 5 个刻度只由 utils/gold-chart.js 的 todayAxis 生成，页面不再改写 xLabels
+			// 横轴刻度只由 utils/gold-chart.js 的 todayAxis 按真实时间生成，页面不再改写 xLabels
 		},
 		startClock() {
 			this.stopClock()
@@ -480,6 +484,14 @@ export default {
 			const gram = list[e.detail.current]
 			if (gram !== undefined && Number(gram) !== Number(this.activeGram)) this.activeGram = gram
 		},
+		// 订购抽屉里切换规格时，同步顶部 tab / 轮播
+		onSheetGram(gram) {
+			const next = Number(gram)
+			if (!next) return
+			const list = (this.coin.specs || []).map(Number)
+			if (list.indexOf(next) < 0) return
+			if (Number(this.activeGram) !== next) this.activeGram = next
+		},
 		async buy() {
 			if (!requireLogin('/pages/coins/index')) return
 			const gold = this.gold
@@ -490,7 +502,7 @@ export default {
 			}
 			if (!(await this.ensureRealname())) return
 			uni.navigateTo({
-				url: '/pages/goods_detail/index?type=bar&gram=' + this.activeGram
+				url: '/pages/buy-sheet/index?gram=' + this.activeGram + '&num=1'
 			})
 		},
 		// 实名校验：仅「已通过(1)」放行；其余弹出与参考图一致的提示弹窗

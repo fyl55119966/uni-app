@@ -21,7 +21,7 @@
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { getGuides } from '@/api/content.js'
+import { getGuides, getArticle } from '@/api/content.js'
 
 export default {
 	components: { navBar },
@@ -45,8 +45,21 @@ export default {
 	},
 	methods: {
 		async load() {
-			const list = await getGuides()
-			this.article = list.find((item) => item.id === this.id) || null
+			// 详情走 /article/details/{id}，取不到再回退列表项
+			try {
+				const detail = await getArticle(this.id)
+				if (detail) {
+					this.article = Object.assign({}, detail, {
+						reads: detail.views,
+						images: detail.images || []
+					})
+					return
+				}
+			} catch (e) {
+				console.warn('[guide-detail] 详情失败：', e && (e.message || e))
+			}
+			const list = await getGuides().catch(() => [])
+			this.article = list.find((item) => String(item.id) === String(this.id)) || null
 		}
 	}
 }

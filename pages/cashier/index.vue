@@ -29,12 +29,6 @@
 			</view>
 		</view>
 
-		<view class="debug">
-			<text class="debug__label">模拟结果</text>
-			<text class="debug__btn" @click="simulateFail">支付失败</text>
-			<text class="debug__btn" @click="simulateTimeout">支付超时</text>
-		</view>
-
 		<view class="btn">
 			<view class="button" :class="{ 'is-disabled': loading }" @click="pay">
 				{{ loading ? '处理中…' : '确认支付' }}
@@ -68,26 +62,6 @@
 				</view>
 			</view>
 		</view>
-
-		<view v-if="showTransfer" class="mask" @click="showTransfer = false">
-			<view class="dialog" @click.stop>
-				<text class="dialog__title">大额转账</text>
-				<view class="transfer">
-					<view class="transfer__row"><text>收款户名</text><text>上金所有金店</text></view>
-					<view class="transfer__row"><text>开户行</text><text>工商银行上海分行</text></view>
-					<view class="transfer__row"><text>账号</text><text>1000 0000 0000 0000</text></view>
-					<view class="transfer__row"><text>金额</text><text>¥{{ amountText }}</text></view>
-					<view class="transfer__row"><text>附言</text><text>{{ orderNo }}</text></view>
-				</view>
-				<view class="upload" @click="uploadProof">
-					<text class="upload__text">{{ proofPath ? '已选择凭证，点击重选' : '上传转账凭证' }}</text>
-				</view>
-				<view class="dialog__actions">
-					<view class="dialog__ghost" @click="showTransfer = false">取消</view>
-					<view class="dialog__primary" @click="submitTransfer">已转账，提交凭证</view>
-				</view>
-			</view>
-		</view>
 	</view>
 </template>
 
@@ -96,6 +70,8 @@ import navBar from '@/components/nav-bar/index.vue'
 import { getOrder, payOrder, failOrder, timeoutOrder } from '@/api/order.js'
 import { getGoldOrderDetail, payGoldOrder, payGoldBalance } from '@/api/gold-order.js'
 import { getMine } from '@/api/mine.js'
+import { checkPayPwd } from '@/api/paypwd.js'
+import { ensurePayPwdSet } from '@/utils/pay-guard.js'
 import { payMethods, isWeixin } from '@/utils/orderState.js'
 
 export default {
@@ -114,8 +90,6 @@ export default {
 			pwd: '',
 			boxIndexes: [1, 2, 3, 4, 5, 6],
 			keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'],
-			showTransfer: false,
-			proofPath: '',
 			loading: false,
 			isGoldOrder: false,
 			left: 15 * 60,
@@ -154,22 +128,19 @@ export default {
 		buildMethods() {
 			const weixin = isWeixin()
 			this.methods = [
-				{ key: 'wechat', name: '微信支付', desc: '使用微信快捷支付', icon: 'icon-weixin2', payStatus: weixin ? 1 : 0, mock: weixin },
-				{ key: 'alipay', name: '支付宝支付', desc: '使用支付宝支付', icon: 'icon-zhifubao', payStatus: weixin ? 0 : 1 },
 				{ key: 'balance', name: '余额支付', desc: '', icon: 'icon-yuezhifu', payStatus: 1 },
-				{ key: 'transfer', name: '大额转账', desc: '对公账户 + 上传凭证', icon: 'icon-yuezhifu1', payStatus: !weixin && Number(this.amount) > 50000 ? 1 : 0, transfer: true }
+				{ key: 'wechat', name: '微信支付', desc: '使用微信快捷支付', icon: 'icon-weixin2', payStatus: weixin ? 1 : 0, mock: weixin },
+				{ key: 'alipay', name: '支付宝支付', desc: '使用支付宝支付', icon: 'icon-zhifubao', payStatus: weixin ? 0 : 1 }
 			]
-			const first = this.methods.find((m) => m.payStatus)
-			this.methodKey = first ? first.key : ''
+			this.methodKey = 'balance'
 		},
 		selectMethod(item) {
 			if (!item.payStatus) return
 			this.methodKey = item.key
 		},
 		cancel() {
-			uni.navigateBack({
-				fail: () => uni.reLaunch({ url: '/pages/home/index' })
-			})
+			// 暂不支付：订单已创建，直接回订购列表（避免退回确认页重复下单）
+			uni.reLaunch({ url: '/pages/orders/index?tab=unpaid' })
 		},
 		async load() {
 			let order = await getOrder(this.orderNo)
@@ -217,16 +188,15 @@ export default {
 				this.countdown = h + ':' + m + ':' + s
 			}, 1000)
 		},
-		pay() {
+		async pay() {
 			if (this.loading) return
 			if (this.methodKey === 'balance') {
+				// 余额支付前先确认已设置支付密码（未设置则引导去设置）
+				const ready = await ensurePayPwdSet()
+				if (!ready) return
 				// 余额是否够用以后端为准，这里不再本地预判
 				this.pwd = ''
 				this.showPwd = true
-				return
-			}
-			if (this.methodKey === 'transfer') {
-				this.showTransfer = true
 				return
 			}
 			this.fakePay()
@@ -291,7 +261,7 @@ export default {
 				} catch (error) {
 					this.paying = false
 					this.loading = false
-					return uni.showToast({ title: (error && error.message) || '支付失败', icon: 'none' })
+					return this.onPayError(error)
 				}
 				this.paying = false
 				this.loading = false
@@ -309,12 +279,18 @@ export default {
 			}
 			this.paying = true
 			this.loading = true
-			const real = uni.getStorageSync('gold_pay_pwd') || '123456'
-			if (this.pwd !== real) {
-				await failOrder(this.orderNo, { method: 'balance', stage: this.stage, message: '支付密码错误' })
+			// 小店余额支付同样走后端支付密码校验
+			try {
+				await checkPayPwd(this.pwd)
+			} catch (error) {
 				this.paying = false
 				this.loading = false
-				return uni.showToast({ title: '支付密码错误', icon: 'none' })
+				const msg = (error && error.message) || '支付密码校验失败'
+				this.pwd = ''
+				if (/支付密码错误/.test(msg)) {
+					await failOrder(this.orderNo, { method: 'balance', stage: this.stage, message: '支付密码错误' })
+				}
+				return uni.showToast({ title: msg, icon: 'none' })
 			}
 			try {
 				await payOrder(this.orderNo, { method: 'balance', stage: this.stage })
@@ -331,37 +307,26 @@ export default {
 			this.paying = false
 			this.done()
 		},
-		uploadProof() {
-			uni.chooseImage({
-				count: 1,
-				success: (res) => {
-					this.proofPath = res.tempFilePaths[0]
-				}
-			})
-		},
-		async submitTransfer() {
-			if (!this.proofPath) {
-				return uni.showToast({ title: '请先上传转账凭证', icon: 'none' })
+		onPayError(error) {
+			const msg = (error && error.message) || '支付失败'
+			this.pwd = ''
+			uni.showToast({ title: msg, icon: 'none' })
+			if (/未设置|设置支付密码/.test(msg)) {
+				setTimeout(() => uni.navigateTo({ url: '/pages/security/pay/index' }), 600)
 			}
-			this.showTransfer = false
-			this.loading = true
-			await payOrder(this.orderNo, { method: 'transfer', stage: this.stage })
-			this.done()
-		},
-		async simulateFail() {
-			await failOrder(this.orderNo, { method: this.methodKey, stage: this.stage, message: '模拟支付失败' })
-			this.done()
-		},
-		async simulateTimeout() {
-			await timeoutOrder(this.orderNo)
-			this.done()
 		},
 		done() {
 			this.loading = false
 			if (this.timer) clearInterval(this.timer)
 			uni.showToast({ title: '支付成功', icon: 'success' })
 			setTimeout(() => {
-				uni.redirectTo({ url: `/pages/order_detail/index?orderNo=${this.orderNo}` })
+				// 3.7：尾款支付成功后必须选择收货地址；定金支付成功回订购详情
+				if (this.stage === 'balance') {
+					uni.reLaunch({ url: `/pages/address/list/index?select=1&pick=gold&orderNo=${this.orderNo}` })
+					return
+				}
+				// 支付成功：清掉整条结算链路，只留订购详情，返回时不再回到确认订单/收银台
+				uni.reLaunch({ url: `/pages/order_detail/index?orderNo=${this.orderNo}` })
 			}, 700)
 		}
 	}
@@ -517,23 +482,6 @@ export default {
 	}
 }
 
-.debug {
-	display: flex;
-	align-items: center;
-	margin: 24rpx 30rpx 0;
-	font-size: 22rpx;
-	color: $gold-ink-300;
-
-	&__label {
-		margin-right: 16rpx;
-	}
-
-	&__btn {
-		margin-right: 20rpx;
-		color: $gold-600;
-	}
-}
-
 .btn {
 	position: fixed;
 	left: 30rpx;
@@ -567,19 +515,6 @@ export default {
 	padding-top: 20rpx;
 	font-size: 24rpx;
 	color: $gold-ink-300;
-}
-
-.mask {
-	position: fixed;
-	left: 0;
-	right: 0;
-	top: 0;
-	bottom: 0;
-	z-index: 99;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background: rgba(0, 0, 0, 0.45);
 }
 
 .pwdpage {
@@ -711,93 +646,6 @@ export default {
 	&__del {
 		font-size: 44rpx;
 		color: #8C8C8C;
-	}
-}
-
-.dialog {
-	width: 580rpx;
-	padding: 40rpx;
-	border-radius: $gold-radius-lg;
-	background: #FFFFFF;
-
-	&__title {
-		display: block;
-		font-size: 32rpx;
-		font-weight: 700;
-		color: $gold-ink-800;
-		text-align: center;
-	}
-
-	&__input {
-		height: 88rpx;
-		margin-top: 30rpx;
-		padding: 0 24rpx;
-		border-radius: $gold-radius;
-		background: $gold-cream-50;
-		font-size: 32rpx;
-		text-align: center;
-	}
-
-	&__tip {
-		display: block;
-		margin-top: 16rpx;
-		font-size: 22rpx;
-		color: $gold-ink-300;
-		text-align: center;
-	}
-
-	&__actions {
-		display: flex;
-		margin-top: 36rpx;
-	}
-
-	&__ghost,
-	&__primary {
-		flex: 1;
-		height: 80rpx;
-		line-height: 80rpx;
-		border-radius: 40rpx;
-		text-align: center;
-		font-size: 28rpx;
-	}
-
-	&__ghost {
-		margin-right: 20rpx;
-		background: $gold-cream-50;
-		color: $gold-ink-500;
-	}
-
-	&__primary {
-		color: #3A2A10;
-		font-weight: 700;
-		background: $gold-gradient;
-	}
-}
-
-.transfer {
-	margin-top: 24rpx;
-
-	&__row {
-		display: flex;
-		justify-content: space-between;
-		padding: 10rpx 0;
-		font-size: 24rpx;
-		color: $gold-ink-500;
-	}
-}
-
-.upload {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	height: 100rpx;
-	margin-top: 20rpx;
-	border: 2rpx dashed $gold-400;
-	border-radius: $gold-radius;
-
-	&__text {
-		font-size: 24rpx;
-		color: $gold-600;
 	}
 }
 </style>

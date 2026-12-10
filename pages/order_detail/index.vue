@@ -1,8 +1,42 @@
 <template>
 	<view class="page">
-		<nav-bar title="订购详情" bg="#FFFAF0" />
+		<nav-bar title="订购详情" bg="#FFFAF0" :back-to="fromOrders ? '' : '/pages/orders/index'" />
 
-		<view v-if="!order" class="missing">
+		<view v-if="!order && !loaded" class="skeleton">
+			<view class="skeleton__status">
+				<view class="skeleton__bar skeleton__bar--status-title" />
+				<view class="skeleton__bar skeleton__bar--status-desc" />
+			</view>
+			<view class="skeleton__card">
+				<view class="skeleton__bar skeleton__bar--card-title" />
+				<view class="skeleton__line" />
+				<view class="skeleton__goods">
+					<view class="skeleton__thumb" />
+					<view class="skeleton__goods-body">
+						<view class="skeleton__bar skeleton__bar--goods" />
+						<view class="skeleton__bar skeleton__bar--gram" />
+					</view>
+				</view>
+			</view>
+			<view class="skeleton__card">
+				<view class="skeleton__bar skeleton__bar--card-title" />
+				<view class="skeleton__line" />
+				<view v-for="n in 6" :key="n" class="skeleton__row">
+					<view class="skeleton__bar skeleton__bar--label" />
+					<view class="skeleton__bar skeleton__bar--value" />
+				</view>
+			</view>
+			<view class="skeleton__card">
+				<view class="skeleton__bar skeleton__bar--card-title" />
+				<view class="skeleton__line" />
+				<view v-for="n in 2" :key="n" class="skeleton__row">
+					<view class="skeleton__bar skeleton__bar--label" />
+					<view class="skeleton__bar skeleton__bar--value" />
+				</view>
+			</view>
+		</view>
+
+		<view v-else-if="!order" class="missing">
 			<text class="missing__title">订单不存在或已删除</text>
 			<text class="missing__desc">请从「我的订购」重新进入</text>
 			<view class="missing__btn" @click="goOrders">返回我的订购</view>
@@ -12,9 +46,9 @@
 			<view class="status">
 				<text class="status__title">{{ statusText }}</text>
 				<text class="status__desc">{{ statusDesc }}</text>
-				<view v-if="tailDeadlineText" class="status__deadline">
-					<text class="status__deadline-label">尾款截止</text>
-					<text class="status__deadline-date">{{ tailDeadlineText }}</text>
+				<view v-if="deadlineText && !isRefunded && !isCancelled" class="status__deadline">
+					<text class="status__deadline-label">{{ deadlineLabel }}</text>
+					<text class="status__deadline-date">{{ deadlineText }}</text>
 				</view>
 			</view>
 
@@ -50,12 +84,16 @@
 					<text class="row__value">¥{{ money(order.total) }}</text>
 				</view>
 				<view v-if="order.depositPaid" class="row row--deposit">
-					<text class="row__label">已付定金</text>
+					<text class="row__label">{{ isRefunded ? '原付定金' : '已付定金' }}</text>
 					<text class="row__value">¥{{ money(order.deposit) }}</text>
 				</view>
-				<view v-if="order.depositPaid && !order.balancePaid" class="row row--tail">
-					<text class="row__label">待付尾款</text>
+				<view v-if="order.depositPaid && !order.balancePaid && !isRefunded" class="row row--tail">
+					<text class="row__label">预计尾款</text>
 					<text class="row__value">¥{{ money(tailDisplay) }}</text>
+				</view>
+				<view v-if="isRefunded" class="row row--closed">
+					<text class="row__label">订单已关闭</text>
+					<text class="row__value">¥0.00</text>
 				</view>
 			</view>
 
@@ -70,13 +108,13 @@
 					<text class="row__label">下单时间</text>
 					<text class="row__value">{{ order.createdAtText }}</text>
 				</view>
-				<view v-if="coolingText" class="row">
+				<view v-if="coolingText && !isRefunded && !isCancelled" class="row">
 					<text class="row__label">可退订时间</text>
 					<text class="row__value">{{ coolingText }}</text>
 				</view>
-				<view v-if="tailDeadlineText" class="row">
-					<text class="row__label">尾款截止时间</text>
-					<text class="row__value">{{ tailDeadlineText }}</text>
+				<view v-if="deadlineText && !isRefunded && !isCancelled" class="row">
+					<text class="row__label">{{ deadlineLabel }}时间</text>
+					<text class="row__value">{{ deadlineText }}</text>
 				</view>
 			</view>
 
@@ -87,6 +125,7 @@
 					:class="canceling ? 'is-disabled' : ''"
 					@click="refund"
 				>{{ canceling ? '退订处理中' : '退订' }}</view>
+				<view v-if="isRefunded || isCancelled" class="bar__btn bar__btn--primary bar__btn--single" @click="goOrders">返回订单列表</view>
 				<view v-if="needAddress" class="bar__btn bar__btn--primary" @click="pickAddress">选择收货地址</view>
 				<view v-if="payText" class="bar__btn bar__btn--primary" @click="action">{{ payText }}</view>
 			</view>
@@ -110,6 +149,8 @@ const STATUS_MAP = {
 	receiving: '待收货',
 	paid: '已完成',
 	closed: '已关闭',
+	cancelled: '已取消',
+	refunded: '已退订',
 	breach: '已违约'
 }
 
@@ -121,8 +162,11 @@ const STATUS_BY_CODE = {
 	30: 'performing',
 	40: 'receiving',
 	50: 'paid',
+	70: 'refunded',
+	80: 'cancelled',
 	60: 'performing',
-	85: 'breach'
+	85: 'breach',
+	99: 'closed'
 }
 
 export default {
@@ -132,64 +176,93 @@ export default {
 			orderNo: '',
 			order: null,
 			loading: false,
+			loaded: false,
+			fromOrders: false,
 			showRefund: false
 		}
 	},
 	computed: {
 		statusText() {
 			if (!this.order) return ''
+			// 状态标题取后端 gold_status_text；缺失时才用本地映射
 			return this.order.statusText || STATUS_MAP[this.order.status] || '处理中'
 		},
 		statusDesc() {
 			if (!this.order) return ''
-			if (this.order.balancePaid) return '交易已完成，感谢您的订购'
-			if (!this.order.depositPaid) return '请尽快支付定金，超时订单将关闭'
-			return '请在截止时间前支付尾款'
+			// 标题下的描述取后端 order_type_text
+			return this.order.orderTypeText || ''
+		},
+		isCancelled() {
+			if (!this.order) return false
+			return this.order.status === 'cancelled' || this.order.statusText === '已取消'
+		},
+		isRefunded() {
+			if (!this.order) return false
+			return this.order.status === 'refunded' || this.order.statusText === '已退订'
 		},
 		gramText() {
+			if (!this.order) return '—'
 			const g = Number(this.order.gram || 0)
 			return g ? g.toFixed(4) + 'g' : '—'
 		},
 		priceText() {
+			if (!this.order) return '—'
 			const p = Number(this.order.price || 0)
 			return p ? '¥' + p.toFixed(2) + '/g' : '—'
 		},
 		tailDeadlineText() {
 			return this.fmt(this.order && this.order.tailDeadline)
 		},
+		depositDeadlineText() {
+			// 3.2：创建后 30 分钟内需支付定金，否则自动取消
+			const at = Number((this.order && this.order.addTime) || 0)
+			return at ? this.fmt(at + 30 * 60) : ''
+		},
+		deadlineText() {
+			if (!this.order) return ''
+			return this.order.status === 'pending_deposit' ? this.depositDeadlineText : this.tailDeadlineText
+		},
+		deadlineLabel() {
+			return this.order && this.order.status === 'pending_deposit' ? '定金截止' : '尾款截止'
+		},
 		coolingText() {
 			return this.fmt(this.order && this.order.coolingUntil)
 		},
 		canRefund() {
 			if (!this.order) return false
+			if (this.isRefunded) return false
 			if (this.order.balancePaid || this.order.status === 'closed' || this.order.status === 'breach') return false
 			if (this.order.canceling) return false
-			if (this.order.canCancel) return true
-			return Number(this.order.coolingUntil || 0) > 0
+			// 是否可退订完全以后端 can_cancel 为准，不再用冷却时间兜底
+			return this.order.canCancel === true
 		},
 		canceling() {
 			return !!(this.order && this.order.canceling)
 		},
 		tailDisplay() {
+			// 详情按接口口径展示「预计尾款」= 当前金价计算值；最终以支付时后台实时金价为准
 			if (!this.order) return 0
 			return Number(this.order.estimatedTail || 0) || Number(this.order.tail || 0)
 		},
 		payText() {
 			if (!this.order) return ''
+			if (this.isRefunded || this.isCancelled) return ''
 			if (!this.order.depositPaid) return '支付定金¥' + this.money(this.order.deposit)
 			if (!this.order.balancePaid) return '支付尾款¥' + this.money(this.tailDisplay)
 			return ''
 		},
 		needAddress() {
-			// 30 全款待发货：支付尾款后必须选择收货地址（3.7）
-			return !!(this.order && this.order.status === 'performing')
+			// 3.7：仅 30 全款待发货需要补充收货地址
+			return !!(this.order && this.order.statusCode === 30)
 		},
 		showBar() {
-			return this.canRefund || !!this.payText || this.needAddress
+			return this.isRefunded || this.isCancelled || this.canRefund || !!this.payText || this.needAddress
 		}
 	},
 	onLoad(query) {
 		this.orderNo = query.orderNo || ''
+		// 从「我的订购」列表进来：navigateBack 保留原 tab；其余入口（支付后 reLaunch 等）固定回订购列表
+		this.fromOrders = query.from === 'orders'
 		this.load()
 	},
 	onShow() {
@@ -202,13 +275,17 @@ export default {
 			})
 		},
 		async load() {
-			if (this.loading || !this.orderNo) return
+			if (this.loading || !this.orderNo) {
+				if (!this.orderNo) this.loaded = true
+				return
+			}
 			this.loading = true
 			try {
 				const remote = await this.loadGoldOrder()
 				this.order = remote || (await this.loadLocalOrder())
 			} finally {
 				this.loading = false
+				this.loaded = true
 			}
 		},
 		async loadGoldOrder() {
@@ -232,12 +309,14 @@ export default {
 					balancePaid: d.balancePaid,
 					statusCode: code,
 					statusText: d.statusText,
+					orderTypeText: d.orderTypeText,
 					status: STATUS_BY_CODE[code] || (d.balancePaid ? 'paid' : d.depositPaid ? 'pending_balance' : 'pending_deposit'),
 					canCancel: d.canCancel,
 					canceling: d.canceling,
 					refundAmount: d.refundAmount,
 					coolingUntil: d.coolingUntil,
 					tailDeadline: d.tailDeadline,
+					addTime: d.addTime,
 					createdAtText: d.addTimeText || this.fmt((d.addTime || 0) * 1000)
 				}
 			} catch (e) {
@@ -332,6 +411,116 @@ export default {
 		color: #FFFFFF;
 		background: linear-gradient(135deg, #E8B94F 0%, #D8A840 100%);
 		border-radius: 48rpx;
+	}
+}
+
+.skeleton {
+	padding-bottom: 24rpx;
+
+	&__status {
+		display: flex;
+		flex-direction: column;
+		padding: 28rpx 32rpx 32rpx;
+		background: #D8A840;
+	}
+
+	&__bar {
+		background: #EFE9DF;
+		border-radius: 8rpx;
+		animation: skeleton-pulse 1.4s ease-in-out infinite;
+	}
+
+	&__status &__bar {
+		background: rgba(255, 255, 255, 0.42);
+	}
+
+	&__bar--status-title {
+		width: 300rpx;
+		height: 44rpx;
+	}
+
+	&__bar--status-desc {
+		width: 420rpx;
+		height: 26rpx;
+		margin-top: 16rpx;
+	}
+
+	&__card {
+		margin: 24rpx 24rpx 0;
+		padding: 28rpx 28rpx 16rpx;
+		background: #FFFFFF;
+		border-radius: 24rpx;
+	}
+
+	&__bar--card-title {
+		width: 140rpx;
+		height: 32rpx;
+	}
+
+	&__line {
+		height: 1rpx;
+		margin: 20rpx 0 8rpx;
+		background: #F5F1E9;
+	}
+
+	&__goods {
+		display: flex;
+		align-items: center;
+		padding: 8rpx 0 16rpx;
+	}
+
+	&__thumb {
+		width: 180rpx;
+		height: 180rpx;
+		flex-shrink: 0;
+		border-radius: 12rpx;
+		background: #F7F3EA;
+		animation: skeleton-pulse 1.4s ease-in-out infinite;
+	}
+
+	&__goods-body {
+		display: flex;
+		flex-direction: column;
+		margin-left: 24rpx;
+	}
+
+	&__bar--goods {
+		width: 220rpx;
+		height: 32rpx;
+	}
+
+	&__bar--gram {
+		width: 140rpx;
+		height: 26rpx;
+		margin-top: 14rpx;
+	}
+
+	&__row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 16rpx 0;
+	}
+
+	&__bar--label {
+		width: 130rpx;
+		height: 26rpx;
+	}
+
+	&__bar--value {
+		width: 150rpx;
+		height: 26rpx;
+	}
+}
+
+@keyframes skeleton-pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+
+	50% {
+		opacity: 0.55;
 	}
 }
 
@@ -461,6 +650,12 @@ export default {
 	&--tail .row__value {
 		color: #DC8418;
 	}
+
+	&--closed .row__label,
+	&--closed .row__value {
+		color: #DC8418;
+		font-weight: 700;
+	}
 }
 
 .bar {
@@ -500,6 +695,10 @@ export default {
 			font-weight: 700;
 			color: #FFFFFF;
 			background: linear-gradient(135deg, #E8B94F 0%, #D8A840 100%);
+		}
+
+		&--single {
+			margin-left: 0;
 		}
 	}
 }

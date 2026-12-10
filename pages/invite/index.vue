@@ -322,17 +322,13 @@ export default {
 					const item = res && res[0]
 					if (!item || !item.node) return
 					const canvas = item.node
-					const cssSize = Math.round(uni.upx2px(216))
 					const count = qr.getModuleCount()
 					const quiet = 2
 					const cell = 8
 					const size = (count + quiet * 2) * cell
 					canvas.width = size
 					canvas.height = size
-					if (canvas.style) {
-						canvas.style.width = cssSize + 'px'
-						canvas.style.height = cssSize + 'px'
-					}
+					// 不写行内 px 尺寸：交给 wxss 的 rpx 尺寸控制，避免滚动时原生 canvas 按行内尺寸重算导致抖动
 					const ctx = canvas.getContext('2d')
 					// uni 在 H5 会给 context 预置 dpr 缩放；按实际变换反算逻辑坐标
 					let scale = 1
@@ -356,6 +352,15 @@ export default {
 							}
 						}
 					}
+					// 画完立即转成图片：原生 canvas 在滚动时会被单独合成，容易和页面错位抖动
+					// #ifdef MP
+					uni.canvasToTempFilePath({
+						canvas,
+						success: (file) => {
+							if (file && file.tempFilePath) this.qrSrc = file.tempFilePath
+						}
+					})
+					// #endif
 				})
 		},
 		// #ifdef H5
@@ -525,7 +530,9 @@ $serif: Georgia, "Times New Roman", "Songti SC", "STSong", serif;
 		flex: none;
 		width: 232rpx;
 		height: 232rpx;
-		padding: 8rpx;
+		padding: 6rpx;
+		overflow: hidden;
+		transform: translateZ(0);
 		border: 2rpx solid #F2E7D2;
 		border-radius: 12rpx;
 		background: #FFFAF0;

@@ -66,16 +66,16 @@ export function login(data) {
  * @param {Object} data
  */
 export function silenceAuth(data) {
-	//#ifdef MP
+
 	return request.get("v2/wechat/silence_auth", data, {
 		noAuth: true
 	});
-	//#endif
-	//#ifdef H5
-	return request.get("v2/wechat/auth_type", data, {
-		noAuth: true
-	});
-	//#endif
+
+
+
+
+
+
 }
 
 /**

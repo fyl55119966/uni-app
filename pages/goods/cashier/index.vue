@@ -33,7 +33,7 @@
 		<view v-if="wxPayVisible" class="wxpay-mask" @click="cancelWxPay">
 			<view class="wxpay" @click.stop>
 				<view class="wxpay__head">
-					<view class="wxpay__title">微信支付</view>
+					<view class="wxpay__title">{{ payPwdKind === 'yue' ? '余额支付' : '微信支付' }}</view>
 					<view class="wxpay__amount"><text class="wxpay__sign">￥</text>{{ payPriceShow }}</view>
 				</view>
 				<view class="wxpay__hint">请输入支付密码</view>
@@ -130,6 +130,7 @@
 				wxPayVisible: false,
 				wxPayPwd: '',
 				wxPaying: false,
+				payPwdKind: 'weixin',
 				oid: 0,
 				is_gift: 0
 			}
@@ -160,6 +161,8 @@
 			this.getBasicConfig()
 		},
 		onShow() {
+			// H5 没有 wx.getEnterOptionsSync，跳过小程序返参处理
+			if (typeof wx === 'undefined' || typeof wx.getEnterOptionsSync !== 'function') return
 			let options = wx.getEnterOptionsSync();
 			if (options.scene == '1038' && options.referrerInfo.appId == 'wxef277996acc166c3' && this.initIn) {
 				// 代表从收银台小程序返回
@@ -283,6 +286,36 @@
 				}
 				this.wxPaying = true
 				uni.showLoading({ title: '支付中', mask: true })
+				if (this.payPwdKind === 'yue') {
+					// 4.1 小店订单余额支付：真实接口，后端校验支付密码
+					orderPay({
+						uni: this.orderId,
+						paytype: 'yue',
+						type: this.friendPay ? 1 : 0,
+						password: this.wxPayPwd
+					}).then(res => {
+						uni.hideLoading()
+						this.wxPaying = false
+						const status = res && res.data ? res.data.status : ''
+						if (status === 'SUCCESS') {
+							this.wxPayVisible = false
+							this.wxPayPwd = ''
+							uni.showToast({ title: '支付成功', icon: 'success' })
+							setTimeout(() => {
+								uni.reLaunch({ url: '/pages/orders/index' })
+							}, 900)
+							return
+						}
+						this.wxPayPwd = ''
+						this.$util.Tips({ title: (res && res.msg) || '支付失败' })
+					}).catch(err => {
+						uni.hideLoading()
+						this.wxPaying = false
+						this.wxPayPwd = ''
+						this.$util.Tips({ title: (err && err.message) || '支付失败' })
+					})
+					return
+				}
 				setTimeout(() => {
 					uni.hideLoading()
 					this.wxPaying = false
@@ -310,8 +343,12 @@
 					title: that.$t(`请选择要支付的订单`)
 				});
 
-				// 模拟真实微信支付场景：先弹密码框，确认后再走支付成功
-				if (paytype === 'weixin') {
+				// 余额支付需要 6 位支付密码（4.1），微信支付沿用本地演示弹窗
+				if (paytype === 'yue' && parseFloat(number) < parseFloat(that.payPriceShow)) return that.$util.Tips({
+					title: that.$t(`余额不足`)
+				});
+				if (paytype === 'weixin' || paytype === 'yue') {
+					that.payPwdKind = paytype
 					that.wxPayPwd = ''
 					that.wxPaying = false
 					that.wxPayVisible = true

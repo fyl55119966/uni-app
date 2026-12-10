@@ -31,7 +31,7 @@
 
 		<view class="cats">
 			<view v-for="(item, index) in shop.categories" :key="item" class="cats__item"
-				:class="{ 'is-active': index === active }" @click="active = index">
+				:class="{ 'is-active': index === active }" @click="switchCat(index)">
 				<text class="cats__text">{{ item }}</text>
 				<view v-if="index === active" class="cats__line" />
 			</view>
@@ -46,8 +46,8 @@
 					<text class="card__sold">已售{{ item.sold }}件</text>
 				</view>
 				<text class="card__title">{{ item.title }}</text>
-				<text class="card__fav"><text class="card__heart">♥</text> {{ item.fav }}人关注  已售{{ item.sold }}件</text>
-				<text class="card__gram">{{ item.gram }}</text>
+				<text v-if="item.fav !== undefined" class="card__fav"><text class="card__heart">♥</text> {{ item.fav }}人关注  已售{{ item.sold }}件</text>
+				<text v-if="item.gram" class="card__gram">{{ item.gram }}</text>
 				<view class="card__price">
 					<g-price :value="item.price" size="md" color="#EF5E4F" />
 				</view>
@@ -64,8 +64,7 @@
 import pageFooter from '@/components/page-footer/index.vue'
 import gPrice from '@/components/g-price/index.vue'
 import gEmpty from '@/components/g-empty/index.vue'
-import { getShop, getShopMock } from '@/api/shop.js'
-import { allGoods } from '@/api/goods.js'
+import { getShopMock, getShopCategories, getShopProducts } from '@/api/shop.js'
 
 export default {
 	components: { pageFooter, gPrice, gEmpty },
@@ -74,10 +73,13 @@ export default {
 			gold: '869.93',
 			hintChars: '左右滑动查看更多'.split(''),
 			active: 0,
-			shop: { categories: [], banners: [], products: [] }
+			cats: [],
+			mockMode: false,
+			shop: { categories: ['全部'], banners: [], products: [] }
 		}
 	},
 	computed: {
+		// 顶部轮播跟随分类 tab：不再用价格做筛选，金币（price=0）也要出现在自己的分类里
 		banners() {
 			const list = this.shop.banners || []
 			if (this.active === 0) return list
@@ -85,9 +87,12 @@ export default {
 			return list.filter((item) => item.category === category)
 		},
 		filtered() {
-			if (this.active === 0) return this.shop.products
-			const category = this.shop.categories[this.active]
-			return this.shop.products.filter((item) => item.category === category)
+			// 真实接口：列表已按 sid 由后端过滤；mock 兜底时按分类名前端过滤
+			if (this.mockMode && this.active > 0) {
+				const category = this.shop.categories[this.active]
+				return this.shop.products.filter((item) => item.category === category)
+			}
+			return this.shop.products
 		}
 	},
 	onShow() {
@@ -95,20 +100,56 @@ export default {
 	},
 	methods: {
 		async load() {
-			// /shop、/goods/bar/* 后端还没就绪，任何一步失败都回退到完整 mock，避免小店空白
+			// 分类与商品走后端，接口异常时回退完整 mock，避免小店空白
 			try {
-				const [shop, goods] = await Promise.all([getShop(), allGoods()])
-				const jewelry = (goods || []).filter((item) => item.type === 'jewelry')
-				const fallback = getShopMock()
-				this.shop = {
-					categories: (shop && shop.categories && shop.categories.length) ? shop.categories : fallback.categories,
-					banners: (shop && shop.banners && shop.banners.length) ? shop.banners : fallback.banners,
-					products: jewelry.length ? jewelry : fallback.products
-				}
+				const cats = await getShopCategories()
+				this.cats = cats
+				this.shop.categories = ['全部', ...cats.map((item) => item.name)]
+				if (this.active >= this.shop.categories.length) this.active = 0
+				this.mockMode = false
+				const all = await getShopProducts('')
+				this.shop.banners = this.buildBanners(all, cats)
+				if (this.active === 0) this.shop.products = all
+				else await this.loadProducts()
 			} catch (error) {
 				console.warn('[shop] 商品接口不可用，使用本地 mock：', error && error.message)
+				this.mockMode = true
+				this.cats = []
 				this.shop = getShopMock()
 			}
+		},
+		// 顶部轮播同样取商品接口：不再按价格筛选（金币 price=0 也保留），最多 6 条
+		buildBanners(list, cats) {
+			return (list || [])
+				.filter((item) => item.image)
+				.slice(0, 6)
+				.map((item) => {
+					const cat = (cats || []).find((c) => String(c.id) === String(item.category))
+					return {
+						id: item.id,
+						category: cat ? cat.name : '全部',
+						image: item.image,
+						title: item.title,
+						price: item.price,
+						labor: item.labor,
+						gold: this.gold,
+						tag: '马上换'
+					}
+				})
+		},
+		async loadProducts() {
+			if (this.mockMode) return
+			const cat = this.active > 0 ? this.cats[this.active - 1] : null
+			this.shop.products = await getShopProducts(cat ? cat.id : '')
+		},
+		switchCat(index) {
+			if (index === this.active) return
+			this.active = index
+			if (this.mockMode) return
+			this.loadProducts().catch((error) => {
+				console.warn('[shop] 分类商品加载失败：', error && error.message)
+				this.shop.products = []
+			})
 		},
 		money(value) {
 			return Number(value || 0).toFixed(2)

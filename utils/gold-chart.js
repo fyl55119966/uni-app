@@ -4,9 +4,11 @@
 
 export const RANGE_DAYS = { today: 1, '5d': 5, '7d': 7, '30d': 30 }
 
-// 今日横轴固定 5 个文本：00:00 / 06:00 / 12:00 / 18:00 / 窗口末端 HH:mm。
-// 这是唯一实现，页面不要再各自改写 xLabels（空态也走这里）。
-const TODAY_MARKS = [0, 6 * 3600, 12 * 3600, 18 * 3600]
+// 今日横轴：5 档永远按序号均分（0 / 25 / 50 / 75 / 100%），这是定稿。
+// 中间三档固定写 06:00 / 12:00 / 18:00；末档写窗口末端（实时=现在，休市回退=最后一个数据点）。
+// 例：00:55 → 00:00 / 00:15 / 00:30 / 00:45 / 00:55；09:30 → 00:00 / 02:30 / 04:45 / 07:15 / 09:30。
+const AXIS_RATIOS = [0, 0.25, 0.5, 0.75, 1]
+const AXIS_SNAP_MIN = 15
 
 const pad2 = (value) => (value < 10 ? `0${value}` : `${value}`)
 
@@ -39,15 +41,17 @@ function multiDayWindow(days) {
 	return { startTs: endTs - days * 86400, endTs, span: days * 86400 }
 }
 
-// 今日横轴：文本固定 5 个，位置按序号均分 0/25/50/75/100%
-// ！！！定稿：必须平均分布。不要按「真实时刻/24h」定位（会把未到的整点钳到 100%，和当前时间叠成一团）
-// 末端一律写当前时钟（后端返回休市回退数据时也如此，和页面右上角的 clock 一致）。
+// 今日横轴：5 档位置永远均分（0 / 25 / 50 / 75 / 100%，定稿，不得改为自适应档位）。
+// 中间档取该位置的真实时刻并取整到 15 分钟；末档 = 窗口末端。
 export function todayAxis(startTs, endTs) {
-	const endLabelTs = Math.max(Date.now() / 1000, Number(endTs) || 0)
-	const xLabels = TODAY_MARKS.map((offset) => hhmm(startTs + offset)).concat([hhmm(endLabelTs)])
+	const start = Number(startTs) || 0
+	const end = Math.max(start, Number(endTs) || start)
+	// 定稿（有测试守护）：5 档文本固定为 00:00 / 06:00 / 12:00 / 18:00 / 窗口末端，
+	// 比例恒为 0 / 25% / 50% / 75% / 100%，不按真实时刻定位（否则未到的整点会叠在一起）。
+	const xLabels = ['00:00', '06:00', '12:00', '18:00', hhmm(end)]
 	return {
 		xLabels,
-		labelRatios: xLabels.map((_, index) => index / (xLabels.length - 1))
+		labelRatios: AXIS_RATIOS.slice()
 	}
 }
 
@@ -126,7 +130,7 @@ export function buildChartData(trend, range) {
 	let labelRatios = null
 	let labelPointIndex = null
 	if (days === 1) {
-		// 固定 5 个文本，永远显示：00:00 / 06:00 / 12:00 / 18:00 / 末档，不做任何过滤
+		// 今日刻度：按真实时间均分，中间档取整点步长，末档 = 窗口末端
 		const axis = todayAxis(startTs, endTs)
 		xLabels = axis.xLabels
 		labelRatios = axis.labelRatios

@@ -7,8 +7,8 @@
 			<text class="wallet__label">账户余额（元）</text>
 			<text class="wallet__num">{{ money(wallet.balance) }}</text>
 			<view class="wallet__meta">
-				<text class="wallet__meta-item">总金额：¥{{ money(wallet.total) }}</text>
-				<text class="wallet__meta-item wallet__meta-item--right">已提现：¥{{ money(wallet.withdrawn) }}</text>
+				<text class="wallet__meta-item">总金额：{{ moneyText(wallet.total) }}</text>
+				<text class="wallet__meta-item wallet__meta-item--right">已提现：{{ moneyText(wallet.withdrawn) }}</text>
 			</view>
 			<view class="wallet__actions">
 				<view class="wallet__btn wallet__btn--pay" @click="recharge">
@@ -74,7 +74,7 @@
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { getWallet } from '@/api/wallet.js'
+import { getWallet, getRemoteWallet } from '@/api/wallet.js'
 
 export default {
 	components: { navBar },
@@ -107,8 +107,19 @@ export default {
 				.reduce((s, t) => s + Number(t.amount), 0)
 		}
 	},
-	onShow() {
-		this.wallet = getWallet()
+	async onShow() {
+		const remote = await getRemoteWallet()
+		if (remote) {
+			this.wallet = {
+				balance: remote.balance,
+				total: remote.total,
+				withdrawn: remote.withdrawn,
+				transactions: remote.transactions || []
+			}
+			return
+		}
+		// 拿不到真实余额时不展示本地 mock 流水，避免把测试数据当真实余额
+		this.wallet = { balance: 0, total: null, withdrawn: null, transactions: [] }
 	},
 	methods: {
 		fmtTime(value) {
@@ -123,6 +134,10 @@ export default {
 
 		money(value) {
 			return Number(value || 0).toFixed(2)
+		},
+		moneyText(value) {
+			if (value === null || value === undefined || value === '') return '—'
+			return '¥' + Number(value).toFixed(2)
 		},
 		onType(event) {
 			this.typeIndex = Number(event.detail.value)

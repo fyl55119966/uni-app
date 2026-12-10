@@ -24,7 +24,7 @@
 			<coin-chart :collapsed="chart.points.length === 0" :points="chart.points" :x-labels="chart.xLabels"
 				:height="420" :interactive="true" :snap-to-labels="period !== 'today'"
 				:time-labels="chart.pointTimes" :x-ratios="chart.ratios" :label-ratios="chart.labelRatios"
-				:label-points="chart.labelPointIndex" :free-pointer="period === 'today'" />
+				:label-points="chart.labelPointIndex" :free-pointer="period === 'today'" :range="period" />
 		</view>
 
 		<view class="form">
@@ -52,14 +52,14 @@
 					<text class="row__label">回收单价:</text>
 					<text class="row__strong">¥{{ unitPrice.toFixed(2) }}/克</text>
 				</view>
-				<text class="row__sub">{{ priceHint }}</text>
+				<text class="row__sub">实时金价 ¥{{ livePriceText }} − ¥0.5</text>
 			</view>
 			<view class="row row--stack">
 				<view class="row__top">
 					<text class="row__label">结算总额:</text>
 					<text class="row__strong">¥{{ total.toFixed(2) }}</text>
 				</view>
-				<text class="row__sub">回收单价 × 商品数量</text>
+				<text class="row__sub">回收单价 × 商品数量{{ weight > 0 ? '（' + weight + 'g）' : '' }}</text>
 			</view>
 			<view class="row row--stack">
 				<view class="row__top">
@@ -67,23 +67,6 @@
 					<text class="row__strong">¥{{ deposit.toFixed(2) }}</text>
 				</view>
 				<text class="row__sub">结算总额 × {{ depositPercent }}%，寄货前缴纳</text>
-			</view>
-			<view v-if="trial" class="row row--stack">
-				<view class="row__top">
-					<text class="row__label">预估服务费:</text>
-					<text class="row__strong">¥{{ serviceFee.toFixed(2) }}</text>
-				</view>
-				<text class="row__sub">仅展示，完成时按验收克重计收</text>
-			</view>
-		</view>
-
-		<view v-if="receiverInfo" class="form">
-			<view class="row row--stack">
-				<view class="row__top">
-					<text class="row__label">寄回地址:</text>
-					<text class="row__strong">{{ receiverInfo.name }} {{ receiverInfo.phone }}</text>
-				</view>
-				<text class="row__sub">{{ receiverInfo.address }}</text>
 			</view>
 		</view>
 
@@ -133,65 +116,13 @@
 				<view class="picker__btn is-main" @click="confirmProduct">确认选择</view>
 			</view>
 		</view>
-
-		<view v-if="quoteVisible" class="qmask" @click="closeQuote" />
-
-		<view v-if="quoteVisible && quote" class="qsheet">
-			<view class="qsheet__bar" />
-			<text class="qsheet__title">回收试算结果</text>
-			<text class="qsheet__sub">POST /gold/recycle/confirm</text>
-			<scroll-view scroll-y class="qsheet__body">
-				<view class="qsheet__row"><text class="qsheet__k">商品</text><text class="qsheet__v">{{ quote.productName || '—' }}</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">规格</text><text class="qsheet__v">{{ quote.skuName || '—' }}</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">件数</text><text class="qsheet__v">{{ quote.num }}</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">申报克重</text><text class="qsheet__v">{{ quote.weight }}g</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">约定回收价</text><text class="qsheet__v">¥{{ money(quote.recyclePrice) }}/克</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">结算总额</text><text class="qsheet__v">¥{{ money(quote.settleTotal) }}</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">保证金比例</text><text class="qsheet__v">{{ quote.depositRatio }}%</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">保证金</text><text class="qsheet__v">¥{{ money(quote.depositAmount) }}</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">服务费率</text><text class="qsheet__v">{{ quote.serviceFeeRate }}%</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">预估服务费</text><text class="qsheet__v">¥{{ money(quote.serviceFeeEstimate) }}</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">当前余额</text><text class="qsheet__v">¥{{ money(quote.balance) }}</text></view>
-				<view class="qsheet__row"><text class="qsheet__k">还需充值</text><text class="qsheet__v">¥{{ money(quote.needRecharge) }}</text></view>
-				<view class="qsheet__row qsheet__row--stack">
-					<text class="qsheet__k">寄送信息</text>
-					<text class="qsheet__v">{{ quote.receiverName }} {{ quote.receiverPhone }}</text>
-					<text class="qsheet__v qsheet__v--sub">{{ quote.receiverAddress }}</text>
-				</view>
-				<view class="qsheet__row"><text class="qsheet__k">合同名称</text><text class="qsheet__v">{{ quote.contractTitle || '—' }}</text></view>
-			</scroll-view>
-			<view v-if="submitError" class="qsheet__error">{{ submitError }}</view>
-			<view class="qsheet__actions">
-				<view v-if="quote.needRecharge > 0" class="qsheet__btn is-ghost" @click="goRecharge">去充值</view>
-				<view class="qsheet__btn is-main" :class="{ 'is-disabled': submitting }" @click="submitOrder">
-					{{ submitting ? '提交中…' : '确认提交' }}
-				</view>
-			</view>
-		</view>
-
-		<view v-if="pwdVisible" class="psheet">
-			<view class="psheet__mask" @click="closePwd" />
-			<view class="psheet__panel">
-				<text class="psheet__title">请输入支付密码</text>
-				<text class="psheet__label">支付保证金</text>
-				<text class="psheet__amount">¥{{ money(payAmount) }}</text>
-				<text v-if="pwdError" class="psheet__error">{{ pwdError }}</text>
-				<view class="psheet__dots">
-					<view v-for="n in dotIndexes" :key="n" class="psheet__dot" :class="{ 'is-on': pwd.length >= n }" />
-				</view>
-				<text class="psheet__hint">演示密码 123456（设置页可改）</text>
-				<view class="psheet__keys">
-					<view v-for="k in pwdKeys" :key="k.v" class="psheet__key" :class="{ 'is-blank': k.v === '' }" @click="pressKey(k.v)">{{ k.t }}</view>
-				</view>
-			</view>
-		</view>
 	</view>
 </template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
 import { requireLogin, hasRealname } from '@/utils/guard.js'
-import { getRecycleProducts, confirmRecycle, createRecycleOrder, payRecycleOrder, getRecycleConfig, getRecyclePrice } from '@/api/recycle.js'
+import { getRecycleProducts, confirmRecycle, createRecycleOrder, getRecycleConfig, getRecyclePrice } from '@/api/recycle.js'
 import coinChart from '@/components/coin-chart/index.vue'
 import { getGoldTrend } from '@/api/coins.js'
 import { buildChartData, emptyChart } from '@/utils/gold-chart.js'
@@ -240,24 +171,7 @@ export default {
 			product: null,
 			// 4.1 回收试算结果：有值时页面金额全部以接口为准，没有时退回本地估算
 			trial: null,
-			// 点击「立即预约」后展示的接口返回弹窗
-			quote: null,
-			quoteVisible: false,
 			submitting: false,
-			// 确认提交（4.2 create → 密码 → 4.3 pay）
-			submitError: '',
-			orderId: '',
-			pwdVisible: false,
-			pwd: '',
-			pwdError: '',
-			payAmount: 0,
-			dotIndexes: [1, 2, 3, 4, 5, 6],
-			pwdKeys: [
-				{ v: '1', t: '1' }, { v: '2', t: '2' }, { v: '3', t: '3' },
-				{ v: '4', t: '4' }, { v: '5', t: '5' }, { v: '6', t: '6' },
-				{ v: '7', t: '7' }, { v: '8', t: '8' }, { v: '9', t: '9' },
-				{ v: '', t: '' }, { v: '0', t: '0' }, { v: 'del', t: '⌫' }
-			],
 			products: [],
 			productsLoaded: false,
 			pickerVisible: false,
@@ -302,9 +216,6 @@ export default {
 			if (this.trial) return Number(this.trial.depositAmount || 0)
 			return this.total * this.depositRatio
 		},
-		serviceFee() {
-			return this.trial ? Number(this.trial.serviceFeeEstimate || 0) : 0
-		},
 		displayBalance() {
 			if (this.trial) return Number(this.trial.balance || 0)
 			return Number(this.balance || 0)
@@ -312,26 +223,11 @@ export default {
 		contractTitle() {
 			return (this.trial && this.trial.contractTitle) || this.config.contractTitle || '投资金条回收电子合同'
 		},
-		// 有试算结果时界面价一律以接口 P0 为准，文案不再写死「实时金价 − 0.5」以免和接口值打架
-		priceHint() {
-			if (this.trial) return '约定回收价，随金价实时变化'
-			if (this.recyclePrice > 0) return '当前回收价，随金价实时变化'
-			return '当前回收价加载中…'
-		},
-		receiverInfo() {
-			const t = this.trial || {}
-			const c = this.config || {}
-			const address = t.receiverAddress || c.receiverAddress
-			if (!address) return null
-			return {
-				name: t.receiverName || c.receiverName,
-				phone: t.receiverPhone || c.receiverPhone,
-				address
-			}
+		livePriceText() {
+			return this.unitPrice > 0 ? (Number(this.unitPrice) + 0.5).toFixed(2) : '--'
 		},
 		noteText() {
-			if (this.trial) return '回收价按提交时的实时金价约定，随金价实时变化；预约后按约定价结算。'
-			return '回收价按后台实时金价计算（无点差），随金价实时变化；预约后按约定价结算。'
+			return '回收价 = 实时金价 − ¥0.5/克，随金价实时变化；预约后按约定价结算。'
 		}
 	},
 	watch: {
@@ -370,7 +266,7 @@ export default {
 			const now = new Date()
 			const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
 			this.clock = `${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
-			// 横轴 5 个刻度只由 utils/gold-chart.js 的 todayAxis 生成，页面不再改写 xLabels
+			// 横轴刻度只由 utils/gold-chart.js 的 todayAxis 按真实时间生成，页面不再改写 xLabels
 		},
 		async loadConfig() {
 			try {
@@ -459,10 +355,6 @@ export default {
 		closePicker() {
 			this.pickerVisible = false
 		},
-		goRecharge() {
-			this.quoteVisible = false
-			uni.navigateTo({ url: '/pages/wallet/recharge/index' })
-		},
 		confirmProduct() {
 			if (this.pickSkuId === 'custom') {
 				const weight = Number(this.customGram)
@@ -520,97 +412,22 @@ export default {
 			if (this.product.isCustom) {
 				return uni.showToast({ title: '自定义克重暂不支持在线试算，请选择规格商品', icon: 'none' })
 			}
-			// 点击「立即预约」调用 4.1 回收试算，并把返回结果弹窗展示
+			// 直接创建回收单（不再试算弹窗），随后进入独立支付密码页缴纳保证金
 			this.submitting = true
 			try {
-				const quote = await confirmRecycle({
+				const created = await createRecycleOrder({
 					productId: this.product.productId,
 					skuId: this.product.skuId,
 					num: this.quantity
 				})
-				if (!quote) {
-					return uni.showToast({ title: '试算失败，请稍后重试', icon: 'none' })
-				}
-				this.trial = quote
-				this.quote = quote
-				this.quoteVisible = true
-			} catch (error) {
-				uni.showToast({ title: (error && error.message) || '试算失败，请稍后重试', icon: 'none' })
-			} finally {
-				this.submitting = false
-			}
-		},
-		closeQuote() {
-			if (this.submitting) return
-			this.quoteVisible = false
-		},
-		// 确认提交：4.2 创建回收单 → 输入支付密码 → 4.3 缴纳保证金
-		async submitOrder() {
-			if (this.submitting || !this.quote) return
-			if (this.submitError) this.submitError = ''
-			this.submitting = true
-			try {
-				const created = await createRecycleOrder({
-					productId: this.quote.productId || (this.product && this.product.productId),
-					skuId: this.quote.skuId,
-					num: this.quote.num || this.quantity
+				const orderId = (created && created.orderId) || ''
+				if (!orderId) throw new Error('回收单创建失败：接口未返回单号')
+				const amount = Number((created && created.depositAmount) || (this.trial && this.trial.depositAmount) || 0)
+				uni.navigateTo({
+					url: `/pages/pay-password/index?orderId=${encodeURIComponent(orderId)}&amount=${amount.toFixed(2)}&balance=${Number(this.displayBalance || 0).toFixed(2)}`
 				})
-				this.orderId = (created && created.orderId) || ''
-				if (!this.orderId) throw new Error('回收单创建失败：接口未返回单号')
-				this.payAmount = Number((created && created.depositAmount) || this.quote.depositAmount || 0)
-				this.openPwd()
 			} catch (error) {
-				this.submitError = (error && error.message) || '创建回收单失败，请稍后重试'
-			} finally {
-				this.submitting = false
-			}
-		},
-		openPwd() {
-			this.pwd = ''
-			this.pwdError = ''
-			this.pwdVisible = true
-		},
-		closePwd() {
-			if (this.submitting) return
-			this.pwdVisible = false
-			this.pwd = ''
-			this.pwdError = ''
-		},
-		pressKey(key) {
-			if (this.submitting) return
-			if (key === '') return
-			if (key === 'del') {
-				this.pwd = this.pwd.slice(0, -1)
-				this.pwdError = ''
-				return
-			}
-			if (this.pwd.length >= 6) return
-			this.pwd += key
-			this.pwdError = ''
-			if (this.pwd.length === 6) this.submitPay()
-		},
-		async submitPay() {
-			if (!this.orderId) return
-			// 支付密码当前为本地校验，后端接入 /user/pay_pwd/check 后可替换
-			const saved = uni.getStorageSync('gold_pay_pwd') || '123456'
-			if (this.pwd !== String(saved)) {
-				this.pwdError = '支付密码错误，请重新输入'
-				this.pwd = ''
-				return
-			}
-			this.submitting = true
-			try {
-				const paid = await payRecycleOrder({ orderId: this.orderId, password: this.pwd })
-				this.pwdVisible = false
-				this.quoteVisible = false
-				this.pwd = ''
-				this.pwdError = ''
-				uni.showToast({ title: '预约成功，单号 ' + ((paid && paid.orderId) || this.orderId), icon: 'none', duration: 2500 })
-			} catch (error) {
-				const message = (error && error.message) || '缴纳保证金失败'
-				this.pwdVisible = false
-				this.pwd = ''
-				this.submitError = message
+				uni.showToast({ title: (error && error.message) || '创建回收单失败，请稍后重试', icon: 'none' })
 			} finally {
 				this.submitting = false
 			}
@@ -890,283 +707,6 @@ export default {
 	border-radius: 999rpx;
 }
 
-
-
-/* 回收试算结果弹窗（点击「立即预约」后展示接口返回） */
- .qmask {
-	position: fixed;
-	left: 0;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	background: rgba(0, 0, 0, 0.45);
-	z-index: 310;
-}
-
-.qsheet {
-	position: fixed;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	z-index: 311;
-	display: flex;
-	flex-direction: column;
-	max-height: 86vh;
-	padding: 16rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
-	background: #FFFFFF;
-	border-radius: 28rpx 28rpx 0 0;
-	animation: qsheet-in 0.24s ease-out;
-
-	&__bar {
-		width: 72rpx;
-		height: 8rpx;
-		margin: 0 auto 14rpx;
-		border-radius: 4rpx;
-		background: #EDE7DA;
-	}
-
-	&__title {
-		display: block;
-		text-align: center;
-		font-size: 34rpx;
-		font-weight: 700;
-		color: #2B2B2B;
-	}
-
-	&__sub {
-		display: block;
-		margin-top: 6rpx;
-		text-align: center;
-		font-size: 22rpx;
-		color: #B0A99C;
-	}
-
-	&__body {
-		flex: 1 1 auto;
-		min-height: 0;
-		max-height: 62vh;
-		margin-top: 16rpx;
-	}
-
-	&__row {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		padding: 14rpx 0;
-		border-bottom: 1rpx solid #F5F1E9;
-
-		&--stack {
-			flex-direction: column;
-		}
-	}
-
-	&__k {
-		font-size: 26rpx;
-		color: #8B8378;
-	}
-
-	&__v {
-		margin-left: 24rpx;
-		font-size: 26rpx;
-		color: #2B2B2B;
-		text-align: right;
-
-		&--sub {
-			margin-left: 0;
-			margin-top: 6rpx;
-			font-size: 24rpx;
-			color: #8B8378;
-			text-align: left;
-		}
-	}
-
-	&__error {
-		margin-top: 16rpx;
-		padding: 16rpx 20rpx;
-		border-radius: 12rpx;
-		background: #FDECEA;
-		font-size: 24rpx;
-		line-height: 1.5;
-		color: #C0392B;
-	}
-
-	&__actions {
-		display: flex;
-		align-items: center;
-		margin-top: 20rpx;
-	}
-
-	&__btn {
-		flex: 1;
-		height: 88rpx;
-		line-height: 88rpx;
-		text-align: center;
-		border-radius: 44rpx;
-		font-size: 30rpx;
-
-		& + & {
-			margin-left: 20rpx;
-		}
-
-		&.is-ghost {
-			border: 1rpx solid #E8DEC8;
-			background: #FFFFFF;
-			color: #4A443B;
-		}
-
-		&.is-main {
-			background: linear-gradient(180deg, #F8D27E 0%, #E9AB17 100%);
-			color: #2A1A08;
-			font-weight: 600;
-		}
-
-		&.is-disabled {
-			opacity: 0.6;
-		}
-	}
-}
-
-.psheet {
-	position: fixed;
-	left: 0;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	z-index: 320;
-	display: flex;
-	align-items: flex-end;
-
-	&__mask {
-		position: absolute;
-		left: 0;
-		top: 0;
-		right: 0;
-		bottom: 0;
-		background: rgba(0, 0, 0, 0.45);
-	}
-
-	&__panel {
-		position: relative;
-		width: 100%;
-		padding: 36rpx 28rpx calc(24rpx + env(safe-area-inset-bottom));
-		background: #FFFFFF;
-		border-radius: 28rpx 28rpx 0 0;
-		animation: qsheet-in 0.24s ease-out;
-	}
-
-	&__title {
-		display: block;
-		text-align: center;
-		font-size: 34rpx;
-		font-weight: 700;
-		color: #2B2B2B;
-	}
-
-	&__label {
-		display: block;
-		margin-top: 20rpx;
-		text-align: center;
-		font-size: 24rpx;
-		color: #8B8378;
-	}
-
-	&__amount {
-		display: block;
-		margin-top: 6rpx;
-		text-align: center;
-		font-size: 56rpx;
-		font-weight: 700;
-		letter-spacing: 1rpx;
-		color: #2B2B2B;
-	}
-
-	&__error {
-		display: block;
-		margin-top: 10rpx;
-		text-align: center;
-		font-size: 24rpx;
-		color: #C0392B;
-	}
-
-	&__dots {
-		display: flex;
-		justify-content: space-between;
-		width: 560rpx;
-		margin: 24rpx auto 0;
-	}
-
-	&__dot {
-		position: relative;
-		width: 80rpx;
-		height: 88rpx;
-		border: 1rpx solid #EDE7DA;
-		border-radius: 12rpx;
-		background: #FFFCF5;
-
-		&.is-on::after {
-			content: '';
-			position: absolute;
-			left: 50%;
-			top: 50%;
-			width: 16rpx;
-			height: 16rpx;
-			margin: -8rpx 0 0 -8rpx;
-			border-radius: 50%;
-			background: #2B2B2B;
-		}
-	}
-
-	&__hint {
-		display: block;
-		margin-top: 14rpx;
-		text-align: center;
-		font-size: 22rpx;
-		color: #B0A99C;
-	}
-
-	&__keys {
-		display: flex;
-		flex-wrap: wrap;
-		overflow: hidden;
-		margin-top: 20rpx;
-		border-radius: 16rpx;
-		background: #F6F5F2;
-	}
-
-	&__key {
-		width: 33.3333%;
-		height: 100rpx;
-		line-height: 100rpx;
-		text-align: center;
-		font-size: 40rpx;
-		color: #2B2B2B;
-		background: #FFFFFF;
-		border-top: 1rpx solid #EFE9DC;
-		border-right: 1rpx solid #EFE9DC;
-
-		&:nth-child(3n) {
-			border-right: 0;
-		}
-
-		&:nth-child(-n + 3) {
-			border-top: 0;
-		}
-
-		&.is-blank {
-			background: #F6F5F2;
-		}
-	}
-}
-
-@keyframes qsheet-in {
-	from {
-		transform: translateY(100%);
-	}
-
-	to {
-		transform: translateY(0);
-	}
-}
 
 .picker-mask {
 	position: fixed;
