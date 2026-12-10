@@ -7,7 +7,7 @@
 **Status:** done
 
 - [x] 37 页并排记录齐全，偏差在 ±2rpx；6 新页字号/间距/颜色/圆角一致（H5 侧记录见 docs/screens/pixel-report.md；MP 真机 ±2rpx 列入上线前清单）。
-- [ ] 未注册 CRMEB 页面与 static 素材清理：2026-11-20 已取回 183 页，交接时统一删除（当前 pages/ 227 个 .vue）。
+- [x] 未注册 CRMEB 页面与 static 素材清理：2026-12-11 已清理（181 页 + 106 个仅被遗留页引用的依赖 + 35 个仅遗留页引用的静态素材移至项目外回收站 `E:\ai-workspaces\_trash\uni-app\20261211-0118`）。
 - [x] 上线前必须改清单逐项核对，剩余项列成清单。
 - [x] 验收结论归档到 docs/screens/pixel-report.md。
 

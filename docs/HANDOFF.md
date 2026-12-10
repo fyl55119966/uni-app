@@ -1,6 +1,6 @@
 # 交接说明（给下一个模型 / 下一位开发者）
 
-最后更新：2026-11-20
+最后更新：2026-12-11
 
 ## 一句话
 
@@ -19,9 +19,9 @@
 
 票据：`docs/issues/gold-mp/issues/01-22`，全部 `Status: done`。
 
-## 当前状态（2026-11-20）
+## 当前状态（2026-12-11）
 
-- 22/22 票据完成；43 个业务页 + 183 个 CRMEB 遗留页（保留，交接时统一删）。
+- 22/22 票据完成；58 个注册页（43 个业务页 + 支付收银台、邀请码落地登录页等）；181 个 CRMEB 遗留页已于 2026-12-11 清理，文件在项目外回收站 `E:\ai-workspaces\_trash\uni-app\20261211-0118`（`manifest.tsv` 可按需还原）。
 - `npm test` 32/32；`npm run check` 通过（路由、静态资源大小写、页面禁止 import mock、JSON BOM）。
 - H5 与 mp-weixin 均可编译；CI 绿（`.github/workflows/check.yml`，Node 22）。
 - 注册页刚按 621×1368 截图修完，H5 折算误差 ≤5px（提交 `8dbddc3`）。
@@ -87,7 +87,7 @@ Start-Process -FilePath "E:\HBuilderX\cli.exe" -ArgumentList 'launch','web','--p
 2. **待用户确认**：注册页是否默认预填演示邀请码 `3OSC7YSW4X5R`（目前只有 `?invite=` 才预填）。
 3. 微信真机 ±2rpx 收口（H5 已 ≤5px，MP 需按机型状态栏高度复核）。
 4. 接真实后端/支付/IM/实名/发票（等客户接口与资质，`USE_MOCK=false` 后走 `api/request.js`）。
-5. 交接时统一清理 183 个 CRMEB 页面与 `static/` 素材（命令见 `docs/上线前必须改.md` #18）。
+5. ~~交接时统一清理 183 个 CRMEB 页面与 `static/` 素材~~：已于 2026-12-11 完成（181 页 + 106 个仅被遗留页引用的依赖 + 35 个仅遗留页引用的静态素材，已移至项目外回收站；协议页迁到 `static/legal/`，见 `docs/上线前必须改.md` #18）。
 
 ## 坑（已经踩过）
 
