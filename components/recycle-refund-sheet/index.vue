@@ -2,9 +2,9 @@
 	<view>
 		<view v-if="show" class="rmask" @click="close" @touchmove.stop.prevent />
 		<view v-if="show" class="rsheet" @touchmove.stop.prevent>
-			<view v-if="preview" class="rprice">
-				<text class="rprice__caret">⌄</text>
-				<text class="rprice__num">¥{{ money(preview.currentPrice) }}</text>
+			<view v-if="shownPrice !== '0.00'" class="rprice">
+				<view class="rprice__caret" />
+				<text class="rprice__num">¥{{ shownPrice }}</text>
 				<text class="rprice__unit">/g</text>
 			</view>
 
@@ -44,7 +44,7 @@
 				</view>
 				<view class="rrow">
 					<text class="rrow__label">整单盈亏</text>
-					<text class="rrow__value" :class="pnlAmount >= 0 ? 'is-green' : 'is-red'">{{ pnlText }}</text>
+					<text class="rrow__value" :style="{ color: pnlAmount >= 0 ? '#1FA37A' : '#E5484D' }">{{ pnlText }}</text>
 				</view>
 				<view class="rrow">
 					<text class="rrow__label">服务费退款</text>
@@ -83,6 +83,7 @@
 
 <script>
 import { previewRecycleCancel, cancelRecycleOrder } from '@/api/recycle.js'
+import { getGoldPrice } from '@/api/coins.js'
 import { isMarketAllowed } from '@/utils/market.js'
 
 export default {
@@ -91,7 +92,8 @@ export default {
 		show: { type: Boolean, default: false },
 		orderNo: { type: String, default: '' },
 		image: { type: String, default: '' },
-		num: { type: Number, default: 1 }
+		num: { type: Number, default: 1 },
+		price: { type: [String, Number], default: '' }
 	},
 	data() {
 		return {
@@ -100,10 +102,18 @@ export default {
 			submitting: false,
 			coolingLeft: 0,
 			marketClosed: false,
-			coolingTimer: null
+			coolingTimer: null,
+			localPrice: '',
+			priceTimer: null,
+			priceLoading: false
 		}
 	},
 	computed: {
+		shownPrice() {
+			const raw = this.price !== '' && this.price !== null && this.price !== undefined ? this.price : this.localPrice
+			const v = Number(raw)
+			return Number.isFinite(v) && v > 0 ? v.toFixed(2) : '0.00'
+		},
 		weightText() {
 			return Number((this.preview && this.preview.weight) || 0).toFixed(4)
 		},
@@ -132,12 +142,18 @@ export default {
 	},
 	watch: {
 		show(val) {
-			if (val) this.open()
-			else this.stopCooling()
+			if (val) {
+				this.open()
+				this.startPricePolling()
+			} else {
+				this.stopCooling()
+				this.stopPricePolling()
+			}
 		}
 	},
 	beforeDestroy() {
 		this.stopCooling()
+		this.stopPricePolling()
 	},
 	methods: {
 		open() {
@@ -186,6 +202,32 @@ export default {
 				clearInterval(this.coolingTimer)
 				this.coolingTimer = null
 			}
+		},
+		startPricePolling() {
+			// 页面已传入实时金价时不重复请求；未传（如详情页）则按同为 2s 的频率自行拉取
+			if (this.price !== '' && this.price !== null && this.price !== undefined) return
+			this.pollPrice()
+			this.stopPricePolling()
+			this.priceTimer = setInterval(() => this.pollPrice(), 2000)
+		},
+		stopPricePolling() {
+			if (this.priceTimer) {
+				clearInterval(this.priceTimer)
+				this.priceTimer = null
+			}
+		},
+		pollPrice() {
+			if (this.priceLoading) return
+			this.priceLoading = true
+			getGoldPrice()
+				.then((res) => {
+					const v = Number(res && res.price)
+					if (Number.isFinite(v) && v > 0) this.localPrice = v
+				})
+				.catch(() => {})
+				.finally(() => {
+					this.priceLoading = false
+				})
 		},
 		openRules() {
 			uni.navigateTo({ url: '/pages/trade/refund-contract/index' })
@@ -276,26 +318,33 @@ export default {
 
 .rprice {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	justify-content: flex-end;
 	padding: 4rpx 0 2rpx;
+	line-height: 1;
 
 	&__caret {
-		margin-right: 6rpx;
-		font-size: 26rpx;
-		color: #1fa37a;
+		width: 9rpx;
+		height: 9rpx;
+		margin-right: 8rpx;
+		border-top: 3rpx solid #cf1645;
+		border-left: 3rpx solid #cf1645;
+		transform: rotate(45deg);
 	}
 
 	&__num {
-		font-size: 34rpx;
+		font-size: 28rpx;
 		font-weight: 700;
-		color: #1fa37a;
+		line-height: 1;
+		color: #cf1645;
 	}
 
 	&__unit {
 		margin-left: 2rpx;
 		font-size: 24rpx;
-		color: #1fa37a;
+		font-weight: 700;
+		line-height: 1;
+		color: #cf1645;
 	}
 }
 

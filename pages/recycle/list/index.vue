@@ -83,7 +83,7 @@
 			<text class="empty__text">暂无回收订单</text>
 		</view>
 
-		<recycle-refund-sheet :show="refundShow" :order-no="refundNo" :image="refundItem ? refundItem.productImage : ''" :num="refundItem ? refundItem.num : 1" @close="refundShow = false" @success="onRefunded" />
+		<recycle-refund-sheet :show="refundShow" :order-no="refundNo" :image="refundItem ? refundItem.productImage : ''" :num="refundItem ? refundItem.num : 1" :price="price" @close="refundShow = false" @success="onRefunded" />
 		<app-toast />
 	</view>
 </template>
