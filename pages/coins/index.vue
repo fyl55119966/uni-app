@@ -136,6 +136,16 @@
 			</view>
 		</view>
 
+		<buy-sheet
+			:visible="buyVisible"
+			:coin="coin"
+			:gram="activeGram"
+			:image="specImage(activeGram)"
+			@close="buyVisible = false"
+			@gram-change="selectGram"
+			@confirm="onBuyConfirm"
+		/>
+
 		<page-footer active="coins" />
 	</view>
 </template>
@@ -143,6 +153,7 @@
 <script>
 import pageFooter from '@/components/page-footer/index.vue'
 import coinChart from '@/components/coin-chart/index.vue'
+import buySheet from '@/components/buy-sheet/index.vue'
 import { getCoin, getGoldPrice, getGoldTrend, coinQuote } from '@/api/coins.js'
 import { buildChartData, emptyChart } from '@/utils/gold-chart.js'
 import { requireLogin, canBuyNow } from '@/utils/guard.js'
@@ -150,7 +161,7 @@ import { isMarketAllowed, isMarketCheckSkipped } from '@/utils/market.js'
 import { getRealname, REALNAME_STATUS } from '@/api/realname.js'
 
 export default {
-	components: { pageFooter, coinChart },
+	components: { pageFooter, coinChart, buySheet },
 	data() {
 		return {
 			coin: { price: 0, laborFee: 0, depositRatio: 0, specs: [], specMap: {}, detailImages: [], gold: null },
@@ -161,6 +172,7 @@ export default {
 			showRule: false,
 			showClosed: false,
 			showRealnameTip: false,
+			buyVisible: false,
 			realnameChecking: false,
 			detailReady: false,
 			gold: null,
@@ -501,8 +513,14 @@ export default {
 				return
 			}
 			if (!(await this.ensureRealname())) return
+			this.buyVisible = true
+		},
+		onBuyConfirm(payload) {
+			const gram = Number((payload && payload.gram) || this.activeGram) || 30
+			const num = Math.max(1, Number((payload && payload.num) || 1))
+			this.buyVisible = false
 			uni.navigateTo({
-				url: '/pages/buy-sheet/index?gram=' + this.activeGram + '&num=1'
+				url: '/pages/order_confirm/index?type=bar&gram=' + gram + '&num=' + num
 			})
 		},
 		// 实名校验：仅「已通过(1)」放行；其余弹出与参考图一致的提示弹窗
@@ -1070,6 +1088,11 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 	height: 500rpx;
 	font-size: 24rpx;
 	color: #A9A49C;
+}
+
+/* 小程序原生 canvas 是原生层，会盖住底部固定按钮；给图表下方留出按钮高度，避免遮住点击 */
+.chart-safe {
+	height: 260rpx;
 }
 
 .chart-wrap {
