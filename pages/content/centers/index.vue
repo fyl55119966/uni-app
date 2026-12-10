@@ -35,9 +35,9 @@
 			<view class="call__mask" @tap="closeCall" />
 			<view class="call__panel">
 				<view class="call__title">{{ callDisplay }}</view>
-				<view class="call__item" hover-class="call__item--hover" @tap="confirmCall">呼叫</view>
+				<view class="call__item" hover-class="call__item--hover" @tap.stop="confirmCall">呼叫</view>
 				<view class="call__gap" />
-				<view class="call__item" hover-class="call__item--hover" @tap="closeCall">取消</view>
+				<view class="call__item" hover-class="call__item--hover" @tap.stop="closeCall">取消</view>
 			</view>
 		</view>
 	</view>
@@ -56,8 +56,14 @@ export default {
 			defaultLogo: '/static/images/gold/logo.png',
 			callSheet: false,
 			callPhone: '',
-			callDisplay: ''
+			callDisplay: '',
+			calling: false
 		}
+	},
+	onShow() {
+		// 从系统拨号/其它页面返回时兜底：弹层不应保留
+		this.callSheet = false
+		this.calling = false
 	},
 	async onLoad() {
 		try {
@@ -89,8 +95,21 @@ export default {
 		},
 		confirmCall() {
 			const phone = this.callPhone
+			if (!phone || this.calling) return
+			this.calling = true
+			// 先让「关闭弹层」渲染完成，再调起系统拨号；否则页面快照可能仍是弹层开着的旧画面
 			this.callSheet = false
-			uni.makePhoneCall({ phoneNumber: phone, fail: () => {} })
+			this.$nextTick(() => {
+				setTimeout(() => {
+					uni.makePhoneCall({
+						phoneNumber: phone,
+						complete: () => {
+							this.calling = false
+							this.callSheet = false
+						}
+					})
+				}, 80)
+			})
 		},
 		closeCall() {
 			this.callSheet = false
