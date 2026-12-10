@@ -118,6 +118,7 @@ function adaptArticle(item) {
 		publishedAt: item.add_time || '',
 		views: Number(item.visit || 0),
 		image: (item.image_input && item.image_input[0]) || '',
+		images: Array.isArray(item.image_input) ? item.image_input.filter(Boolean) : [],
 		content
 	}
 }
@@ -157,5 +158,34 @@ export async function getArticle(id) {
 	if (!raw || typeof raw !== 'object') return null
 	return adaptArticle(raw)
 }
-export const getGuides = () => withMock(async () => GUIDES)
-export const getGuide = (id) => withMock(async () => GUIDES.find((item) => item.id === id) || null)
+function adaptGuide(item) {
+	const imgs = Array.isArray(item.image_input) ? item.image_input.filter(Boolean) : []
+	return {
+		id: item.id,
+		title: item.title || '',
+		source: item.catename || item.author || '官方',
+		reads: Number(item.visit || 0),
+		publishedAt: item.add_time || '',
+		image: imgs[0] || '',
+		images: imgs,
+		content: item.synopsis || item.content || ''
+	}
+}
+
+// 新手教程：真实接口 /article/list/2（cid=2）；失败回退本地常量
+export async function getGuides() {
+	const raw = await withMock(async () => GUIDES, { url: '/article/list/2' })
+	if (USE_MOCK) return raw
+	const list = Array.isArray(raw) ? raw : (raw && raw.list) || []
+	return list.length ? list.map(adaptGuide) : GUIDES
+}
+
+export async function getGuide(id) {
+	const raw = await withMock(
+		async () => GUIDES.find((item) => String(item.id) === String(id)) || null,
+		{ url: '/article/details/' + id }
+	)
+	if (USE_MOCK) return raw
+	if (!raw || typeof raw !== 'object') return null
+	return adaptGuide(raw)
+}

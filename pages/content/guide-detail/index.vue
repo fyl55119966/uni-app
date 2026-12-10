@@ -14,7 +14,7 @@
 			<image v-for="(item, i) in shots" :key="i" class="card__shot" :class="{ 'card__shot--qr': item.qr }"
 				:src="item.src" mode="widthFix" />
 
-			<rich-text v-if="!shots.length" class="card__body" :nodes="article.content" />
+			<rich-text v-if="article.content" class="card__body" :nodes="article.content" />
 		</view>
 	</view>
 </template>
