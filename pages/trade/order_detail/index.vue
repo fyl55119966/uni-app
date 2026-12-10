@@ -398,8 +398,12 @@ export default {
 				const isTail = this.order.depositPaid && !this.order.balancePaid
 				const scene = isTail ? 'gold-balance' : 'gold-deposit'
 				const amount = isTail ? this.tailDisplay : this.order.deposit
-				return uni.navigateTo({
-					url: `/pages/trade/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(this.orderNo)}&amount=${this.money(amount)}&from=detail`
+				const payUrl = `/pages/trade/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(this.orderNo)}&amount=${this.money(amount)}`
+				// 把「我的订购」放到支付页下面：支付页返回手势/返回键也直接回列表
+				return uni.redirectTo({
+					url: '/pages/trade/orders/index?tab=all',
+					success: () => uni.navigateTo({ url: payUrl, animationType: 'none' }),
+					fail: () => uni.navigateTo({ url: payUrl })
 				})
 			}
 			const stage = this.order.depositPaid ? 'balance' : 'deposit'

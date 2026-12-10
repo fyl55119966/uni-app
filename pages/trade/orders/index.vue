@@ -206,6 +206,10 @@ export default {
 		if (query && query.tab && TABS.some((t) => t.key === query.tab)) {
 			this.active = query.tab
 		}
+		// 金币订单支付成功跳回列表时带 paid=1：在列表页提示「支付成功」
+		if (query && query.paid === '1') {
+			uni.showToast({ title: '支付成功', icon: 'none' })
+		}
 		this.load()
 	},
 	onShow() {

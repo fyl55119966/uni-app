@@ -57,12 +57,23 @@ export default {
 			if (this.scene === 'gold-balance') return '支付尾款'
 			return '支付回收定金'
 		},
+		isGoldScene() {
+			return this.scene === 'gold-deposit' || this.scene === 'gold-balance'
+		},
 		amountText() {
 			return Number(this.amount || 0).toFixed(2)
 		},
 		balanceText() {
 			return Number(this.balance || 0).toFixed(2)
 		}
+	},
+	onBackPress() {
+		// 金币订单：返回手势/返回键也统一进「我的订购」列表（H5/App 生效）
+		if (this.isGoldScene) {
+			this.backToOrders()
+			return true
+		}
+		return false
 	},
 	onLoad(options) {
 		this.orderId = options.orderId || options.order_id || ''
@@ -77,7 +88,11 @@ export default {
 			this.balance = await fetchBalance()
 		},
 		close() {
-			// 关闭密码页进入订单详情，避免用户以为没下单；详情返回走列表
+			// 金币订单：取消支付直接回「我的订购」列表（需求：任何出口都进列表）
+			if (this.isGoldScene) {
+				this.backToOrders()
+				return
+			}
 			if (!this.orderId) {
 				uni.navigateBack()
 				return
@@ -87,6 +102,10 @@ export default {
 				return
 			}
 			this.backToDetail()
+		},
+		backToOrders(paid) {
+			const url = '/pages/trade/orders/index?tab=all' + (paid ? '&paid=1' : '')
+			uni.redirectTo({ url, fail: () => uni.reLaunch({ url }) })
 		},
 		backToDetail() {
 			// 从详情页进来：返回原详情（onShow 会重新拉数据）；从列表进来：跳到新详情
@@ -116,18 +135,12 @@ export default {
 			try {
 				if (this.scene === 'gold-deposit') {
 					await payGoldOrder({ order_id: this.orderId, password: this.pwd })
-					uni.showToast({ title: '定金支付成功', icon: 'none' })
-					setTimeout(() => {
-						this.backToDetail()
-					}, 600)
+					this.backToOrders(true)
 					return
 				}
 				if (this.scene === 'gold-balance') {
 					await payGoldBalance(this.orderId, this.pwd)
-					uni.showToast({ title: '尾款支付成功', icon: 'none' })
-					setTimeout(() => {
-						this.backToDetail()
-					}, 600)
+					this.backToOrders(true)
 					return
 				}
 				await payRecycleOrder({ orderId: this.orderId, password: this.pwd })

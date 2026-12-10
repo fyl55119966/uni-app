@@ -369,9 +369,14 @@ export default {
 					})
 					this.submitting = false
 					const deposit = Number(created.depositAmount || spec.depositAmount || 0)
-					return uni.navigateTo({
-						url: '/pages/trade/pay-password/index?scene=gold-deposit&orderId=' + encodeURIComponent(created.orderNo) +
-							'&amount=' + deposit
+					// 先把「我的订购」放到支付页下面：这样支付页返回手势/返回键也直接回列表
+					const payUrl = '/pages/trade/pay-password/index?scene=gold-deposit&orderId=' + encodeURIComponent(created.orderNo) +
+						'&amount=' + deposit
+					const listUrl = '/pages/trade/orders/index?tab=all'
+					return uni.redirectTo({
+						url: listUrl,
+						success: () => uni.navigateTo({ url: payUrl, animationType: 'none' }),
+						fail: () => uni.navigateTo({ url: payUrl })
 					})
 				}
 				const order = await createOrder({
