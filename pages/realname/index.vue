@@ -7,11 +7,34 @@
 			<view class="tabs__item is-on">个人认证</view>
 		</view>
 
-		<view v-if="status === STATUS.APPROVED" class="result">
-			<text class="result__icon">✓</text>
-			<text class="result__title">{{ tab === 'personal' ? '个人实名已通过' : '企业认证已通过' }}</text>
-			<text class="result__desc">现在可以正常下单、回收与提现</text>
-			<view class="btn btn--strong" @click="back">返回</view>
+		<view v-if="status === STATUS.APPROVED" class="review-wrap">
+			<view class="steps">
+				<view v-for="(node, i) in steps" :key="node" class="steps__cell">
+					<view class="steps__dot is-on">{{ i + 1 }}</view>
+					<text class="steps__label is-on">{{ node }}</text>
+					<view v-if="i < steps.length - 1" class="steps__line" />
+				</view>
+			</view>
+			<view class="review">
+				<view class="review__icon review__icon--ok">
+					<view class="ok-box">
+						<view class="ok-tick" />
+					</view>
+				</view>
+				<text class="review__title">实名认证已通过</text>
+				<text class="review__desc">已完成实名认证，可以进行订购、卖出、回收和提现等资金操作。</text>
+				<view v-if="detail" class="review__rows">
+					<view class="review__row">
+						<text class="review__label">真实姓名</text>
+						<text class="review__value">{{ detail.realName }}</text>
+					</view>
+					<view class="review__row">
+						<text class="review__label">身份证号</text>
+						<text class="review__value">{{ maskCard(detail.cardId) }}</text>
+					</view>
+				</view>
+				<view class="btn btn--ghost" @click="back">返回设置</view>
+			</view>
 		</view>
 
 		<view v-else-if="status === STATUS.REVIEWING" class="review-wrap">
@@ -123,63 +146,6 @@
 				<view class="btn" @click="submit">提交认证</view>
 			</template>
 
-			<!-- 企业认证：上传执照 + 基本信息 同一页 -->
-			<template v-else>
-				<view class="closed-tip">企业认证通道暂未开放，可先完成个人实名认证</view>
-				<view class="head">
-					<text class="head__title">上传营业执照</text>
-					<text class="head__sub">请上传加盖公章的营业执照原件照片，确保文字清晰可辨。</text>
-				</view>
-
-				<view class="upload-card is-tall" @click="pick('license')">
-					<image v-if="form.license" class="upload-card__img" :src="form.license" mode="aspectFit" />
-					<template v-else>
-						<text class="upload-card__plus">＋</text>
-						<text class="upload-card__label">营业执照照片</text>
-					</template>
-				</view>
-
-				<view class="head head--tight">
-					<text class="head__title">基本信息</text>
-				</view>
-
-				<view class="card">
-					<view class="card__row">
-						<text class="card__label">企业名称</text>
-						<input v-model="form.company" class="card__input" placeholder="请输入企业名称"
-							placeholder-class="card__ph" />
-					</view>
-					<view class="card__row">
-						<text class="card__label">社会信用代码</text>
-						<input v-model="form.creditCode" class="card__input" maxlength="18" placeholder="请输入统一社会信用代码"
-							placeholder-class="card__ph" />
-					</view>
-					<view class="card__row">
-						<text class="card__label">法人姓名</text>
-						<input v-model="form.legalName" class="card__input" placeholder="请输入法人姓名"
-							placeholder-class="card__ph" />
-					</view>
-					<view class="card__row">
-						<text class="card__label">法人手机号</text>
-						<input v-model="form.legalPhone" class="card__input" type="number" maxlength="11"
-							placeholder="请输入法人手机号" placeholder-class="card__ph" />
-					</view>
-					<view class="card__row">
-						<text class="card__label">法人身份证号</text>
-						<input v-model="form.legalIdNo" class="card__input" maxlength="18" placeholder="请输入法人身份证号"
-							placeholder-class="card__ph" />
-					</view>
-				</view>
-
-				<view class="agree" @click="agreed = !agreed">
-					<view class="agree__box" :class="{ 'is-on': agreed }">
-						<text v-if="agreed" class="agree__tick">✓</text>
-					</view>
-					<text class="agree__text">本人确认以上企业资料真实有效，并授权用于企业认证</text>
-				</view>
-
-				<view class="btn" @click="submit">提交</view>
-			</template>
 		</template>
 	</view>
 </template>
@@ -206,10 +172,8 @@ export default {
 			form: {
 				front: '',
 				back: '',
-				license: '',
 				realName: '',
 				idNo: '',
-				company: '',
 				creditCode: '',
 				legalName: '',
 				legalPhone: '',
@@ -344,15 +308,9 @@ export default {
 			if (this.tab === 'personal' && (!this.form.front || !this.form.back)) {
 				return uni.showToast({ title: '请上传身份证正反面', icon: 'none' })
 			}
-			if (this.tab === 'company' && !this.form.license) {
-				return uni.showToast({ title: '请上传营业执照', icon: 'none' })
-			}
 			this.step = 2
 		},
 		async submit() {
-			if (this.tab === 'company') {
-				return uni.showToast({ title: '企业认证暂未开放，请先完成个人实名', icon: 'none' })
-			}
 			if (!this.form.front || !this.form.back) {
 				return uni.showToast({ title: '请上传身份证正反面', icon: 'none' })
 			}
@@ -504,6 +462,10 @@ export default {
 		margin: 0 auto;
 		border-radius: 50%;
 		background: #FBF6EC;
+
+		&--ok {
+			background: #EDF3EA;
+		}
 	}
 
 	&__ico {
@@ -554,6 +516,25 @@ export default {
 	color: #A87110;
 	background: #FFFDF8;
 	border: 1rpx solid #E7D9B8;
+}
+
+.ok-box {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 72rpx;
+	height: 72rpx;
+	border: 4rpx solid #D8B370;
+	border-radius: 16rpx;
+}
+
+.ok-tick {
+	width: 30rpx;
+	height: 16rpx;
+	margin-top: -6rpx;
+	border-left: 4rpx solid #D8B370;
+	border-bottom: 4rpx solid #D8B370;
+	transform: rotate(-45deg);
 }
 
 /* 标题区 */
