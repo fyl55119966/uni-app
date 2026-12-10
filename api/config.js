@@ -3,7 +3,7 @@
 export const USE_MOCK = false
 // 本地模拟充值：true 时充值不发起真实支付，直接给账户加余额（联调用）
 export const MOCK_RECHARGE = true
-export const BASE_URL = 'http://pai1.zxyj18.xyz/api'
+export const BASE_URL = 'https://pai1.zxyj18.xyz/api'
 // H5 站点地址：邀请二维码/分享链接指向这里，扫码后落到注册页
 export const H5_BASE = 'https://pay.shangjinhuangjin.com'
 export const TOKEN_KEY = 'gold_token'

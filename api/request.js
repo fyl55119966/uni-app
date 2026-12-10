@@ -44,6 +44,27 @@ export function joinUrl(path) {
 	return base + path
 }
 
+// 后端 uploads 里的图片地址还是 http，小程序真机（尤其 iOS）不允许加载 http 图片，
+// 开发者工具却放行，会出现「工具里正常、真机全是空白图」。这里按 BASE_URL 的域名
+// 把响应里的 http:// 统一升级成 https://（字符串、数组、嵌套对象、富文本 HTML 都覆盖）。
+const API_HOST = BASE_URL.replace(/^https?:\/\//i, '').replace(/\/.*$/, '')
+const INSECURE = `http://${API_HOST}`
+const SECURE = `https://${API_HOST}`
+
+export function upgradeMediaUrl(value) {
+	if (typeof value === 'string') {
+		return API_HOST && value.indexOf(INSECURE) > -1 ? value.split(INSECURE).join(SECURE) : value
+	}
+	if (Array.isArray(value)) return value.map(upgradeMediaUrl)
+	if (value && typeof value === 'object') {
+		Object.keys(value).forEach((key) => {
+			value[key] = upgradeMediaUrl(value[key])
+		})
+		return value
+	}
+	return value
+}
+
 // 把对象序列化成 application/x-www-form-urlencoded，CRMEB 的 POST 接口不接受 JSON
 export function toFormBody(data) {
 	if (typeof data === 'string') return data
@@ -100,7 +121,7 @@ export function request(options) {
 					return
 				}
 				if (res.statusCode >= 200 && res.statusCode < 300 && (Number(code) === 200 || code === undefined)) {
-					resolve(body.data !== undefined ? body.data : body)
+					resolve(upgradeMediaUrl(body.data !== undefined ? body.data : body))
 					return
 				}
 				const err = new ApiError(body.msg || `请求失败（${res.statusCode}）`, Number.isNaN(bizCode) ? code : bizCode)
