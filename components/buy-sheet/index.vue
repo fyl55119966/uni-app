@@ -179,7 +179,7 @@
 				this.$emit('close')
 			},
 			openContract() {
-				uni.showToast({ title: '合同内容以服务端返回为准', icon: 'none' })
+				uni.navigateTo({ url: '/pages/contract/index' })
 			},
 			confirm() {
 				if (!this.agreed) {
