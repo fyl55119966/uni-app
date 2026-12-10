@@ -20,7 +20,7 @@ Vue.prototype.$util = {
 		if (back && back.url) {
 			// CRMEB 的支付结果页 / 订单详情页在本项目未注册，统一落到订单列表
 			const legacy = /pages\/goods\/(order_pay_status|order_details)/.test(back.url)
-			const url = legacy ? '/pages/orders/index' : back.url
+			const url = legacy ? '/pages/trade/orders/index' : back.url
 			setTimeout(() => uni.redirectTo({ url }), 900)
 		}
 		return Promise.resolve()

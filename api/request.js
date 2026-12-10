@@ -25,8 +25,8 @@ function toLogin() {
 	const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
 	const current = pages[pages.length - 1]
 	const route = current ? current.route : ''
-	if (route !== 'pages/login/index') {
-		uni.reLaunch({ url: '/pages/login/index' })
+	if (route !== 'pages/user/login/index') {
+		uni.reLaunch({ url: '/pages/user/login/index' })
 	}
 	setTimeout(() => {
 		redirecting = false

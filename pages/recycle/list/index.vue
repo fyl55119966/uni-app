@@ -285,7 +285,7 @@ export default {
 			return '暂不可退订'
 		},
 		payDeposit(item) {
-			const url = `/pages/pay-password/index?orderId=${encodeURIComponent(item.orderId)}&amount=${this.money(item.depositAmount)}`
+			const url = `/pages/trade/pay-password/index?orderId=${encodeURIComponent(item.orderId)}&amount=${this.money(item.depositAmount)}`
 			getMine()
 				.then((mine) => {
 					const balance = mine && mine.nowMoney ? Number(mine.nowMoney).toFixed(2) : ''

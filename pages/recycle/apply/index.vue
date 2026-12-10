@@ -366,7 +366,7 @@ export default {
 					name: '自定义克重',
 					skuName: `${weight}g`,
 					weight,
-					image: '/static/images/gold/recycle-30g.png',
+					image: '/pages/recycle/static/recycle-30g.png',
 					depositAmount: 0,
 					isCustom: true
 				}
@@ -404,7 +404,7 @@ export default {
 					content: '完成实名认证后才可发起回收',
 					confirmText: '去实名',
 					success: (res) => {
-						if (res.confirm) uni.navigateTo({ url: '/pages/realname/index' })
+						if (res.confirm) uni.navigateTo({ url: '/pages/recycle/realname/index' })
 					}
 				})
 			}
@@ -424,7 +424,7 @@ export default {
 				if (!orderId) throw new Error('回收单创建失败：接口未返回单号')
 				const amount = Number((created && created.depositAmount) || (this.trial && this.trial.depositAmount) || 0)
 				uni.navigateTo({
-					url: `/pages/pay-password/index?orderId=${encodeURIComponent(orderId)}&amount=${amount.toFixed(2)}&balance=${Number(this.displayBalance || 0).toFixed(2)}`
+					url: `/pages/trade/pay-password/index?orderId=${encodeURIComponent(orderId)}&amount=${amount.toFixed(2)}&balance=${Number(this.displayBalance || 0).toFixed(2)}`
 				})
 			} catch (error) {
 				uni.showToast({ title: (error && error.message) || '创建回收单失败，请稍后重试', icon: 'none' })

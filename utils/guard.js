@@ -9,7 +9,7 @@ export function isLoggedIn() {
 export function requireLogin(redirect = '/pages/home/index') {
 	if (isLoggedIn()) return true
 	const query = redirect ? `?redirect=${redirect}` : ''
-	uni.reLaunch({ url: `/pages/login/index${query}` })
+	uni.reLaunch({ url: `/pages/user/login/index${query}` })
 	return false
 }
 

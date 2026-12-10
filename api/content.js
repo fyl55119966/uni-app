@@ -51,8 +51,8 @@ const GUIDES = [
 		source: '官方',
 		reads: 6,
 		publishedAt: '2026-12-01 00:00:00',
-		image: '/static/images/gold/guide-logo2.png',
-		images: ['/static/images/guide/recycle-flow.png'],
+		image: '/pages/content/static/guide-logo2.png',
+		images: ['/pages/content/static/guide/recycle-flow.png'],
 		content: ''
 	},
 	{
@@ -61,8 +61,8 @@ const GUIDES = [
 		source: '官方',
 		reads: 3,
 		publishedAt: '2026-12-01 00:00:00',
-		image: '/static/images/gold/guide-logo2.png',
-		images: ['/static/images/guide/order-flow.png'],
+		image: '/pages/content/static/guide-logo2.png',
+		images: ['/pages/content/static/guide/order-flow.png'],
 		content: ''
 	},
 	{
@@ -72,7 +72,7 @@ const GUIDES = [
 		reads: 1010,
 		publishedAt: '2026-12-01 00:00:00',
 		image: '/static/images/gold/kf-qr.png',
-		images: ['/static/images/guide/kf-qr.png'],
+		images: ['/pages/content/static/guide/kf-qr.png'],
 		content: ''
 	},
 	{
@@ -81,17 +81,17 @@ const GUIDES = [
 		source: '官方',
 		reads: 1030,
 		publishedAt: '2026-12-01 00:00:00',
-		image: '/static/images/gold/guide-logo2.png',
+		image: '/pages/content/static/guide-logo2.png',
 		images: [
-			'/static/images/guide/recharge-1.png',
-			'/static/images/guide/recharge-2.png',
-			'/static/images/guide/recharge-3.png',
-			'/static/images/guide/recharge-4.png',
-			'/static/images/guide/recharge-5.png',
-			'/static/images/guide/recharge-6.png',
-			'/static/images/guide/recharge-7.png',
-			'/static/images/guide/recharge-8.png',
-			'/static/images/guide/recharge-9.png'
+			'/pages/content/static/guide/recharge-1.png',
+			'/pages/content/static/guide/recharge-2.png',
+			'/pages/content/static/guide/recharge-3.png',
+			'/pages/content/static/guide/recharge-4.png',
+			'/pages/content/static/guide/recharge-5.png',
+			'/pages/content/static/guide/recharge-6.png',
+			'/pages/content/static/guide/recharge-7.png',
+			'/pages/content/static/guide/recharge-8.png',
+			'/pages/content/static/guide/recharge-9.png'
 		],
 		content: ''
 	}

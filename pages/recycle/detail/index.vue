@@ -325,7 +325,7 @@ export default {
 			return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
 		},
 		payDeposit() {
-			const url = `/pages/pay-password/index?orderId=${encodeURIComponent(this.orderNo)}&amount=${this.money(this.order.depositAmount)}`
+			const url = `/pages/trade/pay-password/index?orderId=${encodeURIComponent(this.orderNo)}&amount=${this.money(this.order.depositAmount)}`
 			getMine()
 				.then((mine) => {
 					const balance = mine && mine.nowMoney ? Number(mine.nowMoney).toFixed(2) : ''

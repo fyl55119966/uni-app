@@ -8,7 +8,7 @@
 //   node tools/mp.mjs --status       上次编译结果与产物时间
 // 环境变量：HBX_CLI（默认 E:\HBuilderX\cli.exe）、MP_WAIT_MS（默认 180000）
 import { spawn } from 'node:child_process'
-import { openSync, closeSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, renameSync, statSync, readdirSync } from 'node:fs'
+import { openSync, closeSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, renameSync, statSync, readdirSync, cpSync } from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -178,10 +178,33 @@ while (Date.now() - startedAt < WAIT_MS) {
 	await sleep(1000)
 }
 
+// 分包静态资源：uni-app 不拷 pages/<pkg>/static，构建后手动同步到产物同名目录
+function syncPackageStatic() {
+	const pagesDir = path.join(ROOT, 'pages')
+	if (!existsSync(pagesDir) || !existsSync(OUT)) return 0
+	let copied = 0
+	for (const dir of readdirSync(pagesDir, { withFileTypes: true })) {
+		if (!dir.isDirectory()) continue
+		const from = path.join(pagesDir, dir.name, 'static')
+		if (!existsSync(from)) continue
+		cpSync(from, path.join(OUT, 'pages', dir.name, 'static'), { recursive: true })
+		const stack = [from]
+		while (stack.length) {
+			const cur = stack.pop()
+			for (const e of readdirSync(cur, { withFileTypes: true })) {
+				if (e.isDirectory()) stack.push(path.join(cur, e.name))
+				else copied++
+			}
+		}
+	}
+	return copied
+}
+
 if (result === 'ok') {
+	const staticCount = syncPackageStatic()
 	const { max, count } = distStamp()
 	const changed = target && existsSync(target) ? fmt(statSync(target).mtimeMs) : fmt(max)
-	console.log(`编译完成：产物 ${count} 个文件，最新 ${fmt(max)}${target ? `；${waitFile} ${changed}` : ''}`)
+	console.log(`编译完成：产物 ${count} 个文件，最新 ${fmt(max)}${target ? `；${waitFile} ${changed}` : ''}${staticCount ? `；分包静态资源 ${staticCount} 个` : ''}`)
 	if (!alive(readPid())) writeFileSync(PID, JSON.stringify({ pid: 0 }), 'utf8')
 	process.exit(0)
 }

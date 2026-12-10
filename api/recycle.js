@@ -50,11 +50,11 @@ export async function getRecycles() {
 
 // 可选回收商品（复用金币商品 SKU）：GET /gold/recycle/product/list
 const RECYCLE_SKU_FALLBACK = [
-	{ weight: 1, image: '/static/images/gold/recycle-1g.png' },
-	{ weight: 5, image: '/static/images/gold/recycle-5g.png' },
-	{ weight: 15, image: '/static/images/gold/recycle-15g.png' },
-	{ weight: 30, image: '/static/images/gold/recycle-30g.png' },
-	{ weight: 100, image: '/static/images/gold/recycle-100g.png' }
+	{ weight: 1, image: '/pages/recycle/static/recycle-1g.png' },
+	{ weight: 5, image: '/pages/recycle/static/recycle-5g.png' },
+	{ weight: 15, image: '/pages/recycle/static/recycle-15g.png' },
+	{ weight: 30, image: '/pages/recycle/static/recycle-30g.png' },
+	{ weight: 100, image: '/pages/recycle/static/recycle-100g.png' }
 ]
 
 function toNum(v) {
@@ -69,7 +69,7 @@ function normalizeRecycleProduct(raw) {
 		productId: toNum(p.product_id),
 		skuId: toNum(p.sku_id),
 		name: p.product_name || '实物黄金',
-		image: p.product_image || '/static/images/gold/recycle-30g.png',
+		image: p.product_image || '/pages/recycle/static/recycle-30g.png',
 		skuName: p.sku_name || `${weight}g`,
 		weight,
 		stock: toNum(p.stock),

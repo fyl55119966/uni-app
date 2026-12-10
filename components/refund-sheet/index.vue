@@ -165,7 +165,7 @@ export default {
 			}
 		},
 		openRules() {
-			uni.navigateTo({ url: '/pages/refund-rules/index' })
+			uni.navigateTo({ url: '/pages/trade/refund-rules/index' })
 		},
 		submit() {
 			const p = this.preview

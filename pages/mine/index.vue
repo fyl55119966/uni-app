@@ -194,7 +194,7 @@ export default {
 			if (this.logged) return true
 			if (!this.gateRedirected) {
 				this.gateRedirected = true
-				uni.reLaunch({ url: '/pages/login/index?redirect=' + encodeURIComponent('/pages/mine/index') })
+				uni.reLaunch({ url: '/pages/user/login/index?redirect=' + encodeURIComponent('/pages/mine/index') })
 			}
 			return false
 		},
@@ -209,22 +209,22 @@ export default {
 			}
 		},
 		goFans() {
-			uni.navigateTo({ url: '/pages/fans/index' })
+			uni.navigateTo({ url: '/pages/user/fans/index' })
 		},
 		goInvite() {
 			uni.navigateTo({ url: '/pages/invite/index' })
 		},
 		placeholder(title, desc) {
-			uni.navigateTo({ url: `/pages/placeholder/index?title=${encodeURIComponent(title)}&desc=${encodeURIComponent(desc || '')}` })
+			uni.navigateTo({ url: `/pages/content/placeholder/index?title=${encodeURIComponent(title)}&desc=${encodeURIComponent(desc || '')}` })
 		},
 		openOrderEntry(item) {
-			uni.navigateTo({ url: `/pages/orders/index` })
+			uni.navigateTo({ url: `/pages/trade/orders/index` })
 		},
 		goWallet() {
-			uni.navigateTo({ url: '/pages/wallet/index' })
+			uni.navigateTo({ url: '/pages/fund/wallet/index' })
 		},
 		goSettings() {
-			uni.navigateTo({ url: '/pages/settings/index' })
+			uni.navigateTo({ url: '/pages/user/settings/index' })
 		},
 		openKf() {
 			this.kfVisible = true
@@ -237,13 +237,13 @@ export default {
 		},
 		onlineKf() {
 			this.closeKf()
-			uni.navigateTo({ url: '/pages/service/index' })
+			uni.navigateTo({ url: '/pages/content/service/index' })
 		},
 		goMessages() {
-			uni.navigateTo({ url: '/pages/messages/index' })
+			uni.navigateTo({ url: '/pages/user/messages/index' })
 		},
 		openProfile() {
-			uni.navigateTo({ url: '/pages/profile/index' })
+			uni.navigateTo({ url: '/pages/user/profile/index' })
 		},
 		openRecycle() {
 			uni.navigateTo({ url: '/pages/recycle/list/index' })
@@ -258,7 +258,7 @@ export default {
 				return
 			}
 			if (item.key === 'service') {
-				uni.navigateTo({ url: '/pages/service/index' })
+				uni.navigateTo({ url: '/pages/content/service/index' })
 				return
 			}
 			if (item.key === 'guide') {
@@ -266,10 +266,10 @@ export default {
 				return
 			}
 			const routes = {
-				coupon: '/pages/coupon/index',
-				bank: '/pages/bank/list/index',
-				invoice: '/pages/invoice/list/index',
-				subsidy: '/pages/subsidy/index'
+				coupon: '/pages/user/coupon/index',
+				bank: '/pages/fund/bank/list/index',
+				invoice: '/pages/trade/invoice/list/index',
+				subsidy: '/pages/fund/subsidy/index'
 			}
 			if (routes[item.key]) {
 				uni.navigateTo({ url: routes[item.key] })
@@ -298,13 +298,13 @@ export default {
 				success: (res) => {
 					if (res.confirm) {
 						logoutApi()
-						uni.reLaunch({ url: '/pages/login/index' })
+						uni.reLaunch({ url: '/pages/user/login/index' })
 					}
 				}
 			})
 		},
 		goOrders() {
-			uni.navigateTo({ url: '/pages/orders/index' })
+			uni.navigateTo({ url: '/pages/trade/orders/index' })
 		},
 		todo(name) {
 			this.placeholder(name, '在后续票据实现')

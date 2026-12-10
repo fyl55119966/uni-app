@@ -22,7 +22,7 @@
 <script>
 import navBar from '@/components/nav-bar/index.vue'
 
-const SRC = '/static/images/gold/invite-poster.png'
+const SRC = '/pages/invite/static/invite-poster.png'
 
 export default {
 	components: { navBar },

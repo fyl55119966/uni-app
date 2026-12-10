@@ -30,7 +30,7 @@ export default {
 		return {
 			items: [
 				{ key: 'home', text: '首页', url: '/pages/home/index', icon: '/static/icons/tab-home.png', iconActive: '/static/icons/tab-home-active.png' },
-				{ key: 'coins', text: '金币', url: '/pages/coins/index', icon: '/static/icons/tab-coin.png', iconActive: '/static/icons/tab-coin-active.png' },
+				{ key: 'coins', text: '金币', url: '/pages/gold/coins/index', icon: '/static/icons/tab-coin.png', iconActive: '/static/icons/tab-coin-active.png' },
 				{ key: 'shop', text: '小店', url: '/pages/shop/index', icon: '/static/icons/tab-shop.png', iconActive: '/static/icons/tab-shop-active.png' },
 				{ key: 'mine', text: '我的', url: '/pages/mine/index', icon: '/static/icons/tab-user.png', iconActive: '/static/icons/tab-user-active.png' }
 			]
@@ -41,7 +41,7 @@ export default {
 			if (item.key === this.active) return
 			// 「我的」需要登录：未登录时直接跳登录页，避免先进去再被踢出来（会有明显卡顿）
 			if (item.key === 'mine' && !isLoggedIn()) {
-				uni.reLaunch({ url: '/pages/login/index?redirect=' + encodeURIComponent(item.url) })
+				uni.reLaunch({ url: '/pages/user/login/index?redirect=' + encodeURIComponent(item.url) })
 				return
 			}
 			uni.reLaunch({ url: item.url })

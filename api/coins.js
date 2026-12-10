@@ -29,16 +29,16 @@ const MOCK_PRODUCT = {
 	depositRatio: 10,
 	laborFee: 15,
 	specs: [
-		{ gram: 1, fee: 15, ratio: 10, image: '/static/images/gold/coin-market.png', stock: 10000, unique: 'mock-1' },
-		{ gram: 5, fee: 15, ratio: 10, image: '/static/images/gold/coin-market.png', stock: 10000, unique: 'mock-5' },
-		{ gram: 15, fee: 15, ratio: 10, image: '/static/images/gold/coin-market.png', stock: 10000, unique: 'mock-15' },
-		{ gram: 30, fee: 15, ratio: 10, image: '/static/images/gold/coin-market.png', stock: 10000, unique: 'mock-30' },
-		{ gram: 100, fee: 15, ratio: 10, image: '/static/images/gold/coin-market.png', stock: 10000, unique: 'mock-100' }
+		{ gram: 1, fee: 15, ratio: 10, image: '/pages/gold/static/coin-market.png', stock: 10000, unique: 'mock-1' },
+		{ gram: 5, fee: 15, ratio: 10, image: '/pages/gold/static/coin-market.png', stock: 10000, unique: 'mock-5' },
+		{ gram: 15, fee: 15, ratio: 10, image: '/pages/gold/static/coin-market.png', stock: 10000, unique: 'mock-15' },
+		{ gram: 30, fee: 15, ratio: 10, image: '/pages/gold/static/coin-market.png', stock: 10000, unique: 'mock-30' },
+		{ gram: 100, fee: 15, ratio: 10, image: '/pages/gold/static/coin-market.png', stock: 10000, unique: 'mock-100' }
 	],
-	images: ['/static/images/gold/coin-market.png'],
+	images: ['/pages/gold/static/coin-market.png'],
 	detailImages: [
-		'/static/images/gold/coin-mall-1.png',
-		'/static/images/gold/coin-mall-2.png'
+		'/pages/gold/static/coin-mall-1.png',
+		'/pages/gold/static/coin-mall-2.png'
 	]
 }
 

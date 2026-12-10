@@ -158,7 +158,7 @@ export default {
 			}
 		},
 		openRules() {
-			uni.navigateTo({ url: '/pages/refund-contract/index' })
+			uni.navigateTo({ url: '/pages/trade/refund-contract/index' })
 		},
 		submit() {
 			if (this.submitting) return

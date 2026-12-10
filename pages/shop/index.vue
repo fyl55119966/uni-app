@@ -155,7 +155,7 @@ export default {
 			return Number(value || 0).toFixed(2)
 		},
 		open(item) {
-			uni.navigateTo({ url: `/pages/goods_detail/index?type=jewelry&id=${item.id}` })
+			uni.navigateTo({ url: `/pages/trade/goods_detail/index?type=jewelry&id=${item.id}` })
 		}
 	}
 }

@@ -179,7 +179,7 @@
 				this.$emit('close')
 			},
 			openContract() {
-				uni.navigateTo({ url: '/pages/contract/index' })
+				uni.navigateTo({ url: '/pages/trade/contract/index' })
 			},
 			confirm() {
 				if (!this.agreed) {

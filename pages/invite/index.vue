@@ -6,7 +6,7 @@
 		<view class="body">
 			<!-- 头图卡 -->
 			<view class="hero">
-				<image class="hero__art" src="/static/images/gold/invite-coin.png" mode="aspectFill" />
+				<image class="hero__art" src="/pages/invite/static/invite-coin.png" mode="aspectFill" />
 				<view class="hero__main">
 					<text class="hero__eyebrow">好友注册绑定即享奖励</text>
 					<text class="hero__title">邀请有礼</text>
@@ -220,7 +220,7 @@ export default {
 	computed: {
 		// 扫码/分享都落到注册页，邀请码自动带过去
 		shareUrl() {
-			return `${H5_BASE}/#/pages/register/index?invite_code=${this.inviteCode}`
+			return `${H5_BASE}/#/pages/user/register/index?invite_code=${this.inviteCode}`
 		}
 	},
 	onLoad() {

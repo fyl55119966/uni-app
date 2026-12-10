@@ -28,7 +28,7 @@ export function ensurePayPwdSet() {
 						return
 					}
 					uni.navigateTo({
-						url: '/pages/security/pay/index',
+						url: '/pages/recycle/security/pay/index',
 						complete: () => resolve(false)
 					})
 				},

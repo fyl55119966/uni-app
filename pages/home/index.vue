@@ -141,7 +141,7 @@ export default {
 		const inviteCode = parseInviteCode(options)
 		if (inviteCode && !getToken()) {
 			uni.reLaunch({
-				url: '/pages/login/index?invite=' + inviteCode + '&redirect=/pages/home/index'
+				url: '/pages/user/login/index?invite=' + inviteCode + '&redirect=/pages/home/index'
 			})
 			return
 		}
@@ -188,8 +188,8 @@ export default {
 		openPromo(item) {
 			// 先按语义跳转：后台轮播的 link 常是占位值 /pages/mine/index，不能直接信
 			if (item.target === 'invite') return uni.navigateTo({ url: '/pages/invite/index' })
-			if (item.target === 'coins') return uni.reLaunch({ url: '/pages/coins/index' })
-			if (item.target === 'fans') return uni.navigateTo({ url: '/pages/fans/index' })
+			if (item.target === 'coins') return uni.reLaunch({ url: '/pages/gold/coins/index' })
+			if (item.target === 'fans') return uni.navigateTo({ url: '/pages/user/fans/index' })
 			// 其余轮播才用后台配置的 link，且忽略占位的「我的」页
 			if (item.link && item.link !== '/pages/mine/index') {
 				return uni.navigateTo({ url: item.link, fail: () => {} })
@@ -212,10 +212,10 @@ export default {
 			uni.navigateTo({ url: `/pages/content/wiki-detail/index?${query}` })
 		},
 		openRealname() {
-			uni.navigateTo({ url: '/pages/realname/index' })
+			uni.navigateTo({ url: '/pages/recycle/realname/index' })
 		},
 		placeholder(title, desc = '') {
-			uni.navigateTo({ url: `/pages/placeholder/index?title=${encodeURIComponent(title)}&desc=${encodeURIComponent(desc)}` })
+			uni.navigateTo({ url: `/pages/content/placeholder/index?title=${encodeURIComponent(title)}&desc=${encodeURIComponent(desc)}` })
 		},
 		closeSubsidy() {
 			this.showSubsidy = false
@@ -223,7 +223,7 @@ export default {
 		},
 		useSubsidy() {
 			this.closeSubsidy()
-			uni.reLaunch({ url: '/pages/coins/index' })
+			uni.reLaunch({ url: '/pages/gold/coins/index' })
 		},
 		todo(name) {
 			uni.showToast({ title: name + '在后续票据实现', icon: 'none' })

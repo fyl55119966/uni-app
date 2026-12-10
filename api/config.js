@@ -12,4 +12,4 @@ export const USER_KEY = 'gold_user'
 // false = 按交易时段校验；true = 全局跳过休市校验（前后端休市提示都不再拦截）
 export const SKIP_MARKET_CHECK = true
 
-export const SHARE_INVITE_IMAGE = '/static/images/gold/share-invite.png'
+export const SHARE_INVITE_IMAGE = '/pages/invite/static/share-invite.png'

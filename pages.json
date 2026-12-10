@@ -10,14 +10,6 @@
 			}
 		},
 		{
-			"path": "pages/coins/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
 			"path": "pages/shop/index",
 			"style": {
 				"navigationStyle": "custom",
@@ -32,444 +24,482 @@
 				"navigationBarTextStyle": "black",
 				"backgroundColor": "#FAF7F0"
 			}
-		},
-		{
-			"path": "pages/login/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/users/login/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#F6F5F0"
-			}
-		},
-		{
-			"path": "pages/placeholder/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/goods_detail/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/order_confirm/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/goods/cashier/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#F6F5F2"
-			}
-		},
-		{
-			"path": "pages/cashier/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/order_detail/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/orders/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0",
-				"enablePullDownRefresh": false
-			}
-		},
-		{
-			"path": "pages/recycle/apply/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/recycle/contract/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/recycle/list/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/recycle/detail/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#F6F5F2",
-				"enablePullDownRefresh": true
-			}
-		},
-		{
-			"path": "pages/security/reset/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/security/pay/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/security/cancel/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/profile/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/realname/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/address/list/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/address/edit/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/settings/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/messages/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/wallet/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/wallet/recharge/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/wallet/records/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/bank/list/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/bank/add/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/wallet/withdraw/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/wallet/withdraw-records/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/coupon/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/subsidy/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/invoice/list/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/invoice/apply/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/search/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/category/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/favorite/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/content/centers/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/content/wiki/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/content/wiki-detail/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/content/guide/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/content/guide-detail/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/service/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/fans/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/register/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#F6F5F0"
-			}
-		},
-		{
-			"path": "pages/invite/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#F5F4F0"
-			}
-		},
-		{
-			"path": "pages/invite/rules",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#F4F3EF"
-			}
-		},
-		{
-			"path": "pages/invite/poster",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#24331E"
-			}
-		},
-		{
-			"path": "pages/rules/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FFFFFF"
-			}
-		},
-		{
-			"path": "pages/refund-rules/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FFFFFF"
-			}
-		},
-		{
-			"path": "pages/refund-contract/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FFFFFF"
-			}
-		},
-		{
-			"path": "pages/buy-sheet/index",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		},
-		{
-			"path": "pages/contract/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
-		},
-		{
-			"path": "pages/pay-password/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTitleText": ""
-			}
-		},
-		{
-			"path": "pages/recycle/logistics/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#FAF7F0"
-			}
 		}
 	],
-	"globalStyle": {
-		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "上金所有金店",
-		"navigationBarBackgroundColor": "#FAF7F0",
-		"backgroundColor": "#FAF7F0",
-		"pageOrientation": "portrait"
-	}
+	"subPackages": [
+		{
+			"root": "pages/gold",
+			"pages": [
+				{
+					"path": "coins/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				}
+			]
+		},
+		{
+			"root": "pages/user",
+			"pages": [
+				{
+					"path": "login/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "users/login/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#F6F5F0"
+					}
+				},
+				{
+					"path": "profile/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "settings/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "messages/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "coupon/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "favorite/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "fans/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "register/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#F6F5F0"
+					}
+				}
+			]
+		},
+		{
+			"root": "pages/content",
+			"pages": [
+				{
+					"path": "placeholder/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "search/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "category/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "centers/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "wiki/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "wiki-detail/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "guide/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "guide-detail/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "service/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "rules/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FFFFFF"
+					}
+				}
+			]
+		},
+		{
+			"root": "pages/trade",
+			"pages": [
+				{
+					"path": "goods_detail/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "order_confirm/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "goods/cashier/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#F6F5F2"
+					}
+				},
+				{
+					"path": "cashier/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "order_detail/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "orders/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0",
+						"enablePullDownRefresh": false
+					}
+				},
+				{
+					"path": "address/list/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "address/edit/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "invoice/list/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "invoice/apply/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "refund-rules/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FFFFFF"
+					}
+				},
+				{
+					"path": "refund-contract/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FFFFFF"
+					}
+				},
+				{
+					"path": "buy-sheet/index",
+					"style": {
+						"navigationBarTitleText": ""
+					}
+				},
+				{
+					"path": "contract/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "pay-password/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTitleText": ""
+					}
+				}
+			]
+		},
+		{
+			"root": "pages/recycle",
+			"pages": [
+				{
+					"path": "apply/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "contract/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "list/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "detail/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#F6F5F2",
+						"enablePullDownRefresh": true
+					}
+				},
+				{
+					"path": "security/reset/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "security/pay/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "security/cancel/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "realname/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "logistics/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				}
+			]
+		},
+		{
+			"root": "pages/fund",
+			"pages": [
+				{
+					"path": "wallet/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "wallet/recharge/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "wallet/records/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "bank/list/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "bank/add/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "wallet/withdraw/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "wallet/withdraw-records/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "subsidy/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				}
+			]
+		},
+		{
+			"root": "pages/invite",
+			"pages": [
+				{
+					"path": "index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#F5F4F0"
+					}
+				},
+				{
+					"path": "rules",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#F4F3EF"
+					}
+				},
+				{
+					"path": "poster",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#24331E"
+					}
+				}
+			]
+		}
+	]
 }
