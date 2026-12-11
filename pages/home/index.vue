@@ -81,18 +81,6 @@
 		</view>
 
 		<page-footer active="home" />
-
-		<view v-if="showSubsidy" class="modal">
-			<view class="modal__card">
-				<text class="modal__title">新人补贴</text>
-				<text class="modal__amount">¥{{ subsidyText }}</text>
-				<text class="modal__tip">{{ home.subsidy.tip }}</text>
-				<view class="modal__actions">
-					<view class="modal__ghost" @click="closeSubsidy">稍后再说</view>
-					<view class="modal__primary" @click="useSubsidy">去使用</view>
-				</view>
-			</view>
-		</view>
 	</view>
 </template>
 
@@ -108,8 +96,7 @@ const EMPTY = {
 	ticker: [],
 	promos: [],
 	centers: [],
-	articles: [],
-	subsidy: { amount: 0, tip: '' }
+	articles: []
 }
 
 function parseInviteCode(options) {
@@ -127,13 +114,7 @@ export default {
 	data() {
 		return {
 			home: EMPTY,
-			showSubsidy: false,
 			showRealname: false
-		}
-	},
-	computed: {
-		subsidyText() {
-			return Number(this.home.subsidy.amount || 0).toFixed(2)
 		}
 	},
 	onLoad(options) {
@@ -146,9 +127,6 @@ export default {
 			return
 		}
 		// 首页允许未登录浏览，登录入口由页面内的操作触发
-		if (options && options.nosubsidy) return
-		// 新人补贴只对已登录用户展示，访客不弹
-		if (getToken() && !uni.getStorageSync('gold_subsidy_seen')) this.showSubsidy = true
 	},
 	onShow() {
 		this.load()
@@ -170,10 +148,10 @@ export default {
 			})
 			await Promise.all([refresh, this.loadRealname()])
 		},
-		// 实名横幅按接口状态判断：未提交 / 已驳回 才提示
+		// 实名横幅按接口状态判断：未提交 / 已驳回 才提示；未登录同样提示，点击时先引导登录
 		async loadRealname() {
 			if (!getToken()) {
-				this.showRealname = false
+				this.showRealname = true
 				return
 			}
 			try {
@@ -212,18 +190,15 @@ export default {
 			uni.navigateTo({ url: `/pages/content/wiki-detail/index?${query}` })
 		},
 		openRealname() {
-			uni.navigateTo({ url: '/pages/recycle/realname/index' })
+			const target = '/pages/recycle/realname/index'
+			// 未登录先登录，登录成功后回到实名页
+			if (!getToken()) {
+				return uni.navigateTo({ url: `/pages/user/login/index?redirect=${target}` })
+			}
+			uni.navigateTo({ url: target })
 		},
 		placeholder(title, desc = '') {
 			uni.navigateTo({ url: `/pages/content/placeholder/index?title=${encodeURIComponent(title)}&desc=${encodeURIComponent(desc)}` })
-		},
-		closeSubsidy() {
-			this.showSubsidy = false
-			uni.setStorageSync('gold_subsidy_seen', 1)
-		},
-		useSubsidy() {
-			this.closeSubsidy()
-			uni.reLaunch({ url: '/pages/gold/coins/index' })
 		},
 		todo(name) {
 			uni.showToast({ title: name + '在后续票据实现', icon: 'none' })
@@ -664,71 +639,4 @@ export default {
 	}
 }
 
-.modal {
-	position: fixed;
-	inset: 0;
-	z-index: 300;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background: rgba(0, 0, 0, 0.55);
-
-	&__card {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		width: 600rpx;
-		padding: 48rpx 40rpx 36rpx;
-		background: #FFF9EA;
-		border-radius: 28rpx;
-	}
-
-	&__title {
-		font-size: 32rpx;
-		font-weight: 700;
-		color: #A87820;
-	}
-
-	&__amount {
-		margin-top: 18rpx;
-		font-size: 76rpx;
-		font-weight: 800;
-		color: #C4933F;
-	}
-
-	&__tip {
-		margin-top: 14rpx;
-		font-size: 22rpx;
-		color: #A08D6F;
-	}
-
-	&__actions {
-		display: flex;
-		width: 100%;
-		margin-top: 40rpx;
-	}
-
-	&__ghost,
-	&__primary {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		height: 88rpx;
-		border-radius: 999rpx;
-		font-size: 28rpx;
-	}
-
-	&__ghost {
-		margin-right: 20rpx;
-		border: 2rpx solid #E7D3A8;
-		color: #A87820;
-	}
-
-	&__primary {
-		background: $gold-gradient;
-		color: #fff;
-		font-weight: 600;
-	}
-}
 </style>

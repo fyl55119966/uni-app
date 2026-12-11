@@ -1,12 +1,10 @@
 <template>
 	<view class="page">
-		<view class="top">
+		<view class="top" :style="topStyle">
 			<view v-if="isGold" class="top__price" :class="{ 'is-flash': flashing }">
 				<text class="top__price-sign" :style="{ color: priceColor }">¥</text>
 				<text class="top__price-value" :style="{ color: priceColor }">{{ priceText }}</text>
 				<text class="top__price-unit" :style="{ color: priceColor }">/g</text>
-				<text v-if="arrowGlyph" :key="arrowKey" class="top__price-arrow"
-					:class="arrowGlyph === '↑' ? 'is-up' : 'is-down'" :style="{ color: priceColor }">{{ arrowGlyph }}</text>
 			</view>
 			<view v-if="stale" class="top__tags">
 				<text class="top__tag">行情延迟</text>
@@ -64,8 +62,6 @@
 			<text class="chart-head__time">{{ chartTime }}</text>
 			<view class="chart-head__right">
 				<text class="chart-head__price" :style="{ color: priceColor }">¥{{ chartPrice }}</text>
-				<text v-if="arrowGlyph" :key="'h' + arrowKey" class="chart-head__arrow"
-					:class="arrowGlyph === '↑' ? 'is-up' : 'is-down'" :style="{ color: priceColor }">{{ arrowGlyph }}</text>
 			</view>
 		</view>
 		<view class="chart-wrap">
@@ -160,6 +156,7 @@ import { buildChartData, emptyChart } from '@/utils/gold-chart.js'
 import { requireLogin, canBuyNow } from '@/utils/guard.js'
 import { isMarketAllowed, isMarketCheckSkipped } from '@/utils/market.js'
 import { getRealname, REALNAME_STATUS } from '@/api/realname.js'
+import { getStatusBarHeight, navBarStyle } from '@/utils/nav-metrics.js'
 
 export default {
 	components: { pageFooter, coinChart, buySheet },
@@ -178,8 +175,6 @@ export default {
 			detailReady: false,
 			gold: null,
 			flashing: false,
-			arrowGlyph: '',
-			arrowKey: 0,
 			trend: null,
 			trendRange: '',
 			trendTs: 0,
@@ -187,10 +182,18 @@ export default {
 			chartTime: '--',
 			chartPrice: '--',
 			chartHint: '正在加载历史金价...',
-			chartError: false
+			chartError: false,
+			// 与 components/nav-bar 一致：状态栏高度取真机像素，小程序里 CSS 变量 --status-bar-height 不可用
+			statusBarHeight: 0
 		}
 	},
+	created() {
+		this.statusBarHeight = getStatusBarHeight()
+	},
 	computed: {
+		topStyle() {
+			return navBarStyle(this.statusBarHeight)
+		},
 		overlayOpen() {
 			return this.showClosed || this.showRealnameTip || this.showRule || this.buyVisible
 		},
@@ -234,14 +237,10 @@ export default {
 		isGold() {
 			return this.coin.isGold !== false
 		},
-		changeArrow() {
-			const change = this.gold ? Number(this.gold.change) : 0
-			if (change > 0) return '↑'
-			if (change < 0) return '↓'
-			return ''
-		},
 		priceColor() {
 			const change = this.gold ? Number(this.gold.change) : 0
+			// 平盘（正好 0）用中性深色，涨红跌绿
+			if (change === 0) return '#34342A'
 			return change < 0 ? '#00A870' : '#D74842'
 		}
 	},
@@ -323,20 +322,45 @@ export default {
 				}
 			})
 			if (!dirty) return
+			const closed = gold.isTrading === false && !this.skipMarket
 			const priceChanged = gold.price !== prev.price
 			this.gold = next
+			if (closed) {
+				// 休市：停实时金价轮询与走势定时器，金价改由「今日」走势最后一个点决定
+				this.stopPolling()
+				this.stopTrendTimer()
+				this.loadClosedPrice()
+				return
+			}
 			if (priceChanged) {
-				const delta = Number(gold.price) - Number(prev.price)
 				this.coin.price = Number(gold.price) || this.coin.price
 				this.chartPrice = Number(gold.price || 0).toFixed(2)
 				this.flashPrice()
-				if (delta !== 0) this.flashArrow(delta > 0)
 			}
 			// 今日走势 10 秒刷新一次，多日区间 60 秒一次（休市则完全不刷新）
-			if (gold && gold.isTrading === false && !this.skipMarket) {
-				this.stopTrendTimer()
-			} else if (this.trendTs && Date.now() - this.trendTs > this.trendTtl()) {
+			if (this.trendTs && Date.now() - this.trendTs > this.trendTtl()) {
 				this.loadTrend(true)
+			}
+		},
+		// 休市金价：「今日」走势最后一个点；今日没有数据则按 0 显示
+		async loadClosedPrice() {
+			if (this._closedLoading) return
+			this._closedLoading = true
+			try {
+				let points = this.trendRange === 'today' && this.trend ? this.trend.points : null
+				if (!points) {
+					const raw = await getGoldTrend('today')
+					points = (raw && raw.points) || []
+				}
+				const last = points && points.length ? Number(points[points.length - 1].price) || 0 : 0
+				this.coin.price = last
+				this.chartPrice = last.toFixed(2)
+			} catch (e) {
+				console.warn('[coins] 休市金价读取失败', e && (e.message || e.errMsg || e))
+				this.coin.price = 0
+				this.chartPrice = '0.00'
+			} finally {
+				this._closedLoading = false
 			}
 		},
 		flashPrice() {
@@ -348,14 +372,6 @@ export default {
 					this.flashing = false
 				}, 700)
 			})
-		},
-		flashArrow(up) {
-			clearTimeout(this._arrowTimer)
-			this.arrowGlyph = up ? '↑' : '↓'
-			this.arrowKey += 1
-			this._arrowTimer = setTimeout(() => {
-				this.arrowGlyph = ''
-			}, 1400)
 		},
 		buildChart() {
 			const list = (this.trend && this.trend.points) || []
@@ -382,6 +398,8 @@ export default {
 				this.trendTs = Date.now()
 				this.chartError = false
 				this.buildChart()
+				// 休市时金价取「今日」走势最后一点；切到今日或刷新今日数据后同步一次
+				if (!this.isTrading && range === 'today') this.loadClosedPrice()
 			} catch (e) {
 				console.warn('[coins] 走势加载失败', e && (e.message || e.errMsg || e))
 				this.chartError = true
@@ -570,8 +588,8 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 	align-items: center;
 	justify-content: center;
 	// height: calc(112rpx + var(--status-bar-height));
-	height: calc(88rpx + var(--status-bar-height));
-	padding-top: var(--status-bar-height);
+	// 高度/状态栏内边距由 topStyle 按真机状态栏像素注入，小程序里 --status-bar-height 不可用
+	box-sizing: content-box;
 	background: #FFD36A;
 
 	&__price {
@@ -584,22 +602,6 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 		padding: 0 18rpx;
 		background: #FFF9E9;
 		border-radius: 5rpx;
-	}
-
-	&__price-arrow {
-		margin-left: 6rpx;
-		font-size: 26rpx;
-		font-weight: 600;
-		line-height: 1;
-		display: inline-block;
-
-		&.is-up {
-			animation: arrow-rise 1.2s ease-in-out;
-		}
-
-		&.is-down {
-			animation: arrow-drop 1.2s ease-in-out;
-		}
 	}
 
 	&__price-sign {
@@ -766,14 +768,14 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 	&__sign {
 		margin-right: 2rpx;
 		font-family: $num-sans;
-		font-size: 30rpx;
+		font-size: 28rpx;
 		color: #555555;
 	}
 
 	&__value {
 		font-family: "Helvetica Neue", Arial, "PingFang SC", sans-serif;
-		font-size: 36rpx;
-		font-weight: 500;
+		font-size: 28rpx;
+		font-weight: 400;
 		color: #555555;
 	}
 
@@ -859,22 +861,6 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 		font-size: 34rpx;
 		font-weight: 700;
 		color: #DE4842;
-	}
-
-	&__arrow {
-		margin-left: 6rpx;
-		font-size: 26rpx;
-		font-weight: 600;
-		line-height: 1;
-		display: inline-block;
-
-		&.is-up {
-			animation: arrow-rise 1.2s ease-in-out;
-		}
-
-		&.is-down {
-			animation: arrow-drop 1.2s ease-in-out;
-		}
 	}
 }
 
@@ -1034,25 +1020,6 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 		background: #FFE4A6;
 	}
 
-@keyframes arrow-rise {
-	0% { transform: translateY(0); opacity: 0; }
-	10% { opacity: 1; }
-	25% { transform: translateY(-10rpx); }
-	40% { transform: translateY(0); }
-	55% { transform: translateY(-10rpx); }
-	70% { transform: translateY(0); }
-	100% { transform: translateY(0); opacity: 0; }
-}
-
-@keyframes arrow-drop {
-	0% { transform: translateY(0); opacity: 0; }
-	10% { opacity: 1; }
-	25% { transform: translateY(10rpx); }
-	40% { transform: translateY(0); }
-	55% { transform: translateY(10rpx); }
-	70% { transform: translateY(0); }
-	100% { transform: translateY(0); opacity: 0; }
-}
 	100% {
 		background: #FFF9E9;
 	}

@@ -6,7 +6,7 @@ const wait = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const HOME = {
 	brand: { name: '上金所有金店', en: 'Shangjin Gold Stores', logo: '/static/images/gold/logo.png' },
-	banner: '/static/images/gold/home-hero.png',
+	banner: '/static/images/gold/home-hero.jpg',
 	ticker: ['足金9999', '造币工艺', '实时金价', '溢价回购'],
 	promos: [
 		{
@@ -21,7 +21,7 @@ const HOME = {
 			key: 'invite',
 			title: '邀请好友共享好礼',
 			subtitle: '好友完成注册，双方均享好礼',
-			image: '/static/images/gold/promo-invite.png',
+			image: '/static/images/gold/promo-invite.jpg',
 			overlay: false,
 			target: 'invite'
 		}

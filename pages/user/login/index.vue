@@ -30,10 +30,10 @@
 					placeholder-class="field__ph" />
 			</view>
 
-			<view class="field">
+			<view v-if="mode === 'register' || !isSmsLogin" class="field">
 				<input v-model="password" class="field__input" :password="!showPwd" maxlength="16" placeholder="请输入密码"
 					placeholder-class="field__ph" />
-				<text v-if="mode === 'login'" class="field__link" @click="forgot">忘记密码?</text>
+				<text v-if="mode === 'login' && !isSmsLogin" class="field__link" @click="forgot">忘记密码?</text>
 			</view>
 			<text v-if="mode === 'register'" class="field__hint">6-16位密码，应包含字母、数字</text>
 
@@ -41,7 +41,7 @@
 				<input v-model="captcha" class="field__input" maxlength="4" placeholder="请输入图形验证码"
 					placeholder-class="field__ph" />
 				<view class="captcha" @click="refreshCaptcha">
-					<image v-if="captchaUrl" class="captcha__img" :src="captchaUrl" mode="aspectFit" />
+					<image v-if="captchaUrl" class="captcha__img" :src="captchaUrl" mode="scaleToFill" />
 					<template v-else>
 						<text class="captcha__text">{{ captchaCode }}</text>
 						<view class="captcha__line" />
@@ -50,7 +50,7 @@
 				</view>
 			</view>
 
-			<view v-if="mode === 'register'" class="field">
+			<view v-if="mode === 'register' || isSmsLogin" class="field">
 				<input v-model="smsCode" class="field__input" type="number" maxlength="6" placeholder="请输入验证码"
 					placeholder-class="field__ph" />
 				<text class="field__link" :class="{ 'is-disabled': countdown > 0 }" @click="sendSms">
@@ -79,10 +79,10 @@
 			<view class="other__icon" @click="wechatLogin">
 				<image class="other__img" src="/pages/user/static/login-wechat.png" mode="aspectFit" />
 			</view>
-			<view class="other__icon" @click="phoneLogin">
+			<view v-if="mode === 'login' && !isSmsLogin" class="other__icon" @click="phoneLogin">
 				<image class="other__img" src="/pages/user/static/login-phone.png" mode="aspectFit" />
 			</view>
-			<view v-if="mode === 'register'" class="other__icon" @click="forgot">
+			<view v-if="mode === 'register' || isSmsLogin" class="other__icon" @click="lockAction">
 				<image class="other__img" src="/pages/user/static/login-lock.png" mode="aspectFit" />
 			</view>
 		</view>
@@ -104,7 +104,7 @@
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { login, register, wechatLogin as wechatApi, verifyCode, captchaImageUrl, loginResultToUser, sendRegisterSms } from '@/api/auth.js'
+import { login, register, wechatLogin as wechatApi, verifyCode, captchaImageUrl, loginResultToUser, sendRegisterSms, mobileLogin } from '@/api/auth.js'
 import { setSession } from '@/utils/token.js'
 import { USE_MOCK } from '@/api/config.js'
 
@@ -114,6 +114,8 @@ export default {
 		return {
 			statusBarHeight: 20,
 			mode: 'login',
+			// 登录方式：pwd 密码登录（图2）/ sms 短信验证码登录（图1），点手机、锁图标切换
+			loginWay: 'pwd',
 			phone: '',
 			password: '',
 			inviteCode: '',
@@ -135,10 +137,18 @@ export default {
 			showWechatTip: false
 		}
 	},
+	computed: {
+		// 短信验证码登录形态：只有「登录」tab 才有，注册 tab 不走这个分支
+		isSmsLogin() {
+			return this.mode === 'login' && this.loginWay === 'sms'
+		}
+	},
 	onLoad(query) {
 		const sysInfo = uni.getSystemInfoSync()
 		if (sysInfo.statusBarHeight) this.statusBarHeight = sysInfo.statusBarHeight
 		if (query && query.mode === 'register') this.mode = 'register'
+		// 带邀请码进来（分享卡片/邀请链接）默认停在注册 tab：邀请码只在注册表单里可见
+		else if (query && query.invite) this.mode = 'register'
 		if (query && query.invite) this.inviteCode = String(query.invite).toUpperCase()
 		if (query && query.phone) this.phone = String(query.phone).slice(0, 11)
 		if (query && query.redirect) {
@@ -158,6 +168,8 @@ export default {
 		switchMode(mode) {
 			if (this.mode === mode) return
 			this.mode = mode
+			// 从注册 tab 切回登录 tab 默认回到密码登录形态
+			if (mode === 'login') this.loginWay = 'pwd'
 			this.captcha = ''
 			this.smsCode = ''
 		},
@@ -238,7 +250,8 @@ export default {
 			try {
 				await sendRegisterSms({
 					phone: this.phone,
-					type: 'register',
+					// 注册 tab 发注册码，短信登录形态发登录码
+					type: this.mode === 'register' ? 'register' : 'login',
 					key: this.captchaKey,
 					captcha: this.captcha.trim()
 				})
@@ -296,12 +309,28 @@ export default {
 			uni.showToast({ title: '请在微信小程序内使用', icon: 'none' })
 			// #endif
 		},
+		// 点手机图标切到短信验证码登录（图1）
 		phoneLogin() {
-			uni.showToast({ title: '手机号快捷登录待接入', icon: 'none' })
+			if (this.mode !== 'login') return
+			this.loginWay = 'sms'
+			this.smsCode = ''
+		},
+		// 短信验证码形态下点锁图标切回密码登录；注册 tab 里这个图标仍是找回密码
+		lockAction() {
+			if (this.mode === 'login') {
+				this.loginWay = 'pwd'
+				this.smsCode = ''
+				return
+			}
+			this.forgot()
 		},
 		validate() {
 			if (!/^1\d{10}$/.test(this.phone)) return '请输入正确的手机号'
-			if (this.mode === 'login') {
+			if (this.isSmsLogin) {
+				// 短信验证码登录形态：只校验短信码，图形码用于发短信那一步
+				if (!this.smsCode.trim()) return '请输入短信验证码'
+				if (!this.realMode && this.smsCode !== '123456') return '短信验证码错误（测试环境 123456）'
+			} else if (this.mode === 'login') {
 				if (this.realMode) {
 					if (this.password.length < 6 || this.password.length > 32) return '密码需 6-32 位'
 					if (!this.captcha.trim()) return '请输入验证码'
@@ -340,15 +369,29 @@ export default {
 					payload.captcha = this.smsCode
 					payload.invite_code = this.inviteCode
 				}
-				const raw = this.mode === 'login' ? await login(payload) : await register(payload)
-				const user = this.mode === 'login' ? loginResultToUser(raw, this.phone) : raw
+				let raw
+				let user
+				if (this.isSmsLogin) {
+					// 短信验证码登录（未注册自动注册）：POST /api/login/mobile
+					raw = await mobileLogin({ phone: this.phone, captcha: this.smsCode, invite_code: this.inviteCode })
+					user = loginResultToUser(raw, this.phone)
+				} else if (this.mode === 'login') {
+					raw = await login(payload)
+					user = loginResultToUser(raw, this.phone)
+				} else {
+					raw = await register(payload)
+					user = raw
+				}
 				setSession(user)
 				uni.showToast({ title: this.mode === 'login' ? '登录成功' : '注册成功', icon: 'success' })
 				const target = this.redirect || '/pages/home/index'
 				setTimeout(() => uni.reLaunch({ url: target }), 600)
 			} catch (e) {
 				const message = e.message || '请稍后再试'
-				if (Number(e.code) === 410010 || message.indexOf('验证码') > -1) this.refreshCaptcha()
+				if (Number(e.code) === 410010 || message.indexOf('验证码') > -1) {
+					this.refreshCaptcha()
+					if (this.isSmsLogin) this.smsCode = ''
+				}
 				uni.showToast({ title: message, icon: 'none' })
 			} finally {
 				this.submitting = false
@@ -386,7 +429,7 @@ export default {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	padding: calc(130rpx + var(--status-bar-height)) 0 0;
+	padding: calc(60rpx + var(--status-bar-height)) 0 0;
 
 	&__logo {
 		display: flex;

@@ -4,11 +4,16 @@
 
 export const RANGE_DAYS = { today: 1, '5d': 5, '7d': 7, '30d': 30 }
 
-// 今日横轴：5 档永远按序号均分（0 / 25 / 50 / 75 / 100%），这是定稿。
-// 中间三档写「该位置的真实时刻」并取整到 15 分钟；末档写窗口末端（实时=现在，休市回退=最后一个数据点）。
-// 例：00:55 → 00:00 / 00:15 / 00:30 / 00:45 / 00:55；09:30 → 00:00 / 02:30 / 04:45 / 07:15 / 09:30。
-const AXIS_RATIOS = [0, 0.25, 0.5, 0.75, 1]
-const AXIS_SNAP_MIN = 15
+// 今日横轴（对齐原站）：
+// 1) 窗口 = 当天 00:00 → 最后一个数据点；
+// 2) 整点从 00:00 起按固定步长排到末端之前，步长 = 窗口时长 ÷ 4 取最接近的 1/2/3/4/6/12 小时；
+// 3) 最后一个整点离末端不足 80 分钟就不画（原站会直接挤掉，而不是把标签推开）；
+// 4) 标签位置 = 距 00:00 的真实分钟数 ÷ 窗口总分钟数，不做等分。
+// 例：13:30 → 00:00 / 03:00 / 06:00 / 09:00 / 12:00 / 13:30；15:32 → 00:00 / 04:00 / 08:00 / 12:00 / 15:32；
+// 11:17 → 00:00 / 03:00 / 06:00 / 09:00 / 11:17；20:14 → 00:00 / 06:00 / 12:00 / 18:00 / 20:14。
+const AXIS_STEPS = [1, 2, 3, 4, 6, 12]
+const AXIS_SLOTS = 4
+const AXIS_END_GAP_MIN = 80
 
 const pad2 = (value) => (value < 10 ? `0${value}` : `${value}`)
 
@@ -21,7 +26,8 @@ export function rangeDays(range) {
 	return RANGE_DAYS[range] || 1
 }
 
-// 今日窗口：当天 00:00 → 现在；休市回退（is_fallback）时锚到 source_date 当天并截止到最后一个数据点
+// 今日窗口：当天 00:00 → 最后一个数据点；没有数据时截止到当前时间。
+// 休市回退（is_fallback）时锚到 source_date 当天。
 export function todayWindow(trend) {
 	const list = (trend && trend.points) || []
 	const fallbackDate = trend && trend.isFallback ? trend.sourceDate : ''
@@ -31,8 +37,7 @@ export function todayWindow(trend) {
 	start.setHours(0, 0, 0, 0)
 	const startTs = start.getTime() / 1000
 	const lastTs = list.reduce((max, item) => Math.max(max, Number(item.timestamp) || 0), 0)
-	let endTs = Date.now() / 1000
-	if (anchorOk && lastTs > startTs) endTs = lastTs
+	const endTs = lastTs > startTs ? lastTs : Date.now() / 1000
 	return { startTs, endTs, span: endTs - startTs, lastTs, isFallback: !!fallbackDate }
 }
 
@@ -41,32 +46,39 @@ function multiDayWindow(days) {
 	return { startTs: endTs - days * 86400, endTs, span: days * 86400 }
 }
 
-// 今日横轴：5 档位置永远均分（0 / 25 / 50 / 75 / 100%，定稿，不得改为自适应档位）。
-// 中间档取该位置的真实时刻并取整到 15 分钟；末档 = 窗口末端。
+// 整点步长：窗口时长 ÷ 4 取最接近的档位（1/2/3/4/6/12 小时），对齐原站
+// （13:30→3h、15:32→4h、20:14→6h）。
+function pickAxisStep(spanMin) {
+	const hours = Math.max(0, Number(spanMin) || 0) / 60
+	const target = hours / AXIS_SLOTS
+	let best = AXIS_STEPS[0]
+	AXIS_STEPS.forEach((step) => {
+		// 距离相同时取更大的档位，避免挤出相邻标签
+		if (Math.abs(step - target) <= Math.abs(best - target)) best = step
+	})
+	return best
+}
+
+// 今日横轴：整点一直排到末端之前 + 末尾时刻；标签位置按真实时间比例（原站同款）。
 export function todayAxis(startTs, endTs) {
 	const start = Number(startTs) || 0
 	const end = Math.max(start, Number(endTs) || start)
 	const spanMin = (end - start) / 60
-	const cap = Math.max(0, spanMin - 0.5)
+	const step = pickAxisStep(spanMin)
 	const xLabels = []
-	let prev = -1
-	AXIS_RATIOS.forEach((ratio, index) => {
-		const last = index === AXIS_RATIOS.length - 1
-		let minute = spanMin * ratio
-		if (!last) {
-			minute = Math.min(Math.round(minute / AXIS_SNAP_MIN) * AXIS_SNAP_MIN, cap)
-			// 兜底：取整后撞车/回退时退回精确分钟，再不行顺延，保证严格递增且不越过末端
-			if (minute <= prev) minute = Math.min(Math.round(spanMin * ratio), cap)
-			if (minute <= prev) minute = Math.min(prev + 1, cap)
-		}
-		if (minute <= prev) minute = prev + 0.5
-		prev = minute
+	const labelRatios = []
+	const push = (minute) => {
 		xLabels.push(hhmm(start + Math.round(minute * 60)))
-	})
-	return {
-		xLabels,
-		labelRatios: AXIS_RATIOS.slice()
+		labelRatios.push(spanMin > 0 ? Math.min(1, minute / spanMin) : 0)
 	}
+	push(0)
+	for (let minute = step * 60; minute < spanMin; minute += step * 60) {
+		// 最后一个整点离末端不足 80 分钟就直接不画，避免和末尾时间挤在一起
+		if (minute > spanMin - AXIS_END_GAP_MIN) break
+		push(minute)
+	}
+	push(spanMin)
+	return { xLabels, labelRatios }
 }
 
 // 固定 5 档纵轴（今日金币图定稿）：步长优先取小，保证「现价不低于 25% 高度、最高/最低点不裁」。
@@ -186,7 +198,7 @@ export function buildChartData(trend, range) {
 
 	const points = list.map((item) => item.price)
 	const days = rangeDays(range)
-	// 窗口只由 gold-chart 决定（今日为整天 00:00→24:00，含休市回退锚点），页面不要再各自改写
+	// 窗口只由 gold-chart 决定（今日为 00:00→最后一个数据点，含休市回退锚点），页面不要再各自改写
 	const win = days === 1 ? todayWindow(trend) : multiDayWindow(days)
 	const { startTs, endTs, span } = win
 	const ratios = list.map((item) => {
@@ -199,7 +211,7 @@ export function buildChartData(trend, range) {
 	let labelRatios = null
 	let labelPointIndex = null
 	if (days === 1) {
-		// 今日刻度：按真实时间均分，中间档取整点步长，末档 = 窗口末端
+		// 今日刻度：00:00 起每 3 小时一个整点（超过 5 个改 6 小时）+ 末尾数据点时刻，位置按真实时间比例
 		const axis = todayAxis(startTs, endTs)
 		xLabels = axis.xLabels
 		labelRatios = axis.labelRatios

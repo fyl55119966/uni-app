@@ -60,6 +60,30 @@ export function login(payload) {
 	)
 }
 
+// ④ 手机号验证码登录（未注册自动注册）：POST /api/login/mobile
+export function mobileLogin(payload = {}) {
+	const data = {
+		phone: payload.phone || payload.account || '',
+		captcha: payload.captcha || payload.smsCode || ''
+	}
+	const inviteCode = String(payload.invite_code || payload.inviteCode || '').trim().toUpperCase()
+	if (inviteCode) data.invite_code = inviteCode
+	return withMock(
+		async () => {
+			await wait()
+			if (!/^1\d{10}$/.test(data.phone)) throw new ApiError('请输入正确的手机号', 410018)
+			if (String(data.captcha) !== '123456') throw new ApiError('验证码错误（测试环境 123456）', 410010)
+			return makeUser(data.phone, { inviteCode: data.invite_code || '' })
+		},
+		{
+			url: '/api/login/mobile',
+			method: 'POST',
+			header: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			data
+		}
+	)
+}
+
 export function register(payload = {}) {
 	const data = {
 		account: payload.account || payload.phone || '',

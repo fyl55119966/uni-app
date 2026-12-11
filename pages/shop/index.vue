@@ -1,6 +1,6 @@
 <template>
 	<view class="page">
-		<view class="top">
+		<view class="top" :style="topStyle">
 			<view class="top__chip">¥{{ gold }}<text class="top__chip-unit">/g</text></view>
 			<text class="top__title">小店</text>
 		</view>
@@ -65,6 +65,7 @@ import pageFooter from '@/components/page-footer/index.vue'
 import gPrice from '@/components/g-price/index.vue'
 import gEmpty from '@/components/g-empty/index.vue'
 import { getShopMock, getShopCategories, getShopProducts } from '@/api/shop.js'
+import { getStatusBarHeight, navBarStyle } from '@/utils/nav-metrics.js'
 
 export default {
 	components: { pageFooter, gPrice, gEmpty },
@@ -74,12 +75,21 @@ export default {
 			hintChars: '左右滑动查看更多'.split(''),
 			active: 0,
 			cats: [],
+			coinId: '',
 			mockMode: false,
+			// 与 components/nav-bar 一致：状态栏高度取真机像素，小程序里 --status-bar-height 不可用
+			statusBarHeight: 0,
 			shop: { categories: ['全部'], banners: [], products: [] }
 		}
 	},
+	created() {
+		this.statusBarHeight = getStatusBarHeight()
+	},
 	computed: {
-		// 顶部轮播跟随分类 tab：不再用价格做筛选，金币（price=0）也要出现在自己的分类里
+		topStyle() {
+			return navBarStyle(this.statusBarHeight)
+		},
+		// 顶部轮播跟随分类 tab：分类与商品数据加载时已剔除金币
 		banners() {
 			const list = this.shop.banners || []
 			if (this.active === 0) return list
@@ -103,12 +113,16 @@ export default {
 			// 分类与商品走后端，接口异常时回退完整 mock，避免小店空白
 			try {
 				const cats = await getShopCategories()
-				this.cats = cats
-				this.shop.categories = ['全部', ...cats.map((item) => item.name)]
+				// 小店不展示金币：先按分类名找到金币分类拿到它的 id，再把该分类下的商品全部过滤掉
+				const coin = cats.find((item) => item.name === '金币')
+				this.coinId = coin ? String(coin.id) : ''
+				const keep = coin ? cats.filter((item) => item.id !== coin.id) : cats
+				this.cats = keep
+				this.shop.categories = ['全部', ...keep.map((item) => item.name)]
 				if (this.active >= this.shop.categories.length) this.active = 0
 				this.mockMode = false
-				const all = await getShopProducts('')
-				this.shop.banners = this.buildBanners(all, cats)
+				const all = (await getShopProducts('')).filter((item) => !this.isCoin(item))
+				this.shop.banners = this.buildBanners(all, keep)
 				if (this.active === 0) this.shop.products = all
 				else await this.loadProducts()
 			} catch (error) {
@@ -118,7 +132,7 @@ export default {
 				this.shop = getShopMock()
 			}
 		},
-		// 顶部轮播同样取商品接口：不再按价格筛选（金币 price=0 也保留），最多 6 条
+		// 顶部轮播同样取商品接口：不按价格筛选，最多 6 条（金币商品已在 load 中过滤）
 		buildBanners(list, cats) {
 			return (list || [])
 				.filter((item) => item.image)
@@ -137,10 +151,15 @@ export default {
 					}
 				})
 		},
+		// 商品是否属于金币分类（coinId 由分类名「金币」查得）
+		isCoin(item) {
+			return !!this.coinId && String(item.category) === this.coinId
+		},
 		async loadProducts() {
 			if (this.mockMode) return
 			const cat = this.active > 0 ? this.cats[this.active - 1] : null
-			this.shop.products = await getShopProducts(cat ? cat.id : '')
+			const list = await getShopProducts(cat ? cat.id : '')
+			this.shop.products = list.filter((item) => !this.isCoin(item))
 		},
 		switchCat(index) {
 			if (index === this.active) return
@@ -175,8 +194,8 @@ export default {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: calc(88rpx + var(--status-bar-height));
-	padding-top: var(--status-bar-height);
+	// 高度/状态栏内边距由 topStyle 按真机状态栏像素注入，小程序里 --status-bar-height 不可用
+	box-sizing: content-box;
 	background: #fff;
 
 	&__chip {

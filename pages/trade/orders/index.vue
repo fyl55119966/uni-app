@@ -1,17 +1,17 @@
 <template>
 	<view class="page">
-		<view class="head">
+		<view class="head" :style="headStyle">
 			<image class="head__back" src="/static/icons/ic-back-dark.png" mode="aspectFit" @click="back" />
 			<text class="head__title">我的订购</text>
 		</view>
 
-		<view class="head-holder" />
+		<view class="head-holder" :style="headHolderStyle" />
 
 		<view class="subhead">
 			<text class="subhead__title">我的订购</text>
 			<view class="subhead__price">
-				<text class="subhead__num">¥{{ price }}</text>
-				<text class="subhead__unit">/g</text>
+				<text class="subhead__num" :style="{ color: priceColor }">¥{{ price }}</text>
+				<text class="subhead__unit" :style="{ color: priceColor }">/g</text>
 			</view>
 		</view>
 
@@ -117,7 +117,8 @@
 			<view class="ocard__actions" :class="{ 'ocard__actions--single': actionCount(order) === 1 }">
 				<view v-if="canRefund(order)" class="ocard__btn ocard__btn--refund" @click.stop="refund(order)">
 					<text class="ocard__btn-label">退订</text>
-					<text v-if="refundAmount(order)" class="ocard__btn-amount">（+¥{{ refundAmount(order) }}）</text>
+					<!-- 盈亏统一绿色，括号与「退订」同色 -->
+					<text v-if="profitText(order)" class="ocard__btn-paren">（<text class="ocard__btn-amount">{{ profitText(order) }}</text>）</text>
 				</view>
 				<view class="ocard__btn ocard__btn--detail" :class="{ 'ocard__btn--block': isRefunded(order) }" @click.stop="openDetail(order)">查看详情</view>
 				<view v-if="needAddress(order)" class="ocard__btn ocard__btn--primary" @click.stop="pickAddress(order)">选择收货地址</view>
@@ -140,8 +141,9 @@ import gEmpty from '@/components/g-empty/index.vue'
 import { getOrders } from '@/api/order.js'
 import refundSheet from '@/components/refund-sheet/index.vue'
 import { listGoldOrders } from '@/api/gold-order.js'
-import { getCoin } from '@/api/coins.js'
+import { getCoin, getGoldPrice, getGoldTrend } from '@/api/coins.js'
 import { ensurePayPwdSet } from '@/utils/pay-guard.js'
+import { getStatusBarHeight } from '@/utils/nav-metrics.js'
 
 // tab 直接对应后端 3.9 的取值
 const TABS = [
@@ -163,6 +165,8 @@ export default {
 	data() {
 		return {
 			price: '861.42',
+			change: 0,
+			goldReady: false,
 			active: 'all',
 			orders: [],
 			loading: false,
@@ -175,10 +179,28 @@ export default {
 			sortDesc: true,
 			showFilter: false,
 			copySheet: '',
-			clock: Date.now()
+			clock: Date.now(),
+			// 与 components/nav-bar 一致：状态栏高度取真机像素，小程序里 --status-bar-height 不可用
+			statusBarHeight: 0
 		}
 	},
+	created() {
+		this.statusBarHeight = getStatusBarHeight()
+	},
 	computed: {
+		headStyle() {
+			const status = this.statusBarHeight
+			return `height:calc(88rpx + ${status}px);padding-top:${status}px;`
+		},
+		headHolderStyle() {
+			return `height:calc(88rpx + ${this.statusBarHeight}px);`
+		},
+		// 颜色与金币页一致：涨红 #D74842、跌绿 #00A870、平盘深色 #34342A
+		priceColor() {
+			const change = this.goldReady ? Number(this.change) || 0 : 0
+			if (change === 0) return '#34342A'
+			return change < 0 ? '#00A870' : '#D74842'
+		},
 		// tab 只负责把 key 传给后端；每个 tab 展示哪些状态完全以后端返回为准
 		tabs() {
 			return TABS
@@ -220,12 +242,16 @@ export default {
 	onShow() {
 		this.load()
 		this.startClock()
+		// 与金币页一致：2 秒轮询实时金价，退订盈亏跟着变
+		this.startGoldPolling()
 	},
 	onHide() {
 		this.stopClock()
+		this.stopGoldPolling()
 	},
 	onUnload() {
 		this.stopClock()
+		this.stopGoldPolling()
 	},
 	onReachBottom() {
 		if (!this.hasMore) return
@@ -247,6 +273,65 @@ export default {
 				this.clockTimer = null
 			}
 		},
+		// 实时金价：2 秒轮询（与金币页一致），休市取「今日」走势最后一个点
+		async pollGold() {
+			if (this._goldPolling) return
+			this._goldPolling = true
+			try {
+				const gold = await getGoldPrice()
+				this._goldFail = 0
+				this.applyGold(gold)
+			} catch (e) {
+				this._goldFail = (this._goldFail || 0) + 1
+				console.warn('[orders] 金价轮询失败', this._goldFail, e && (e.message || e.errMsg || e))
+				if (this._goldFail === 3) this.startGoldPolling(10000)
+			} finally {
+				this._goldPolling = false
+			}
+		},
+		applyGold(gold) {
+			if (!gold) return
+			if (gold.isTrading === false) {
+				// 休市：停轮询，金价取「今日」走势最后一个点；今日没有点则 0
+				this.stopGoldPolling()
+				this.loadClosedPrice()
+				return
+			}
+			const price = Number(gold.price) || 0
+			if (!this.goldReady || price !== Number(this.price)) this.price = price.toFixed(2)
+			this.change = Number(gold.change) || 0
+			this.goldReady = true
+		},
+		async loadClosedPrice() {
+			if (this._closedLoading) return
+			this._closedLoading = true
+			try {
+				const trend = await getGoldTrend('today')
+				const points = (trend && trend.points) || []
+				const last = points.length ? Number(points[points.length - 1].price) || 0 : 0
+				this.price = last.toFixed(2)
+				this.change = 0
+				this.goldReady = true
+			} catch (e) {
+				console.warn('[orders] 休市金价读取失败', e && (e.message || e.errMsg || e))
+				this.price = '0.00'
+				this.change = 0
+				this.goldReady = true
+			} finally {
+				this._closedLoading = false
+			}
+		},
+		startGoldPolling(interval = 2000) {
+			this.stopGoldPolling()
+			this.pollGold()
+			this._goldTimer = setInterval(() => this.pollGold(), interval)
+		},
+		stopGoldPolling() {
+			if (this._goldTimer) {
+				clearInterval(this._goldTimer)
+				this._goldTimer = null
+			}
+		},
 		async load(reset = true) {
 			if (this.loading) return
 			if (reset) {
@@ -256,7 +341,8 @@ export default {
 			this.loading = true
 			try {
 				const coin = await getCoin().catch(() => null)
-				if (coin && coin.price) this.price = Number(coin.price).toFixed(2)
+				// 2 秒轮询启动后以轮询价为准，避免每次 onShow 被快照覆盖
+				if (coin && coin.price && !this.goldReady) this.price = Number(coin.price).toFixed(2)
 				const res = await listGoldOrders({ tab: this.active, page: this.page, limit: this.pageSize })
 				this.remote = true
 				this.total = res.count
@@ -268,7 +354,7 @@ export default {
 					// 远端不可用时回落本地 mock
 					const [orders, coin] = await Promise.all([getOrders(), getCoin()])
 					this.orders = orders
-					this.price = Number(coin.price).toFixed(2)
+					if (!this.goldReady) this.price = Number(coin.price).toFixed(2)
 				}
 			}
 			this.loading = false
@@ -382,9 +468,21 @@ export default {
 		needAddress(order) {
 			return !!(order && order.statusCode === 30 && !(order.receiverName || order.receiverAddress))
 		},
-		refundAmount(order) {
-			const v = Number((order && order.refundAmount) || 0)
-			return v ? v.toFixed(2) : ''
+		// 退订盈亏 =（实时金价 − 订购金价）× 克重（接口文档 3.4：price_diff_amount）
+		profitValue(order) {
+			if (!order || !order.depositPaid) return null
+			const p0 = Number(order.price) || 0
+			const gram = Number(order.gram) || 0
+			if (!p0 || !gram) return null
+			const live = Number(this.price) || 0
+			// 没有实时金价（接口未返回/失败）时退回后端的盈亏快照
+			if (!this.goldReady || !live) return Number(order.priceDiff) || null
+			return Number(((live - p0) * gram).toFixed(2))
+		},
+		profitText(order) {
+			const v = this.profitValue(order)
+			if (v === null || v === undefined || !v) return ''
+			return (v > 0 ? '+' : '-') + '¥' + Math.abs(v).toFixed(2)
 		},
 		payable(order) {
 			if (!order || this.isClosed(order)) return false
@@ -452,7 +550,7 @@ export default {
 }
 
 .head-holder {
-	height: calc(88rpx + var(--status-bar-height));
+	// 高度由 headHolderStyle 按真机状态栏像素注入，小程序里 --status-bar-height 不可用
 }
 
 .head {
@@ -463,8 +561,9 @@ export default {
 	z-index: 30;
 	display: flex;
 	align-items: center;
-	height: calc(88rpx + var(--status-bar-height));
-	padding: var(--status-bar-height) 24rpx 0;
+	// 高度与顶部内边距由 headStyle 按真机状态栏像素注入
+	padding-left: 24rpx;
+	padding-right: 24rpx;
 	background: #FFFBF2;
 	border-bottom: 1rpx solid #F3ECDD;
 
@@ -1000,8 +1099,13 @@ export default {
 	font-weight: 600;
 }
 
+// 括号跟随「退订」文字颜色，括号里的盈亏统一绿色
+.ocard__btn-paren {
+	color: inherit;
+}
+
 .ocard__btn-amount {
-	color: #D9483D;
+	color: #00A870;
 }
 
 .ocard__btn--primary {
