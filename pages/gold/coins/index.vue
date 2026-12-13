@@ -1,7 +1,7 @@
 <template>
 	<view class="page">
 		<view class="top" :style="topStyle">
-			<view v-if="isGold" class="top__price" :class="{ 'is-flash': flashing }">
+			<view v-if="isGold" class="top__price" :class="{ 'is-flash': flashing, 'is-tick': pricePulse }">
 				<text class="top__price-sign" :style="{ color: priceColor }">¥</text>
 				<text class="top__price-value" :style="{ color: priceColor }">{{ priceText }}</text>
 				<text class="top__price-unit" :style="{ color: priceColor }">/g</text>
@@ -61,11 +61,11 @@
 		<view class="chart-head">
 			<text class="chart-head__time">{{ chartTime }}</text>
 			<view class="chart-head__right">
-				<text class="chart-head__price" :style="{ color: priceColor }">¥{{ chartPrice }}</text>
+				<text class="chart-head__price" :style="{ color: priceColor }">¥{{ priceText }}</text>
 			</view>
 		</view>
 		<view class="chart-wrap">
-			<coin-chart v-show="!overlayOpen" :collapsed="chart.xLabels.length === 0" :points="chart.points" :x-labels="chart.xLabels"
+			<coin-chart ref="chart" v-show="!overlayOpen" :collapsed="false" :points="chart.points" :x-labels="chart.xLabels"
 				:height="500" :interactive="true" :time-labels="chart.pointTimes" :x-ratios="chart.ratios"
 				:label-ratios="chart.labelRatios" :label-points="chart.labelPointIndex"
 				:free-pointer="rangeDays() === 1" :range="periodKey"
@@ -181,6 +181,9 @@ export default {
 			chart: { points: [], xLabels: [], pointTimes: [], ratios: [] },
 			chartTime: '--',
 			chartPrice: '--',
+			displayPrice: 0,
+			priceDir: 0,
+			pricePulse: false,
 			chartHint: '正在加载历史金价...',
 			chartError: false,
 			// 与 components/nav-bar 一致：状态栏高度取真机像素，小程序里 CSS 变量 --status-bar-height 不可用
@@ -207,6 +210,7 @@ export default {
 			return this.detailReady ? this.coin.detailImages : []
 		},
 		priceText() {
+			if (Number(this.displayPrice) > 0) return Number(this.displayPrice).toFixed(2)
 			if (this.gold && this.gold.priceStr) return this.gold.priceStr
 			return Number(this.coin.price || 0).toFixed(2)
 		},
@@ -214,7 +218,13 @@ export default {
 			return Number(this.quote.fee || 0).toFixed(2)
 		},
 		quote() {
-			return coinQuote(this.activeGram, this.coin)
+			const q = coinQuote(this.activeGram, this.coin)
+			if (this.isGold !== false && Number(this.displayPrice) > 0) {
+				const total = (Number(this.displayPrice) + Number(q.fee || 0)) * Number(this.activeGram || 0)
+				const deposit = Math.round(((total * Number(q.ratio || 0)) / 100) * 100) / 100
+				return Object.assign({}, q, { total: Math.round(total * 100) / 100, deposit })
+			}
+			return q
 		},
 		periodKey() {
 			const map = { 今日: 'today', 近5日: '5d', 近7日: '7d', 近30日: '30d' }
@@ -238,6 +248,8 @@ export default {
 			return this.coin.isGold !== false
 		},
 		priceColor() {
+			if (this.priceDir === 1) return '#D74842'
+			if (this.priceDir === -1) return '#00A870'
 			const change = this.gold ? Number(this.gold.change) : 0
 			// 平盘（正好 0）用中性深色，涨红跌绿
 			if (change === 0) return '#34342A'
@@ -252,21 +264,42 @@ export default {
 		this.startClock()
 		this.startPolling()
 		this.startTrendTimer()
+		// 从后台/别的页面回来时，画布可能被系统回收：补两次重绘（覆盖慢设备首帧）
+		this._showTimers = this._showTimers || []
+		this._showTimers.push(setTimeout(() => this.refreshChart(), 120))
+		this._showTimers.push(setTimeout(() => this.refreshChart(), 800))
+		if (this.gold && this.gold.isTrading === false && !this.skipMarket) this.startMarketRecovery()
 	},
 	onHide() {
 		this.stopClock()
 		this.stopPolling()
 		this.stopTrendTimer()
+		this.stopPriceRoll()
+		this.clearShowTimers()
+		this.stopMarketRecovery()
 	},
 	onUnload() {
 		this.stopClock()
 		this.stopPolling()
 		this.stopTrendTimer()
+		this.stopPriceRoll()
+		this.clearShowTimers()
+		this.stopMarketRecovery()
 		clearTimeout(this.detailTimer)
 		clearTimeout(this.detailFallback)
 		uni.$off('coins:set-gram', this.onSheetGram)
 	},
+	watch: {
+		overlayOpen(val) {
+			// 弹窗关闭后图表重新显示，强制重绘一次，避免隐藏期间位图被系统丢弃
+			if (!val) this.$nextTick(() => this.refreshChart())
+		}
+	},
 	methods: {
+		refreshChart() {
+			const chart = this.$refs && this.$refs.chart
+			if (chart && typeof chart.refresh === 'function') chart.refresh()
+		},
 		// 首图就绪后再加载详情长图（失败也兜底放行，别一直空着）
 		onHeroLoad() {
 			if (this.detailReady) return
@@ -330,11 +363,15 @@ export default {
 				this.stopPolling()
 				this.stopTrendTimer()
 				this.loadClosedPrice()
+				this.$nextTick(() => this.refreshChart())
+				this.startMarketRecovery()
 				return
 			}
+			if (!this.displayPrice && Number(gold.price) > 0) this.setPriceInstant(gold.price)
 			if (priceChanged) {
 				this.coin.price = Number(gold.price) || this.coin.price
 				this.chartPrice = Number(gold.price || 0).toFixed(2)
+				this.rollPrice(Number(gold.price) || 0)
 				this.flashPrice()
 			}
 			// 今日走势 10 秒刷新一次，多日区间 60 秒一次（休市则完全不刷新）
@@ -355,6 +392,7 @@ export default {
 				const last = points && points.length ? Number(points[points.length - 1].price) || 0 : 0
 				this.coin.price = last
 				this.chartPrice = last.toFixed(2)
+				this.setPriceInstant(last)
 			} catch (e) {
 				console.warn('[coins] 休市金价读取失败', e && (e.message || e.errMsg || e))
 				this.coin.price = 0
@@ -362,6 +400,142 @@ export default {
 			} finally {
 				this._closedLoading = false
 			}
+		},
+		// 金价滚动动画：起点=当前显示值，终点=最新真实价；新目标到来时从当前显示值续滚
+		rollPrice(target) {
+			this.stopHeartbeat()
+			const to = Number(target) || 0
+			if (!to) return
+			if (!this.displayPrice) {
+				this.displayPrice = Number(to.toFixed(2))
+				this.priceDir = 0
+				return
+			}
+			const from = Number(this.displayPrice) || 0
+			if (Math.abs(to - from) < 0.005) {
+				this.displayPrice = Number(to.toFixed(2))
+				return
+			}
+			this.priceDir = to > from ? 1 : -1
+			this.animatePrice(from, to)
+		},
+		setPriceInstant(value) {
+			this.stopPriceRoll()
+			const v = Number(value) || 0
+			this.displayPrice = Number(v.toFixed(2))
+			this.priceDir = 0
+		},
+		animatePrice(from, to) {
+			this.stopPriceRoll()
+			// 跳动：按 0.01 逐格跳（差距大时按块跳），每格间隔 40~120ms，总时长约 1s
+			const diff = Math.abs(Number(to) - Number(from))
+			const stepSize = Math.max(0.01, Number((diff / 30).toFixed(2)))
+			const ticks = Math.max(1, Math.ceil(diff / stepSize))
+			const interval = Math.min(120, Math.max(40, Math.round(1000 / ticks)))
+			const dir = Number(to) > Number(from) ? 1 : -1
+			const base = Number(from)
+			const target = Number(to)
+			this.pulsePrice()
+			let i = 0
+			const step = () => {
+				i += 1
+				const value = i >= ticks ? target : base + dir * stepSize * i
+				this.displayPrice = Number(value.toFixed(2))
+				if (i < ticks) {
+					this._priceRoll = { type: 'timer', id: setTimeout(step, interval) }
+				} else {
+					this.displayPrice = Number(target.toFixed(2))
+					this._priceRoll = null
+				}
+			}
+			this._priceRoll = { type: 'timer', id: setTimeout(step, interval) }
+		},
+		// 两次接口值相同也跳动：在真实值上下做 3 次小幅跳动后回位（真实价仍是基准）
+		heartbeatPrice() {
+			const base = Number(this.coin.price) || 0
+			if (!base || this._priceRoll) return
+			this._heartbeatDir = -(this._heartbeatDir || 1)
+			const dir = this._heartbeatDir
+			const seq = [
+				Number((base + dir * 0.01).toFixed(2)),
+				Number(base.toFixed(2)),
+				Number((base - dir * 0.01).toFixed(2)),
+				Number(base.toFixed(2))
+			]
+			clearTimeout(this._heartbeatTimer)
+			this.pulsePrice()
+			let i = 0
+			const step = () => {
+				if (this._priceRoll) return
+				this.displayPrice = seq[i]
+				i += 1
+				if (i < seq.length) this._heartbeatTimer = setTimeout(step, 160)
+				else this._heartbeatTimer = null
+			}
+			step()
+		},
+		stopHeartbeat() {
+			clearTimeout(this._heartbeatTimer)
+			this._heartbeatTimer = null
+			this._heartbeatDir = 0
+		},
+		pulsePrice() {
+			clearTimeout(this._pulseTimer)
+			this.pricePulse = false
+			this.$nextTick(() => {
+				this.pricePulse = true
+				this._pulseTimer = setTimeout(() => {
+					this.pricePulse = false
+				}, 280)
+			})
+		},
+		schedulePriceFrame(fn) {
+			// H5 用 rAF，小程序无 rAF 用 16ms 定时器兜底
+			// #ifdef H5
+			if (typeof requestAnimationFrame === 'function') {
+				return { type: 'raf', id: requestAnimationFrame(fn) }
+			}
+			// #endif
+			return { type: 'timer', id: setTimeout(fn, 16) }
+		},
+		stopPriceRoll() {
+			this.stopHeartbeat()
+			clearTimeout(this._pulseTimer)
+			this.pricePulse = false
+			const handle = this._priceRoll
+			if (!handle) return
+			if (handle.type === 'raf' && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(handle.id)
+			else clearTimeout(handle.id)
+			this._priceRoll = null
+		},
+		clearShowTimers() {
+			(this._showTimers || []).forEach((id) => clearTimeout(id))
+			this._showTimers = []
+		},
+		// 休市误判/跨时段：每 60 秒试探一次，恢复则重启轮询与走势
+		startMarketRecovery() {
+			if (this._marketTimer || this.skipMarket) return
+			this._marketTimer = setTimeout(() => this.tryResumeMarket(), 60000)
+		},
+		stopMarketRecovery() {
+			clearTimeout(this._marketTimer)
+			this._marketTimer = null
+		},
+		async tryResumeMarket() {
+			this._marketTimer = null
+			try {
+				const gold = await getGoldPrice()
+				if (gold && gold.isTrading !== false) {
+					this.applyGold(gold)
+					this.startPolling()
+					this.startTrendTimer()
+					this.loadTrend(true)
+					return
+				}
+			} catch (e) {
+				console.warn('[coins] 休市恢复检测失败', e && (e.message || e.errMsg || e))
+			}
+			this.startMarketRecovery()
 		},
 		flashPrice() {
 			clearTimeout(this._flashTimer)
@@ -403,7 +577,10 @@ export default {
 			} catch (e) {
 				console.warn('[coins] 走势加载失败', e && (e.message || e.errMsg || e))
 				this.chartError = true
-				this.chart = { points: [], xLabels: [], pointTimes: [], ratios: [] }
+				// 有旧图就保留旧图（宁可短暂停留，也不要整块变空）；只有从未加载成功才显示错误态
+				const hasChart = this.chart && this.chart.points && this.chart.points.length
+				if (!hasChart) this.chart = { points: [], xLabels: [], pointTimes: [], ratios: [] }
+				this.$nextTick(() => this.refreshChart())
 			}
 		},
 		retryTrend() {
@@ -426,8 +603,17 @@ export default {
 			try {
 				const gold = await getGoldPrice()
 				this._failCount = 0
+				const nextPrice = Number(gold && gold.price) || 0
+				const same = nextPrice > 0 && nextPrice === Number(this._lastPollPrice)
 				this.applyGold(gold)
-				if (gold.isTrading === false && !this.skipMarket) this.stopPolling()
+				if (same) this.heartbeatPrice()
+				if (nextPrice > 0) this._lastPollPrice = nextPrice
+				if (gold.isTrading === false && !this.skipMarket) {
+					this.stopPolling()
+					this.startMarketRecovery()
+				} else {
+					this.stopMarketRecovery()
+				}
 			} catch (e) {
 				this._failCount = (this._failCount || 0) + 1
 				console.warn('[coins] 行情轮询失败', this._failCount, e && (e.message || e.errMsg || e))
@@ -617,8 +803,13 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 		animation: price-flash 700ms ease-out;
 	}
 
+	&.is-tick .top__price-value {
+		animation: pricePulse 0.28s ease-out;
+	}
+
 	&__price-value {
 		font-family: $num-sans;
+		font-variant-numeric: tabular-nums;
 		font-size: 36rpx;
 		font-weight: 600;
 		line-height: 1;
@@ -774,6 +965,7 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 
 	&__value {
 		font-family: "Helvetica Neue", Arial, "PingFang SC", sans-serif;
+		font-variant-numeric: tabular-nums;
 		font-size: 28rpx;
 		font-weight: 400;
 		color: #555555;
@@ -1227,6 +1419,11 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 		background: #F1AA30;
 		border-radius: 52rpx;
 	}
+}
+@keyframes pricePulse {
+	0% { transform: scale(1); }
+	40% { transform: scale(1.09); }
+	100% { transform: scale(1); }
 }
 </style>
 

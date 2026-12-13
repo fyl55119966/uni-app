@@ -66,7 +66,7 @@
 		<view class="group">
 			<text class="group__title">服务与绑定</text>
 			<view class="card">
-				<view class="row" @click="placeholder('邀请码', '邀请码与邀请奖励在票 19 实现')">
+				<view class="row" @click="go('/pages/invite/index')">
 					<image class="row__icon" src="/static/icons/set-person.png" mode="aspectFit" />
 					<view class="row__body">
 						<text class="row__label">邀请码</text>

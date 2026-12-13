@@ -192,6 +192,7 @@ export default {
 			// #ifdef MP-WEIXIN
 			this.init2d()
 			// #endif
+			this.watchVisible()
 			// #ifndef MP-WEIXIN
 			uni.createSelectorQuery()
 				.in(this)
@@ -211,19 +212,81 @@ export default {
 		clearTimeout(this._timer)
 	},
 	methods: {
-		// 小程序端必须用 2D canvas（同层渲染），否则原生 canvas 会盖住弹层与按钮
-		init2d(retry = 0) {
+		// 对外：确保画布可用并重绘（页面 onShow、弹窗关闭、重新可见时调用）
+		refresh() {
+			if (this._destroyed) return
+			const hasPoint = (this.points || []).length > 0
+			const hasAxis = (this.xLabels || []).length > 0
+			if (!hasPoint && !hasAxis) return
+			this.ensureCanvas(() => this.draw())
+		},
+		// 画布/上下文丢了就重新初始化，避免 0 尺寸或失效 ctx 画到空气里
+		ensureCanvas(done) {
+			if (this._destroyed) return
 			// #ifdef MP-WEIXIN
+			if (this.ctx2d && this.canvasWidth && this.canvasHeight) {
+				done && done()
+				return
+			}
+			// 重建进行中：只记一个标记，完成后统一画一次，避免重复排队
+			if (this._initPending) {
+				this._needDraw = true
+				return
+			}
+			this._initPending = true
+			this.init2d(0, () => {
+				this._initPending = false
+				this._needDraw = false
+				if (!this._destroyed) this.draw()
+			})
+			return
+			// #endif
+			done && done()
+		},
+		// 图表重新进入可视区（切后台回来、滚动回来、弹窗关闭）时补一次重绘
+		watchVisible() {
+			// #ifdef MP-WEIXIN
+			if (this._io || typeof uni.createIntersectionObserver !== 'function') return
+			try {
+				this._io = uni.createIntersectionObserver(this, { thresholds: [0.01] })
+				this._io.relativeToViewport({ bottom: 40, top: 40 }).observe('.coin-chart', (res) => {
+					if (this._destroyed || !res || !res.intersectionRatio) return
+					const now = Date.now()
+					if (now - (this._visStamp || 0) < 500) return
+					this._visStamp = now
+					this.refresh()
+				})
+			} catch (e) {
+				// 个别基础库不支持组件维度观察：不影响首屏绘制，直接跳过
+				this._io = null
+				console.warn('[coin-chart] 可见性监听创建失败', e && (e.message || e.errMsg || e))
+			}
+			// #endif
+		},
+		// 小程序端必须用 2D canvas（同层渲染），否则原生 canvas 会盖住弹层与按钮
+		init2d(retry = 0, done) {
+			// #ifdef MP-WEIXIN
+			if (this._destroyed) {
+				if (done) done()
+				return
+			}
 			uni.createSelectorQuery()
 				.in(this)
 				.select('#coinChart')
 				.fields({ node: true, size: true })
 				.exec((res) => {
+					if (this._destroyed) {
+						if (done) done()
+						return
+					}
 					const item = res && res[0]
 					const width = item && Math.round(item.width)
 					const height = item && Math.round(item.height)
 					if (!item || !item.node || !width || !height) {
-						if (retry < 12) setTimeout(() => this.init2d(retry + 1), 60)
+						if (retry < 40) {
+							clearTimeout(this._retryTimer)
+							this._retryTimer = setTimeout(() => this.init2d(retry + 1, done), 80)
+						} else if (done) done()
 						return
 					}
 					const system = uni.getSystemInfoSync()
@@ -238,7 +301,8 @@ export default {
 					this.canvasWidth = width
 					this.canvasHeight = height
 					this.axisWidth = width - PAD_LEFT - PAD_RIGHT
-					this.redraw()
+					this.draw()
+					if (done) done()
 				})
 			// #endif
 		},
@@ -470,7 +534,7 @@ export default {
 		},
 		redraw() {
 			clearTimeout(this._timer)
-			this._timer = setTimeout(() => this.draw(), 60)
+			this._timer = setTimeout(() => this.ensureCanvas(() => this.draw()), 60)
 		},
 		draw() {
 			const width = this.canvasWidth
