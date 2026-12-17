@@ -59,8 +59,8 @@
 					休市期间暂停受理退订（开市时间：周一至周五 09:30~23:30）
 				</view>
 				<view v-if="coolingActive" class="rnote rnote--warn">
-					<text v-if="coolingLeft > 0">缴纳保证金后 10 分钟内不可退订，还需等待 {{ coolingLeftText }}</text>
-					<text v-else>缴纳保证金后 10 分钟内不可退订</text>
+					<text v-if="coolingLeft > 0">缴纳保证金后 7 天内不可退订，还需等待 {{ coolingLeftText }}</text>
+					<text v-else>缴纳保证金后 7 天内不可退订</text>
 				</view>
 
 				<view class="rrule" @click="agree = !agree">
@@ -132,6 +132,11 @@ export default {
 		coolingLeftText() {
 			const s = Math.max(0, this.coolingLeft)
 			const p = (n) => String(n).padStart(2, '0')
+			const d = Math.floor(s / 86400)
+			const h = Math.floor((s % 86400) / 3600)
+			const m = Math.floor((s % 3600) / 60)
+			if (d > 0) return d + '天' + h + '小时' + m + '分'
+			if (h > 0) return h + '小时' + m + '分' + p(s % 60) + '秒'
 			return p(Math.floor(s / 60)) + ':' + p(s % 60)
 		},
 		submitDisabled() {
@@ -240,8 +245,8 @@ export default {
 			}
 			if (this.coolingActive) {
 				const tip = this.coolingLeft > 0
-					? `缴纳保证金后10分钟内不可退订，还需等待 ${this.coolingLeftText}`
-					: '缴纳保证金后10分钟内不可退订'
+					? `缴纳保证金后7天内不可退订，还需等待 ${this.coolingLeftText}`
+					: '缴纳保证金后7天内不可退订'
 				uni.showToast({ title: tip, icon: 'none', duration: 2400 })
 				return
 			}

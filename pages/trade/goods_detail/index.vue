@@ -153,7 +153,7 @@ export default {
 			return this.scrolled ? '#2B2723' : '#FFFFFF'
 		},
 		navBackIcon() {
-			return this.scrolled ? '/static/icons/ic-back-dark.png' : '/static/icons/ic-back-cream.png'
+			return '/static/icons/ic-back-dark.png'
 		},
 		logged() {
 			return isLoggedIn()

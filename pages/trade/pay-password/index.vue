@@ -140,8 +140,15 @@ export default {
 			this.paying = true
 			try {
 				if (this.scene === 'gold-deposit') {
-					await payGoldOrder({ order_id: this.orderId, password: this.pwd })
-					this.backToOrders(true)
+					const res = await payGoldOrder({ order_id: this.orderId, password: this.pwd })
+					if (this.from === 'orders' || this.from === 'detail') {
+						this.backToOrders(true)
+						return
+					}
+					const orderNo = (res && (res.order_id || res.orderNo)) || this.orderId
+					uni.reLaunch({
+						url: '/pages/trade/order-success/index?orderNo=' + encodeURIComponent(orderNo)
+					})
 					return
 				}
 				if (this.scene === 'gold-balance') {

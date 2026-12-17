@@ -11,12 +11,12 @@
 				<text class="wallet__meta-item wallet__meta-item--right">已提现：{{ moneyText(wallet.withdrawn) }}</text>
 			</view>
 			<view class="wallet__actions">
-				<view class="wallet__btn wallet__btn--pay" @click="recharge">
-					<image class="wallet__btn-ico" src="/static/icons/wal-pay.png" mode="aspectFit" />
+				<view class="wallet__btn" @click="recharge">
+					<image class="wallet__btn-ico" src="/static/icons/wal-recharge.png" mode="aspectFit" />
 					<text class="wallet__btn-text">充值</text>
 				</view>
 				<view class="wallet__btn" @click="withdraw">
-					<image class="wallet__btn-ico" src="/static/icons/wal-coin.png" mode="aspectFit" />
+					<image class="wallet__btn-ico" src="/static/icons/wal-withdraw.png" mode="aspectFit" />
 					<text class="wallet__btn-text">提现</text>
 				</view>
 			</view>
@@ -25,103 +25,157 @@
 		<view class="section">
 			<text class="section__title">交易明细</text>
 
-			<view class="dates">
-				<view class="dates__box">
-					<picker mode="date" :value="startDate" @change="startDate = $event.detail.value">
-						<view class="dates__inner">
-							<text class="dates__text">{{ startDate }}</text>
-							<image class="dates__ico" src="/static/icons/ic-cal.png" mode="aspectFit" />
-						</view>
-					</picker>
-				</view>
-				<text class="dates__sep">至</text>
-				<view class="dates__box">
-					<picker mode="date" :value="endDate" @change="endDate = $event.detail.value">
-						<view class="dates__inner">
-							<text class="dates__text">{{ endDate }}</text>
-							<image class="dates__ico" src="/static/icons/ic-cal.png" mode="aspectFit" />
-						</view>
-					</picker>
-				</view>
-			</view>
-
-			<picker class="type" mode="selector" :range="typeLabels" :value="typeIndex" @change="onType">
-				<view class="type__inner">
-					<text class="type__text">类型：{{ typeLabels[typeIndex] }}</text>
-					<text class="type__caret">⌄</text>
-				</view>
-			</picker>
-
 			<view class="sum">
 				<text class="sum__item">收入 ¥{{ money(income) }}</text>
-				<text class="sum__item">支出 ¥{{ money(outcome) }}</text>
+				<text class="sum__item">支出 ¥{{ money(expense) }}</text>
 			</view>
 
-			<view v-for="item in filtered" :key="item.id" class="tx">
-				<view class="tx__body">
-					<text class="tx__title">{{ item.title }}</text>
-					<text class="tx__time">{{ fmtTime(item.createdAt) }}</text>
+			<text v-if="loading && !billList.length" class="empty">加载中...</text>
+			<text v-else-if="errorText" class="empty">{{ errorText }}</text>
+			<text v-else-if="!billList.length" class="empty">暂无交易明细</text>
+			<block v-else>
+				<view v-for="item in billList" :key="item.id" class="tx">
+					<view class="tx__body">
+						<text class="tx__title">{{ item.title }}</text>
+						<text class="tx__time">{{ txTime(item) }}</text>
+					</view>
+					<text class="tx__amount" :class="isOut(item) ? 'is-out' : ''">
+						{{ isOut(item) ? '-' : '+' }}¥{{ money(item.amount) }}
+					</text>
 				</view>
-				<text class="tx__amount" :class="item.direction === 'out' ? 'is-out' : ''">
-					{{ item.direction === 'out' ? '-' : '+' }}¥{{ money(item.amount) }}
-				</text>
-			</view>
+			</block>
 
-			<text v-if="!filtered.length" class="empty">暂无交易明细</text>
+			<text v-if="loading && billList.length" class="empty">加载中...</text>
+			<text v-else-if="!loading && !errorText && billList.length && !hasMore" class="more">没有更多了</text>
 		</view>
 	</view>
 </template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
-import { getWallet, getRemoteWallet } from '@/api/wallet.js'
+import { getRemoteWallet, getBillList } from '@/api/wallet.js'
+
+function pad(n) {
+	return String(n).padStart(2, '0')
+}
+
+function dateText(date) {
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function yearStartText() {
+	return `${new Date().getFullYear()}-01-01`
+}
 
 export default {
 	components: { navBar },
 	data() {
 		return {
-			wallet: { balance: 0, total: 0, withdrawn: 0, transactions: [] },
-			startDate: '2026-01-01',
-			endDate: '2026-11-23',
+			wallet: { balance: 0, total: null, withdrawn: null },
+			startDate: yearStartText(),
+			endDate: dateText(new Date()),
 			typeIndex: 0,
-			typeLabels: ['全部', '收入', '支出']
+			typeLabels: ['全部', '收入', '支出'],
+			billList: [],
+			income: '0.00',
+			expense: '0.00',
+			page: 0,
+			limit: 20,
+			totalCount: 0,
+			hasMore: false,
+			loading: false,
+			errorText: '',
+			billReqId: 0
 		}
 	},
 	computed: {
 		typeKey() {
-			return ['all', 'in', 'out'][this.typeIndex]
-		},
-		filtered() {
-			const list = this.wallet.transactions || []
-			if (this.typeKey === 'all') return list
-			return list.filter((t) => t.direction === this.typeKey)
-		},
-		income() {
-			return this.filtered
-				.filter((t) => t.direction === 'in' && t.status === 'success')
-				.reduce((s, t) => s + Number(t.amount), 0)
-		},
-		outcome() {
-			return this.filtered
-				.filter((t) => t.direction === 'out' && t.status === 'success')
-				.reduce((s, t) => s + Number(t.amount), 0)
+			return ['all', 'income', 'expense'][this.typeIndex]
 		}
 	},
 	async onShow() {
-		const remote = await getRemoteWallet()
-		if (remote) {
-			this.wallet = {
-				balance: remote.balance,
-				total: remote.total,
-				withdrawn: remote.withdrawn,
-				transactions: remote.transactions || []
-			}
-			return
-		}
-		// 拿不到真实余额时不展示本地 mock 流水，避免把测试数据当真实余额
-		this.wallet = { balance: 0, total: null, withdrawn: null, transactions: [] }
+		this.loadWallet()
+		this.loadBillList(true)
+	},
+	onReachBottom() {
+		if (this.loading || !this.hasMore || this.errorText) return
+		this.loadBillList(false)
 	},
 	methods: {
+		async loadWallet() {
+			const remote = await getRemoteWallet()
+			this.wallet = {
+				balance: remote && remote.balance !== null ? remote.balance : 0,
+				total: null,
+				withdrawn: null
+			}
+		},
+		async loadBillList(reset) {
+			const reqId = ++this.billReqId
+			const page = reset ? 1 : this.page + 1
+			if (reset) {
+				this.billList = []
+				this.income = '0.00'
+				this.expense = '0.00'
+				this.totalCount = 0
+				this.hasMore = false
+				this.errorText = ''
+				this.page = 0
+			}
+			this.loading = true
+			try {
+				const res = await getBillList({
+					page,
+					limit: this.limit
+				})
+				if (reqId !== this.billReqId) return
+				const data = res || {}
+				const list = Array.isArray(data.list) ? data.list : []
+				this.billList = reset ? list : this.billList.concat(list)
+				this.income = data.income !== undefined && data.income !== null ? String(data.income) : '0.00'
+				this.expense = data.expense !== undefined && data.expense !== null ? String(data.expense) : '0.00'
+				this.page = Number(data.page) || page
+				this.totalCount = Number(data.count) || 0
+				this.hasMore = this.billList.length < this.totalCount
+			} catch (e) {
+				if (reqId !== this.billReqId) return
+				if (reset) {
+					this.billList = []
+					this.income = '0.00'
+					this.expense = '0.00'
+					this.totalCount = 0
+					this.hasMore = false
+					this.page = 0
+					this.errorText = '交易明细加载失败，请稍后重试'
+				}
+				uni.showToast({ title: '交易明细加载失败，请稍后重试', icon: 'none' })
+			} finally {
+				if (reqId === this.billReqId) this.loading = false
+			}
+		},
+		onStartDate(event) {
+			this.startDate = event.detail.value
+			this.loadBillList(true)
+		},
+		onEndDate(event) {
+			this.endDate = event.detail.value
+			this.loadBillList(true)
+		},
+		txTime(item) {
+			const raw = (item && (item.add_time_text || item.add_time)) || ''
+			if (typeof raw === 'number' || /^\d{10,13}$/.test(String(raw))) {
+				let value = Number(raw)
+				if (value < 1000000000000) value *= 1000
+				const d = new Date(value)
+				if (!Number.isNaN(d.getTime())) {
+					return `${dateText(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+				}
+			}
+			return this.fmtTime(raw)
+		},
+		isOut(item) {
+			return Number(item && item.pm) !== 1
+		},
 		fmtTime(value) {
 			const raw = String(value || '').trim()
 			if (!raw) return ''
@@ -141,6 +195,7 @@ export default {
 		},
 		onType(event) {
 			this.typeIndex = Number(event.detail.value)
+			this.loadBillList(true)
 		},
 		recharge() {
 			uni.navigateTo({ url: '/pages/fund/wallet/recharge/index' })
@@ -219,11 +274,6 @@ export default {
 		width: 34rpx;
 		height: 34rpx;
 		margin-right: 10rpx;
-	}
-
-	&__btn--pay &__btn-ico {
-		width: 38rpx;
-		height: 26rpx;
 	}
 
 	&__btn-text {
@@ -356,7 +406,7 @@ export default {
 		color: #46BE9B;
 
 		&.is-out {
-			color: #2B2B2B;
+			color: $gold-danger;
 		}
 	}
 }
@@ -364,6 +414,14 @@ export default {
 .empty {
 	display: block;
 	padding: 80rpx 0;
+	text-align: center;
+	font-size: 24rpx;
+	color: #A9A49C;
+}
+
+.more {
+	display: block;
+	padding: 30rpx 0 10rpx;
 	text-align: center;
 	font-size: 24rpx;
 	color: #A9A49C;

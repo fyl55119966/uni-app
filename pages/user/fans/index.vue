@@ -2,25 +2,6 @@
 	<view class="page">
 		<nav-bar title="粉丝" back-icon="/static/icons/ic-back-dark.png" :hairline="true" />
 
-		<view class="tabs">
-			<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
-				@click="switchTab(tab)">
-				<text class="tabs__label">{{ tab.label }}</text>
-				<view v-if="active === tab.key" class="tabs__line"></view>
-			</view>
-		</view>
-
-		<view v-if="showDate" class="datebar">
-			<picker mode="date" :value="startDate || today" @change="onStartChange">
-				<view class="datebar__field" :class="{ 'is-ph': !startDate }">{{ startDate || '开始日期' }}</view>
-			</picker>
-			<text class="datebar__sep">至</text>
-			<picker mode="date" :value="endDate || today" @change="onEndChange">
-				<view class="datebar__field" :class="{ 'is-ph': !endDate }">{{ endDate || '结束日期' }}</view>
-			</picker>
-			<view class="datebar__btn" @click="applyDate">确定</view>
-		</view>
-
 		<view class="summary">
 			<view class="summary__cell">
 				<text class="summary__label">实名/粉丝总数</text>
@@ -42,11 +23,11 @@
 
 		<view class="searchbar">
 			<view class="search">
-				<image class="search__icon" src="/static/icons/ic-search-grey.png" mode="aspectFit" />
-				<input v-model="keyword" class="search__input" placeholder="搜索姓名/手机号/会员号"
-					placeholder-class="search__ph" />
+					<image class="search__icon" src="/static/icons/ic-search-grey.png" mode="aspectFit" />
+					<input v-model="keyword" class="search__input" placeholder="搜索姓名/手机号/会员号"
+						placeholder-class="search__ph" @confirm="search" />
 			</view>
-			<text class="searchbar__btn" @click="keyword = keyword.trim()">搜索</text>
+			<text class="searchbar__btn" @click="search">搜索</text>
 		</view>
 
 		<view class="filters">
@@ -57,28 +38,49 @@
 			</view>
 		</view>
 
-		<view class="list">
-			<view v-for="item in filtered" :key="item.id" class="fan">
-				<image class="fan__avatar" :src="item.avatar || '/static/images/gold/avatar.png'" mode="aspectFill" />
-				<view class="fan__body">
-					<view class="fan__top">
-						<text class="fan__name">{{ item.name }}</text>
-						<text class="fan__level">一级</text>
+		<view v-if="loading" class="empty">
+			<text class="empty__text">加载中...</text>
+		</view>
+		<view v-else class="list">
+			<view v-for="item in list" :key="item.uid" class="fan">
+				<view class="fan__head">
+					<view class="fan__title">
+						<text class="fan__name">{{ item.nickname }}</text>
+						<text v-if="item.real_name_text" class="fan__badge">{{ item.real_name_text }}</text>
 					</view>
-					<text class="fan__meta">{{ item.memberNo }} · {{ item.joinedAt }}</text>
-					<view class="fan__nums">
-						<text>消费 ¥{{ money(item.consumed) }}</text>
-						<text>充值 ¥{{ money(item.recharge) }}</text>
-						<text class="is-on">收益 ¥{{ money(item.earning) }}</text>
+					<text class="fan__member">会员号 {{ item.member_no }}</text>
+				</view>
+				<view class="fan__meta">
+					<text>注册：{{ item.register_time_text }}</text>
+					<text v-if="item.phone" class="fan__dot"> · </text>
+					<text v-if="item.phone" class="fan__phone">手机：{{ item.phone }}</text>
+				</view>
+				<view class="fan__stats">
+					<view class="fan__stat">
+						<text class="fan__stat-label">下级粉丝</text>
+						<text class="fan__stat-value">{{ item.fan_count || 0 }}</text>
+					</view>
+					<view class="fan__stat">
+						<text class="fan__stat-label">消费金额</text>
+						<text class="fan__stat-value">¥{{ money(item.consume_amount) }}</text>
+					</view>
+					<view class="fan__stat">
+						<text class="fan__stat-label">收益</text>
+						<text class="fan__stat-value">¥{{ money(item.income_amount) }}</text>
+					</view>
+					<view class="fan__stat">
+						<text class="fan__stat-label">充值金额</text>
+						<text class="fan__stat-value">¥{{ money(item.recharge_amount) }}</text>
 					</view>
 				</view>
 			</view>
 		</view>
 
-		<view v-if="!filtered.length" class="empty">
+		<view v-if="!loading && !list.length" class="empty">
 			<image class="empty__icon" src="/static/icons/fans-empty.png" mode="aspectFit" />
-			<text class="empty__text">暂无粉丝</text>
+			<text class="empty__text">{{ error || '暂无粉丝' }}</text>
 		</view>
+		<view v-if="loadingMore" class="more">加载中...</view>
 
 		<view class="tabbar">
 			<image class="tabbar__icon" src="/static/icons/fans-me.png" mode="aspectFit" />
@@ -91,37 +93,25 @@
 import navBar from '@/components/nav-bar/index.vue'
 import { getFans } from '@/api/fans.js'
 
-function dayStart(offset = 0) {
-	const d = new Date()
-	d.setHours(0, 0, 0, 0)
-	d.setDate(d.getDate() - offset)
-	return d.getTime()
-}
-
 export default {
 	components: { navBar },
 	data() {
 		return {
-			active: 'all',
-			customDate: '',
 			keyword: '',
 			sort: 'time',
 			sortAsc: false,
 			list: [],
 			summary: { realname: 0, total: 0, earning: 0, consumed: 0, recharge: 0 },
-			code: '',
-			showInvite: false,
-			showDate: false,
-			startDate: '',
-			endDate: '',
-			today: '',
-			tabs: [
-				{ key: 'all', label: '全部' },
-				{ key: 'today', label: '今日' },
-				{ key: 'yesterday', label: '昨日' },
-				{ key: 'week', label: '近七天' },
-				{ key: 'custom', label: '时间筛选' }
-			],
+			role: 0,
+			roleText: '',
+			page: 1,
+			limit: 20,
+			count: 0,
+			hasMore: false,
+			loading: false,
+			loadingMore: false,
+			error: '',
+			requestSeq: 0,
 			filters: [
 				{ key: 'time', label: '时间' },
 				{ key: 'consumed', label: '消费金额' },
@@ -129,62 +119,83 @@ export default {
 			]
 		}
 	},
-	computed: {
-		filtered() {
-			const keyword = this.keyword.trim()
-			let list = this.list.slice()
-			const now = new Date()
-			if (this.active === 'today') list = list.filter((item) => (item.ts || 0) >= dayStart(0))
-			if (this.active === 'yesterday') list = list.filter((item) => (item.ts || 0) >= dayStart(1) && (item.ts || 0) < dayStart(0))
-			if (this.active === 'week') list = list.filter((item) => (item.ts || 0) >= dayStart(6))
-			if (this.active === 'custom' && this.customDate) {
-				const start = new Date(this.customDate + 'T00:00:00').getTime()
-				list = list.filter((item) => (item.ts || 0) >= start && (item.ts || 0) < start + 86400000)
-			}
-			if (keyword) {
-				list = list.filter((item) => [item.name, item.phone, item.memberNo].some((value) => String(value || '').includes(keyword)))
-			}
-			const dir = this.sortAsc ? 1 : -1
-			if (this.sort === 'consumed') list.sort((a, b) => dir * (Number(a.consumed || 0) - Number(b.consumed || 0)))
-			else if (this.sort === 'earning') list.sort((a, b) => dir * (Number(a.earning || 0) - Number(b.earning || 0)))
-			else list.sort((a, b) => dir * (Number(a.ts || 0) - Number(b.ts || 0)))
-			return list
-		}
-	},
 	onShow() {
-		const d = new Date()
-		const mm = ('0' + (d.getMonth() + 1)).slice(-2)
-		const dd = ('0' + d.getDate()).slice(-2)
-		this.today = d.getFullYear() + '-' + mm + '-' + dd
-		this.load()
+		this.load(true)
+	},
+	onReachBottom() {
+		this.loadMore()
 	},
 	methods: {
-		async load() {
-			const data = await getFans()
-			this.list = data.list
-			this.summary = data.summary
-			this.code = data.code
-		},
-		switchTab(tab) {
-			if (tab.key === 'custom') {
-				this.showDate = !this.showDate
-				return
+		buildParams() {
+			const sortMap = { time: 'time', consumed: 'consume', earning: 'income' }
+			const params = {
+				tab: 'all',
+				sort: sortMap[this.sort] || 'time',
+				order: this.sortAsc ? 'asc' : 'desc',
+				page: this.page,
+				limit: this.limit
 			}
-			this.showDate = false
-			this.active = tab.key
+			const keyword = this.keyword.trim()
+			if (keyword) params.keyword = keyword
+			return params
 		},
-		onStartChange(e) {
-			this.startDate = e.detail.value
-			if (!this.endDate || this.endDate < this.startDate) this.endDate = this.startDate
+		async load(reset = true) {
+			if (!reset && (this.loading || this.loadingMore || !this.hasMore)) return
+			if (reset) {
+				this.page = 1
+				this.list = []
+				this.count = 0
+				this.hasMore = false
+				this.error = ''
+			}
+			const seq = ++this.requestSeq
+			if (reset) this.loading = true
+			else this.loadingMore = true
+			try {
+				const res = (await getFans(this.buildParams())) || {}
+				if (seq !== this.requestSeq) return
+				const rows = Array.isArray(res.list) ? res.list : []
+				this.list = reset ? rows : this.list.concat(rows)
+				const s = res.summary || {}
+				this.summary = {
+					realname: Number(s.real_name_total) || 0,
+					total: Number(s.fan_total) || 0,
+					earning: s.income || 0,
+					consumed: s.consume || 0,
+					recharge: s.recharge || 0
+				}
+				this.role = Number(res.role) || 0
+				this.roleText = res.role_text || ''
+				this.count = Number(res.count) || 0
+				this.page = Number(res.page) || this.page
+				this.hasMore = this.list.length < this.count && rows.length >= this.limit
+			} catch (e) {
+				if (seq !== this.requestSeq) return
+				this.error = (e && e.message) || '加载失败，请稍后重试'
+				if (reset) {
+					this.list = []
+					this.count = 0
+					this.hasMore = false
+					this.summary = { realname: 0, total: 0, earning: 0, consumed: 0, recharge: 0 }
+				} else {
+					this.page = Math.max(1, this.page - 1)
+				}
+				uni.showToast({ title: this.error, icon: 'none' })
+			} finally {
+				if (seq === this.requestSeq) {
+					this.loading = false
+					this.loadingMore = false
+				}
+			}
 		},
-		onEndChange(e) {
-			this.endDate = e.detail.value
-			if (this.endDate < this.startDate) this.startDate = this.endDate
+		loadMore() {
+			if (this.loading || this.loadingMore || !this.hasMore) return
+			this.page += 1
+			this.load(false)
 		},
-		applyDate() {
-			this.customDate = this.startDate + '~' + this.endDate
-			this.active = 'custom'
-			this.showDate = false
+		search() {
+			this.keyword = this.keyword.trim()
+			this.load(true)
 		},
 		money(value) {
 			return Number(value || 0).toFixed(2)
@@ -195,6 +206,7 @@ export default {
 				this.sort = key
 				this.sortAsc = true
 			}
+			this.load(true)
 		}
 	}
 }
@@ -204,84 +216,7 @@ export default {
 .page {
 	min-height: 100vh;
 	padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
-	background: $gold-cream-50;
-}
-
-.tabs {
-	display: flex;
-	background: #fff;
-
-	&__item {
-		position: relative;
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		height: 88rpx;
-	}
-
-	&__label {
-		font-size: 28rpx;
-		color: #666666;
-	}
-
-	&__item.is-active &__label {
-		color: #343F52;
-		font-weight: 700;
-	}
-
-	&__line {
-		position: absolute;
-		left: 50%;
-		bottom: 8rpx;
-		width: 44rpx;
-		height: 6rpx;
-		margin-left: -22rpx;
-		background: $gold-600;
-		border-radius: 3rpx;
-	}
-}
-
-.datebar {
-	display: flex;
-	align-items: center;
-	padding: 20rpx 24rpx;
-	background: #fff;
-
-	&__field {
-		width: 236rpx;
-		height: 60rpx;
-		line-height: 60rpx;
-		text-align: center;
-		font-size: 24rpx;
-		color: #4A4A4A;
-		background: #FFFCF4;
-		border: 1rpx solid #EFE3C8;
-		border-radius: 8rpx;
-
-		&.is-ph {
-			color: #B9B4AC;
-		}
-	}
-
-	&__sep {
-		margin: 0 16rpx;
-		font-size: 24rpx;
-		color: #8A8A8A;
-	}
-
-	&__btn {
-		flex: 1;
-		margin-left: 16rpx;
-		height: 60rpx;
-		line-height: 60rpx;
-		text-align: center;
-		font-size: 26rpx;
-		font-weight: 600;
-		color: #FFFFFF;
-		background: $gold-gradient;
-		border-radius: 8rpx;
-	}
+	background: #F5F4F0;
 }
 
 .summary {
@@ -289,8 +224,8 @@ export default {
 	flex-wrap: wrap;
 	margin: 20rpx 24rpx 0;
 	padding: 12rpx 0;
-	background: linear-gradient(180deg, #FFF4DB 0%, #FFF9EE 100%);
-	border: 1rpx solid #F1E5C8;
+	background: linear-gradient(135deg, #FEF3D3 0%, #FFF8E7 52%, #EFF9F1 100%);
+	border: 1rpx solid #EFE6D2;
 	border-radius: $gold-radius-lg;
 
 	&__cell {
@@ -308,7 +243,7 @@ export default {
 
 	&__value {
 		margin-top: 10rpx;
-		font-family: 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif;
+		font-family: "Songti SC", "STSong", Georgia, serif;
 		font-size: 40rpx;
 		font-weight: 700;
 		color: #1F1F1F;
@@ -404,64 +339,85 @@ export default {
 }
 
 .fan {
-	display: flex;
 	margin-bottom: 16rpx;
-	padding: 24rpx;
+	padding: 30rpx 28rpx 26rpx;
 	background: #fff;
 	border-radius: $gold-radius-lg;
+	box-shadow: 0 2rpx 14rpx rgba(31, 31, 31, 0.06);
 
-	&__avatar {
-		width: 88rpx;
-		height: 88rpx;
-		border-radius: 50%;
-		background: $gold-cream-200;
-	}
-
-	&__body {
-		flex: 1;
-		margin-left: 18rpx;
-	}
-
-	&__top {
+	&__head {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
+	}
+
+	&__title {
+		display: flex;
+		align-items: center;
+		min-width: 0;
 	}
 
 	&__name {
-		font-size: 28rpx;
-		font-weight: 600;
-		color: $gold-ink-900;
+		font-size: 32rpx;
+		font-weight: 700;
+		color: #242424;
 	}
 
-	&__level {
-		margin-left: 10rpx;
-		padding: 2rpx 10rpx;
-		background: $gold-100;
-		border-radius: 6rpx;
-		font-size: 18rpx;
-		color: $gold-600;
+	&__badge {
+		margin-left: 12rpx;
+		padding: 4rpx 12rpx;
+		background: #FFF2CC;
+		border-radius: 10rpx;
+		font-size: 20rpx;
+		color: #B58A38;
+		line-height: 1.2;
+	}
+
+	&__member {
+		margin-left: 16rpx;
+		font-size: 22rpx;
+		color: #9A9A9A;
+		white-space: nowrap;
 	}
 
 	&__meta {
-		display: block;
-		margin-top: 6rpx;
-		font-size: 20rpx;
-		color: $gold-ink-300;
+		margin-top: 12rpx;
+		font-size: 22rpx;
+		color: #9A9A9A;
+		line-height: 1.5;
 	}
 
-	&__nums {
+	&__dot {
+		color: #9A9A9A;
+	}
+
+	&__phone {
+		color: $gold-600;
+	}
+
+	&__stats {
 		display: flex;
-		margin-top: 10rpx;
-		font-size: 20rpx;
-		color: $gold-ink-400;
+		flex-wrap: wrap;
+		margin-top: 20rpx;
+	}
 
-		text {
-			margin-right: 18rpx;
-		}
+	&__stat {
+		width: 33.333%;
+		display: flex;
+		flex-direction: column;
+		margin-bottom: 18rpx;
+	}
 
-		.is-on {
-			color: $gold-600;
-		}
+	&__stat-label {
+		font-size: 22rpx;
+		color: #9A9A9A;
+	}
+
+	&__stat-value {
+		margin-top: 8rpx;
+		font-size: 28rpx;
+		font-weight: 600;
+		color: #242424;
 	}
 }
 
@@ -481,6 +437,13 @@ export default {
 		font-size: 26rpx;
 		color: #8A8A8A;
 	}
+}
+
+.more {
+	padding: 20rpx 0 30rpx;
+	text-align: center;
+	font-size: 24rpx;
+	color: #8A8A8A;
 }
 
 .tabbar {

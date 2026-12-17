@@ -6,14 +6,14 @@ export const RANGE_DAYS = { today: 1, '5d': 5, '7d': 7, '30d': 30 }
 
 // 今日横轴（对齐原站）：
 // 1) 窗口 = 当天 00:00 → 最后一个数据点；
-// 2) 整点从 00:00 起按固定步长排到末端之前，步长 = 窗口时长 ÷ 4 取最接近的 1/2/3/4/6/12 小时；
-// 3) 最后一个整点离末端不足 80 分钟就不画（原站会直接挤掉，而不是把标签推开）；
+// 2) 刻度从 00:00 起按固定步长排到末端之前，步长 = 窗口时长 ÷ 4 取最接近的候选档位；
+// 3) 落入末端前 10 分钟内的整刻度会挪到「末端 - 10 分钟」，不再直接丢弃；
 // 4) 标签位置 = 距 00:00 的真实分钟数 ÷ 窗口总分钟数，不做等分。
-// 例：13:30 → 00:00 / 03:00 / 06:00 / 09:00 / 12:00 / 13:30；15:32 → 00:00 / 04:00 / 08:00 / 12:00 / 15:32；
-// 11:17 → 00:00 / 03:00 / 06:00 / 09:00 / 11:17；20:14 → 00:00 / 06:00 / 12:00 / 18:00 / 20:14。
-const AXIS_STEPS = [1, 2, 3, 4, 6, 12]
+// 例：00:29 以 5 分钟步长 → 00:00 / 00:05 / 00:10 / 00:15 / 00:19 / 00:29；
+// 10:14 → 00:00 / 03:00 / 06:00 / 09:00 / 10:14；20:14 → 00:00 / 06:00 / 12:00 / 18:00 / 20:14。
+const AXIS_STEPS = [1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 240, 360, 720]
 const AXIS_SLOTS = 4
-const AXIS_END_GAP_MIN = 80
+const AXIS_END_GAP_MIN = 10
 
 const pad2 = (value) => (value < 10 ? `0${value}` : `${value}`)
 
@@ -46,11 +46,10 @@ function multiDayWindow(days) {
 	return { startTs: endTs - days * 86400, endTs, span: days * 86400 }
 }
 
-// 整点步长：窗口时长 ÷ 4 取最接近的档位（1/2/3/4/6/12 小时），对齐原站
-// （13:30→3h、15:32→4h、20:14→6h）。
+// 刻度步长（分钟）：窗口时长 ÷ 4 取最接近的档位，对齐原站
+// （00:29→5m、00:40→10m、13:30→3h、15:32→4h、20:14→6h）。
 function pickAxisStep(spanMin) {
-	const hours = Math.max(0, Number(spanMin) || 0) / 60
-	const target = hours / AXIS_SLOTS
+	const target = Math.max(0, Number(spanMin) || 0) / AXIS_SLOTS
 	let best = AXIS_STEPS[0]
 	AXIS_STEPS.forEach((step) => {
 		// 距离相同时取更大的档位，避免挤出相邻标签
@@ -59,7 +58,7 @@ function pickAxisStep(spanMin) {
 	return best
 }
 
-// 今日横轴：整点一直排到末端之前 + 末尾时刻；标签位置按真实时间比例（原站同款）。
+// 今日横轴：刻度一直排到末端之前 + 末尾时刻；标签位置按真实时间比例（原站同款）。
 export function todayAxis(startTs, endTs) {
 	const start = Number(startTs) || 0
 	const end = Math.max(start, Number(endTs) || start)
@@ -67,14 +66,20 @@ export function todayAxis(startTs, endTs) {
 	const step = pickAxisStep(spanMin)
 	const xLabels = []
 	const labelRatios = []
+	let lastMinute = 0
 	const push = (minute) => {
 		xLabels.push(hhmm(start + Math.round(minute * 60)))
 		labelRatios.push(spanMin > 0 ? Math.min(1, minute / spanMin) : 0)
+		lastMinute = minute
 	}
 	push(0)
-	for (let minute = step * 60; minute < spanMin; minute += step * 60) {
-		// 最后一个整点离末端不足 80 分钟就直接不画，避免和末尾时间挤在一起
-		if (minute > spanMin - AXIS_END_GAP_MIN) break
+	for (let minute = step; minute < spanMin; minute += step) {
+		// 末尾 10 分钟内不保留原整刻度，改为贴近末端但不挤在一起的刻度
+		if (minute > spanMin - AXIS_END_GAP_MIN) {
+			const adjusted = spanMin - AXIS_END_GAP_MIN
+			if (adjusted > lastMinute && adjusted < spanMin) push(adjusted)
+			break
+		}
 		push(minute)
 	}
 	push(spanMin)

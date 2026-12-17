@@ -19,12 +19,19 @@
 			</view>
 			<view class="chart__head">
 				<text class="chart__time">{{ clock }}</text>
-				<text class="chart__price">¥{{ live.toFixed(2) }}</text>
+				<text class="chart__price" :style="{ color: liveColor }">¥{{ unitPrice.toFixed(2) }}</text>
 			</view>
-			<coin-chart v-show="!pickerVisible" :collapsed="chart.points.length === 0" :points="chart.points" :x-labels="chart.xLabels"
-				:height="420" :interactive="true" :snap-to-labels="period !== 'today'"
-				:time-labels="chart.pointTimes" :x-ratios="chart.ratios" :label-ratios="chart.labelRatios"
-				:label-points="chart.labelPointIndex" :free-pointer="period === 'today'" :range="period" />
+			<view class="chart-wrap">
+				<coin-chart ref="chart" v-show="!pickerVisible" :collapsed="false" :points="chart.points" :x-labels="chart.xLabels"
+					:height="420" :interactive="true"
+					:time-labels="chart.pointTimes" :x-ratios="chart.ratios" :label-ratios="chart.labelRatios"
+					:label-points="chart.labelPointIndex" :free-pointer="period === 'today'" :range="period"
+					:anchor-current="period === 'today'" />
+				<view v-if="chart.xLabels.length === 0 && !pickerVisible" class="chart-state" @click="retryTrend">
+					<image class="chart-state__icon" src="/static/icons/ic-clock-retry.png" mode="aspectFit" />
+					<text class="chart-state__text">{{ chartError ? '走势加载失败，点击重试' : chartHint }}</text>
+				</view>
+			</view>
 		</view>
 
 		<view class="form">
@@ -77,7 +84,9 @@
 				<text>余额不足，还需充值 ¥{{ shortfall.toFixed(2) }}（当前余额 ¥{{ displayBalance.toFixed(2) }}）</text>
 			</view>
 			<view class="agree" @click="agreed = !agreed">
-				<view class="agree__box" :class="{ 'is-on': agreed }" />
+				<view class="agree__box" :class="{ 'is-on': agreed }">
+					<text v-if="agreed" class="agree__tick">✓</text>
+				</view>
 				<text class="agree__text">阅读并签署</text>
 				<text class="agree__link" @click.stop="openContract">《{{ contractTitle }}》</text>
 			</view>
@@ -97,7 +106,7 @@
 						<text class="picker__name">{{ item.name }}</text>
 						<text class="picker__gram">克重：<text class="picker__gram-num">{{ item.weight }}g</text></text>
 					</view>
-					<text class="picker__dep">10%定金：<text class="picker__dep-num">¥{{ money(item.depositAmount || unitPrice * item.weight * depositRatio) }}</text></text>
+					<text class="picker__dep">10%定金：<text class="picker__dep-num">¥{{ money(unitPrice > 0 ? unitPrice * item.weight * depositRatio : item.depositAmount) }}</text></text>
 				</view>
 				<view class="picker__row is-custom" @click="pickSkuId = 'custom'">
 					<view class="picker__radio" :class="{ 'is-on': pickSkuId === 'custom' }" />
@@ -122,11 +131,13 @@
 <script>
 import navBar from '@/components/nav-bar/index.vue'
 import { requireLogin, hasRealname } from '@/utils/guard.js'
-import { getRecycleProducts, confirmRecycle, createRecycleOrder, getRecycleConfig, getRecyclePrice } from '@/api/recycle.js'
+import { getRecycleProducts, confirmRecycle, createRecycleOrder, getRecycleConfig } from '@/api/recycle.js'
 import coinChart from '@/components/coin-chart/index.vue'
 import { getGoldTrend } from '@/api/coins.js'
 import { buildChartData, emptyChart } from '@/utils/gold-chart.js'
 import { fetchBalance } from '@/utils/balance.js'
+import { createGoldPriceState, createGoldPriceController } from '@/utils/gold-price.js'
+import { isMarketCheckSkipped } from '@/utils/market.js'
 
 // 临时开关：为 true 时「立即预约」跳过实名认证校验（用户要求先放行，恢复时改回 false）
 const SKIP_REALNAME = true
@@ -136,10 +147,10 @@ export default {
 	data() {
 		return {
 			steps: [
-				{ label: '选择商品', icon: '/static/icons/rcy-pick.png' },
-				{ label: '缴纳保证金', icon: '/static/icons/rcy-deposit.png' },
-				{ label: '寄客验货交收', icon: '/static/icons/rcy-ship.png' },
-				{ label: '以约定价结算', icon: '/static/icons/rcy-settle.png' }
+				{ label: '选择商品', icon: '/static/icons/rcy-pick-v2.png' },
+				{ label: '缴纳保证金', icon: '/static/icons/rcy-deposit-v2.png' },
+				{ label: '寄客验货交收', icon: '/static/icons/rcy-ship-v2.png' },
+				{ label: '以约定价结算', icon: '/static/icons/rcy-settle-v2.png' }
 			],
 			periods: [
 				{ key: 'today', label: '今日' },
@@ -151,15 +162,15 @@ export default {
 			chart: { points: [], xLabels: [], labelRatios: null, labelPointIndex: null, pointTimes: [], ratios: [] },
 			trend: null,
 			clock: '',
-			live: 781.37,
-			// 3.2 当前回收价（后台实时金价，无点差）
-			recyclePrice: 0,
+			goldState: createGoldPriceState({ skipMarket: isMarketCheckSkipped() }),
+			chartError: false,
+			chartHint: '正在加载历史金价...',
 			// 3.1 回收配置：保证金比例/服务费率/限额/收件信息/合同名
 			config: {
 				depositRatio: 10,
 				serviceFeeRate: 0.1,
 				deliverDays: 7,
-				coolingMinutes: 10,
+				coolingMinutes: 10080,
 				orderMaxWeight: 0,
 				dailyLimitWeight: 0,
 				receiverName: '',
@@ -185,15 +196,15 @@ export default {
 	computed: {
 		// 试算成功后所有金额一律取接口值；未接入或试算失败时退回本地估算，页面仍可预览
 		shortfall() {
-			if (this.trial) return Number(this.trial.needRecharge || 0)
 			const need = Number(this.deposit || 0)
 			const rest = Number(this.displayBalance || 0)
 			return need > rest ? need - rest : 0
 		},
 		unitPrice() {
-			if (this.trial) return Number(this.trial.recyclePrice || 0)
-			if (this.recyclePrice > 0) return this.recyclePrice
-			return Math.max(0, this.live)
+			return this.live > 0 ? Math.max(0, this.live - 0.5) : 0
+		},
+		live() {
+			return Number(this.goldState.displayPrice) || 0
 		},
 		depositRatio() {
 			if (this.trial && this.trial.depositRatio > 0) return Number(this.trial.depositRatio) / 100
@@ -204,16 +215,13 @@ export default {
 			return Math.round(this.depositRatio * 100)
 		},
 		weight() {
-			if (this.trial) return Number(this.trial.weight || 0)
 			if (!this.product) return 0
 			return this.product.weight * this.quantity
 		},
 		total() {
-			if (this.trial) return Number(this.trial.settleTotal || 0)
 			return this.unitPrice * this.weight
 		},
 		deposit() {
-			if (this.trial) return Number(this.trial.depositAmount || 0)
 			return this.total * this.depositRatio
 		},
 		displayBalance() {
@@ -224,7 +232,10 @@ export default {
 			return (this.trial && this.trial.contractTitle) || this.config.contractTitle || '投资金条回收电子合同'
 		},
 		livePriceText() {
-			return this.unitPrice > 0 ? (Number(this.unitPrice) + 0.5).toFixed(2) : '--'
+			return Number(this.live) > 0 ? Number(this.live).toFixed(2) : '--'
+		},
+		liveColor() {
+			return (this.goldState && this.goldState.priceColor) || '#9A9791'
 		},
 		noteText() {
 			return '回收价 = 实时金价 − ¥0.5/克，随金价实时变化；预约后按约定价结算。'
@@ -236,23 +247,31 @@ export default {
 		},
 		quantity() {
 			this.scheduleTrial()
+		},
+		pickerVisible(val) {
+			if (!val) this.$nextTick(() => this.refreshChart())
 		}
 	},
+	created() {
+		this.initGoldPrice()
+	},
 	onShow() {
-			this.loadBalance()
+		this.loadBalance()
+		this.initGoldPrice().start()
 
 		if (!requireLogin('/pages/recycle/apply/index')) return
 		this.scheduleTrial()
+	},
+	onHide() {
+		if (this._goldPrice) this._goldPrice.stop()
 	},
 	onReady() {
 		this.tickClock()
 		this._clockTimer = setInterval(() => this.tickClock(), 1000)
 		this.loadChart()
 		this.loadConfig()
-		this.loadPrice()
 		this._refresh = setInterval(() => {
 			this.loadChart()
-			this.loadPrice()
 		}, 30000)
 	},
 	onUnload() {
@@ -260,8 +279,21 @@ export default {
 		clearInterval(this._refresh)
 		clearInterval(this._clockTimer)
 		clearTimeout(this._trialTimer)
+		if (this._goldPrice) this._goldPrice.destroy()
 	},
 	methods: {
+		initGoldPrice() {
+			if (this._goldPrice) return this._goldPrice
+			this._goldPrice = createGoldPriceController(this, {
+				state: this.goldState,
+				skipMarket: isMarketCheckSkipped()
+			})
+			return this._goldPrice
+		},
+		refreshChart() {
+			const chart = this.$refs && this.$refs.chart
+			if (chart && typeof chart.refresh === 'function') chart.refresh()
+		},
 		tickClock() {
 			const now = new Date()
 			const pad = (n) => (n < 10 ? `0${n}` : `${n}`)
@@ -277,15 +309,9 @@ export default {
 				// getRecycleConfig 内部已兜底，这里只防御
 			}
 		},
-		async loadPrice() {
-			const price = await getRecyclePrice()
-			if (this._unloaded) return
-			if (price > 0) this.recyclePrice = price
-		},
 		async loadBalance() {
 			try {
 				const balance = await fetchBalance()
-				const info = (res && res.user) || res || {}
 				this.balance = balance
 			} catch (e) {
 				this.balance = 0
@@ -316,23 +342,44 @@ export default {
 			}
 		},
 		async loadChart() {
+			const range = this.period
 			try {
-				const trend = await getGoldTrend(this.period)
-				if (this._unloaded) return
+				const trend = await getGoldTrend(range)
+				if (this._unloaded || this.period !== range) return
 				this.trend = trend
-				this.chart = buildChartData(trend, this.period)
+				this.chartError = false
 				const list = (trend && trend.points) || []
-				const last = list.length ? list[list.length - 1] : null
-				// 只有「今日」的末点才代表实时金价；多日末点是当日收盘价，不能用来改回收价
-				if (this.period === 'today' && last && Number(last.price) > 0) this.live = Number(last.price)
+				if (!list.length) {
+					this.chart = emptyChart(range, true)
+					this.chartHint = trend ? '该周期暂无历史行情数据' : '正在加载历史金价...'
+					return
+				}
+				this.chart = buildChartData(trend, range)
+				this.chartHint = ''
+				this.$nextTick(() => this.refreshChart())
 			} catch (error) {
 				console.warn('[recycle] 走势加载失败：', error && error.message)
-				this.chart = emptyChart(this.period)
+				if (this._unloaded || this.period !== range) return
+				this.chartError = true
+				const hasChart = this.chart && this.chart.points && this.chart.points.length
+				if (!hasChart) {
+					this.chart = { points: [], xLabels: [], labelRatios: null, labelPointIndex: null, pointTimes: [], ratios: [] }
+				}
+				this.$nextTick(() => this.refreshChart())
 			}
+		},
+		retryTrend() {
+			if (!this.chartError) return
+			this.chartError = false
+			this.chartHint = '正在加载历史金价...'
+			this.loadChart()
 		},
 		selectPeriod(key) {
 			if (this.period === key) return
 			this.period = key
+			this.chart = { points: [], xLabels: [], labelRatios: null, labelPointIndex: null, pointTimes: [], ratios: [] }
+			this.chartError = false
+			this.chartHint = '正在加载历史金价...'
 			this.loadChart()
 		},
 		async openPicker() {
@@ -443,7 +490,7 @@ export default {
 
 .page {
 	min-height: 100vh;
-	padding: 0 24rpx calc(300rpx + env(safe-area-inset-bottom));
+	padding: 0 24rpx calc(240rpx + env(safe-area-inset-bottom));
 	background: #F6F5F2;
 }
 
@@ -451,7 +498,7 @@ export default {
 	margin-top: 18rpx;
 	display: flex;
 	align-items: flex-start;
-	padding: 24rpx 8rpx;
+	padding: 20rpx 8rpx;
 	background: #FFFFFF;
 	border-radius: 16rpx;
 
@@ -464,12 +511,12 @@ export default {
 	}
 
 	&__icon {
-		width: 56rpx;
-		height: 56rpx;
+		width: 50rpx;
+		height: 50rpx;
 	}
 
 	&__label {
-		margin-top: 12rpx;
+		margin-top: 8rpx;
 		font-size: 22rpx;
 		color: #4A4A4A;
 	}
@@ -493,7 +540,8 @@ export default {
 		line-height: 60rpx;
 		margin: 0 6rpx;
 		text-align: center;
-		border: 1rpx solid #EEECE7;
+		border: 1rpx solid #F4F4F4;
+		background: #F4F4F4;
 		border-radius: 999rpx;
 		font-size: 26rpx;
 		color: #6B6B6B;
@@ -507,8 +555,8 @@ export default {
 		}
 
 		&.is-on {
-			background: #F6C64B;
-			border-color: #F6C64B;
+			background: linear-gradient(180deg, #F3CB5A 0%, #E6B73A 100%);
+			border-color: transparent;
 			color: #FFFFFF;
 			font-weight: 600;
 		}
@@ -526,20 +574,49 @@ export default {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		margin-top: 20rpx;
+		margin: 28rpx 0 8rpx;
 	}
 
 	&__time {
 		font-size: 28rpx;
-		color: #8A8A8A;
+		color: #6B6B6B;
 	}
 
 	&__price {
 		font-size: 32rpx;
 		font-weight: 700;
-		color: #20996B;
+		color: #333333;
 	}
 
+}
+
+.chart-wrap {
+	position: relative;
+	height: 420rpx;
+}
+
+.chart-state {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	background: #FFFFFF;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+}
+
+.chart-state__icon {
+	width: 56rpx;
+	height: 56rpx;
+	margin-bottom: 18rpx;
+}
+
+.chart-state__text {
+	font-size: 26rpx;
+	color: #6F6B64;
 }
 
 .form {
@@ -552,7 +629,7 @@ export default {
 .row {
 	display: flex;
 	align-items: center;
-	min-height: 96rpx;
+	min-height: 86rpx;
 	border-bottom: 1rpx solid #F2F1ED;
 
 	&:last-child {
@@ -561,7 +638,7 @@ export default {
 
 	&--stack {
 		display: block;
-		padding: 20rpx 0;
+		padding: 14rpx 0;
 	}
 
 	&__top {
@@ -595,11 +672,12 @@ export default {
 
 	&__sub {
 		display: block;
-		margin-top: 6rpx;
+		margin-top: 4rpx;
 		font-size: 22rpx;
 		color: #9A9791;
 		text-align: right;
 	}
+
 }
 
 .stepper {
@@ -671,6 +749,9 @@ export default {
 	padding: 16rpx 0;
 
 	&__box {
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		width: 32rpx;
 		height: 32rpx;
 		margin-right: 14rpx;
@@ -681,6 +762,13 @@ export default {
 			border-color: $gold-600;
 			background: $gold-600;
 		}
+	}
+
+	&__tick {
+		font-size: 22rpx;
+		line-height: 1;
+		font-weight: 700;
+		color: #FFFFFF;
 	}
 
 	&__text {

@@ -148,9 +148,17 @@
 						</view>
 					</view>
 				</view>
+				<view v-else-if="activeTab === 'rank' && rankList.length" class="rank__list rank__board">
+					<view v-for="(item, index) in rankList" :key="item.uid || index" class="rank__board-row">
+						<text class="rank__board-rank" :class="{ 'is-top': index < 3 }">{{ index + 1 }}</text>
+						<image class="rank__board-avatar" :src="item.avatar || '/static/images/gold/avatar.png'" mode="aspectFill" />
+						<text class="rank__board-name">{{ item.nickname || '未命名用户' }}</text>
+						<text class="rank__board-count">{{ item.count }}人</text>
+					</view>
+				</view>
 				<view v-else class="rank__empty">
 					<image class="rank__empty-icon" src="/static/icons/inv-empty-ticket.png" mode="aspectFit" />
-					<text class="rank__empty-text">{{ activeTab === 'mine' ? '暂无邀请数据' : '暂无排行数据' }}</text>
+					<text class="rank__empty-text">{{ activeTab === 'mine' ? '暂无邀请数据' : (rankError ? '排行榜加载失败，请稍后重试' : '暂无排行数据') }}</text>
 				</view>
 			</view>
 		</view>
@@ -173,6 +181,7 @@
 import navBar from '@/components/nav-bar/index.vue'
 import qrcode from '@/utils/qrcode.js'
 import { getInviteIndex, getInviteRanking } from '@/api/invite.js'
+import { getFans } from '@/api/fans.js'
 import { H5_BASE, SHARE_INVITE_IMAGE } from '@/api/config.js'
 
 import AppToast from '@/components/app-toast/index.vue'
@@ -188,7 +197,7 @@ export default {
 			qrImage: '',
 			loading: false,
 			collapsed: true,
-			activeTab: 'rank',
+			activeTab: 'mine',
 			tabs: [
 				{ key: 'mine', label: '我的邀请' },
 				{ key: 'rank', label: '邀请排行榜' }
@@ -210,6 +219,8 @@ export default {
 			},
 			rankStat: { invited: 0, orders: 0, amount: '0.00' },
 			rankList: [],
+			myRank: 0,
+			rankError: false,
 			steps: [
 				{ title: '注册填写邀请码', desc: '将邀请链接分享给好友，好友注册时填写您的邀请码并完成绑定。' },
 				{ title: '好友完成注册', desc: '好友完成注册并绑定邀请关系后，即获得5元绑定奖励。' },
@@ -234,7 +245,7 @@ export default {
 	onShareAppMessage() {
 			const code = this.inviteCode || ''
 			return {
-				title: '邀请你加入上金金店，注册领新人礼包',
+				title: '邀请你加入招金金店，注册领新人礼包',
 				path: '/pages/home/index' + (code ? '?invite_code=' + encodeURIComponent(code) : ''),
 				imageUrl: SHARE_INVITE_IMAGE
 			}
@@ -242,7 +253,7 @@ export default {
 		onShareTimeline() {
 			const code = this.inviteCode || ''
 			return {
-				title: '邀请你加入上金金店，注册领新人礼包',
+				title: '邀请你加入招金金店，注册领新人礼包',
 				query: code ? 'invite_code=' + encodeURIComponent(code) : '',
 				imageUrl: SHARE_INVITE_IMAGE
 			}
@@ -260,9 +271,6 @@ export default {
 				const triggerText = cfg.trigger_text || (this.trigger === 2 ? '好友首单支付后发放' : '好友注册成功后发放')
 				this.inviterNote = triggerText
 				this.inviteeNote = this.trigger === 2 ? '首单支付后发放' : '注册成功后发放'
-				this.mine.invited = Number(data.invite_count) || 0
-				this.mine.orders = Number(data.order_count) || 0
-				this.mine.amount = data.reward_amount || '0.00'
 				const inviteeRaw = String(Number(cfg.invitee_amount) || 5)
 				this.inviterRaw = String(Number(cfg.inviter_amount) || 10)
 				this.inviteeRaw = inviteeRaw
@@ -277,8 +285,8 @@ export default {
 				this.qrImage =
 					data.scan_qrcode || data.qr_code || data.wxacode || data.qrcode || ''
 				if (!this.qrImage) this.$nextTick(() => this.drawQr(this.shareUrl))
-				// 默认停在排行榜 tab，进页面就把排行榜数据一起拉回来
 				if (this.activeTab === 'rank') this.loadRanking()
+				if (this.activeTab === 'mine') this.loadMineList()
 			} catch (e) {
 				this.toast(e.message || '邀请数据加载失败')
 			}
@@ -289,21 +297,56 @@ export default {
 			return num.toFixed(1)
 		},
 		async loadRanking() {
+			this.rankError = false
 			try {
 				const data = await getInviteRanking('week')
-				const list = (data && data.rank) || []
+				const rawList = data && Array.isArray(data.rank) ? data.rank : []
+				const list = rawList.map((item) => ({
+					uid: item.uid || '',
+					avatar: item.avatar || '',
+					nickname: item.nickname || '',
+					count: Number(item.count) || 0,
+					order_count: Number(item.order_count) || 0,
+					reward_amount: Number(item.reward_amount) || 0
+				}))
 				this.rankList = list
+				this.myRank = Number(data && data.my_rank) || 0
 				this.rankStat.invited = Number(data && data.my_invite_count) || 0
-				this.rankStat.orders = list.reduce((sum, item) => sum + Number(item.order_count || 0), 0)
-				const amount = list.reduce((sum, item) => sum + Number(item.reward_amount || 0), 0)
+				this.rankStat.orders = list.reduce((sum, item) => sum + item.order_count, 0)
+				const amount = list.reduce((sum, item) => sum + item.reward_amount, 0)
 				this.rankStat.amount = amount.toFixed(2)
 			} catch (e) {
-				// 排行榜失败不影响主页面
+				this.rankList = []
+				this.rankError = true
 			}
 		},
 		switchTab(key) {
 			this.activeTab = key
 			if (key === 'rank') this.loadRanking()
+			if (key === 'mine') this.loadMineList()
+		},
+		async loadMineList() {
+			try {
+				const data = await getFans({ tab: 'all', sort: 'time', order: 'desc', page: 1, limit: 20 })
+				const list = data && Array.isArray(data.list) ? data.list : []
+				const summary = (data && data.summary) || {}
+				this.mine.invited = Number(summary.invite_count) || 0
+				this.mine.orders = Number(summary.order_user_count) || 0
+				this.mine.amount = this.moneyText(summary.fixed_reward)
+				this.mine.list = list.map((item) => ({
+					uid: item.uid || item.id || '',
+					name: item.nickname || item.name || '',
+					memberNo: item.member_no || item.memberNo || '',
+					reward: this.moneyText(item.income_amount !== undefined ? item.income_amount : item.reward),
+					consume: this.moneyText(item.consume_amount !== undefined ? item.consume_amount : item.consume)
+				}))
+			} catch (e) {
+				this.mine.list = []
+			}
+		},
+		moneyText(value) {
+			const num = Number(value)
+			return Number.isFinite(num) ? num.toFixed(2) : '0.00'
 		},
 		drawQr(code) {
 			if (!code) return
@@ -1031,6 +1074,62 @@ $serif: Georgia, "Times New Roman", "Songti SC", "STSong", serif;
 		font-size: 22rpx;
 		line-height: 30rpx;
 		color: #A08D75;
+	}
+
+	&__board {
+		margin-top: 6rpx;
+	}
+
+	&__board-row {
+		display: flex;
+		align-items: center;
+		padding: 18rpx 0;
+		border-bottom: 2rpx solid #F4EEE2;
+
+		&:last-child {
+			border-bottom: 0;
+			padding-bottom: 28rpx;
+		}
+	}
+
+	&__board-rank {
+		flex: none;
+		width: 44rpx;
+		font-size: 26rpx;
+		font-weight: 700;
+		color: #A08D75;
+
+		&.is-top {
+			color: #C08A2A;
+		}
+	}
+
+	&__board-avatar {
+		flex: none;
+		width: 56rpx;
+		height: 56rpx;
+		border-radius: 50%;
+		background: #F7F1E5;
+	}
+
+	&__board-name {
+		flex: 1;
+		min-width: 0;
+		margin-left: 16rpx;
+		overflow: hidden;
+		font-size: 28rpx;
+		line-height: 38rpx;
+		color: #2C2620;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	&__board-count {
+		flex: none;
+		margin-left: 16rpx;
+		font-size: 24rpx;
+		line-height: 34rpx;
+		color: #C08A2A;
 	}
 
 	&__empty {

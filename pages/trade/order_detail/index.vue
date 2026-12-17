@@ -1,6 +1,6 @@
 <template>
 	<view class="page">
-		<nav-bar title="订购详情" bg="#FFFAF0" :back-to="fromOrders ? '' : '/pages/trade/orders/index'" />
+		<nav-bar title="订购详情" bg="#FFFAF0" back-icon="/static/icons/ic-back-dark.png" :back-icon-size="44" :back-to="fromOrders ? '' : '/pages/trade/orders/index?tab=all'" />
 
 		<view v-if="!order && !loaded" class="skeleton">
 			<view class="skeleton__status">
@@ -64,23 +64,6 @@
 				</view>
 			</view>
 
-			<view v-if="hasReceiver" class="card">
-				<text class="card__title">收货信息</text>
-				<view class="card__line" />
-				<view v-if="order.receiverName" class="row">
-					<text class="row__label">收货人</text>
-					<text class="row__value">{{ order.receiverName }}</text>
-				</view>
-				<view v-if="order.receiverPhone" class="row">
-					<text class="row__label">手机号</text>
-					<text class="row__value">{{ order.receiverPhone }}</text>
-				</view>
-				<view v-if="order.receiverAddress" class="row row--address">
-					<text class="row__label">收货地址</text>
-					<text class="row__value">{{ order.receiverAddress }}</text>
-				</view>
-			</view>
-
 			<view class="card">
 				<text class="card__title">费用明细</text>
 				<view class="card__line" />
@@ -100,9 +83,21 @@
 					<text class="row__label">订单总额</text>
 					<text class="row__value">¥{{ money(order.total) }}</text>
 				</view>
+				<view v-if="isPendingDeposit" class="row row--deposit">
+					<text class="row__label">待付定金</text>
+					<text class="row__value">¥{{ money(order.deposit) }}</text>
+				</view>
+				<view v-if="isPendingDeposit" class="row row--tail">
+					<text class="row__label">预计尾款</text>
+					<text class="row__value">¥{{ money(tailDisplay) }}</text>
+				</view>
 				<view v-if="order.depositPaid" class="row row--deposit">
 					<text class="row__label">{{ isRefunded ? '原付定金' : '已付定金' }}</text>
 					<text class="row__value">¥{{ money(order.deposit) }}</text>
+				</view>
+				<view v-if="isPerforming || isReceiving || isDone" class="row">
+					<text class="row__label">实付总额</text>
+					<text class="row__value">¥{{ money(order.payPrice) }}</text>
 				</view>
 				<view v-if="order.depositPaid && !order.balancePaid && !isRefunded" class="row row--tail">
 					<text class="row__label">预计尾款</text>
@@ -125,7 +120,7 @@
 					<text class="row__label">下单时间</text>
 					<text class="row__value">{{ order.createdAtText }}</text>
 				</view>
-				<view v-if="coolingText && !isRefunded && !isCancelled" class="row">
+				<view v-if="coolingText && !isRefunded && !isCancelled && !order.balancePaid && !order.paid" class="row">
 					<text class="row__label">可退订时间</text>
 					<text class="row__value">{{ coolingText }}</text>
 				</view>
@@ -135,16 +130,38 @@
 				</view>
 			</view>
 
+			<view v-if="showReceiver" class="card">
+				<text class="card__title">收货信息</text>
+				<view class="card__line" />
+				<view v-if="order.receiverName" class="row">
+					<text class="row__label">收货人</text>
+					<text class="row__value">{{ order.receiverName }}</text>
+				</view>
+				<view v-if="order.receiverPhone" class="row">
+					<text class="row__label">手机号</text>
+					<text class="row__value">{{ order.receiverPhone }}</text>
+				</view>
+				<view v-if="order.receiverAddress" class="row row--address">
+					<text class="row__label">收货地址</text>
+					<text class="row__value">{{ order.receiverAddress }}</text>
+				</view>
+				<view v-if="!order.receiverName && !order.receiverPhone && !order.receiverAddress" class="row">
+					<text class="row__label">状态</text>
+					<text class="row__value">已选择收货地址</text>
+				</view>
+			</view>
+
 			<view v-if="showBar" class="bar">
 				<view
 					v-if="canRefund || refundProcessing"
 					class="bar__btn bar__btn--ghost"
-					:class="refundProcessing ? 'is-disabled' : ''"
+					:class="{ 'is-disabled': refundProcessing, 'bar__btn--single': actionCount === 1 }"
 					@click="refund"
 				>{{ refundProcessing ? '退订处理中' : '退订' }}</view>
-				<view v-if="isRefunded || isCancelled" class="bar__btn bar__btn--primary bar__btn--single" @click="goOrders">返回订单列表</view>
-				<view v-if="needAddress" class="bar__btn bar__btn--primary bar__btn--single" @click="pickAddress">选择收货地址</view>
-				<view v-if="payText" class="bar__btn bar__btn--primary" @click="action">{{ payText }}</view>
+				<view v-if="showReturnList" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1 }" @click="goOrders">返回订单列表</view>
+				<view v-if="isReceiving" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1, 'is-disabled': confirmingReceive }" @click="confirmReceive">{{ confirmingReceive ? '提交中…' : '确认收货' }}</view>
+				<view v-if="needAddress" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1 }" @click="pickAddress">选择收货地址</view>
+				<view v-if="payText" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1 }" @click="action">{{ payText }}</view>
 			</view>
 
 			<refund-sheet :show="showRefund" :order-no="orderNo" @close="showRefund = false" @success="onRefunded" />
@@ -157,7 +174,7 @@
 import navBar from '@/components/nav-bar/index.vue'
 import { getOrder } from '@/api/order.js'
 import refundSheet from '@/components/refund-sheet/index.vue'
-import { getGoldOrderDetail } from '@/api/gold-order.js'
+import { getGoldOrderDetail, receiveGoldOrder } from '@/api/gold-order.js'
 import { ensurePayPwdSet } from '@/utils/pay-guard.js'
 
 const STATUS_MAP = {
@@ -189,7 +206,6 @@ const STATUS_BY_CODE = {
 }
 
 import AppToast from '@/components/app-toast/index.vue'
-import { showSuccess } from '@/utils/success-toast.js'
 
 export default {
 	components: {
@@ -201,7 +217,8 @@ export default {
 			loading: false,
 			loaded: false,
 			fromOrders: false,
-			showRefund: false
+			showRefund: false,
+			confirmingReceive: false
 		}
 	},
 	computed: {
@@ -223,6 +240,10 @@ export default {
 			if (!this.order) return false
 			return this.order.status === 'refunded' || this.order.statusText === '已退订'
 		},
+		isPendingDeposit() {
+			if (!this.order) return false
+			return this.order.statusCode === 10 || this.order.status === 'pending_deposit'
+		},
 		gramText() {
 			if (!this.order) return '—'
 			const g = Number(this.order.gram || 0)
@@ -234,6 +255,7 @@ export default {
 			return p ? '¥' + p.toFixed(2) + '/g' : '—'
 		},
 		tailDeadlineText() {
+			if (this.order && (this.order.balancePaid || this.order.paid || ['performing', 'receiving', 'paid'].includes(this.order.status))) return ''
 			return this.fmt(this.order && this.order.tailDeadline)
 		},
 		depositDeadlineText() {
@@ -255,7 +277,7 @@ export default {
 			if (!this.order) return false
 			if (this.isRefunded) return false
 			if (this.order.balancePaid || this.order.status === 'closed' || this.order.status === 'breach') return false
-			if (this.order.canceling) return false
+			if (this.refundProcessing) return false
 			// 是否可退订完全以后端 can_cancel 为准，不再用冷却时间兜底
 			return this.order.canCancel === true
 		},
@@ -263,7 +285,7 @@ export default {
 			return !!(this.order && this.order.canceling)
 		},
 		refundProcessing() {
-			// 后端在支付后的 10 分钟退订冷却期内也会返回 canceling=1，这只是冷却锁；
+			// 后端在支付后的 7 天退订冷却期内也会返回 canceling=1，这只是冷却锁；
 			// 全款已付（不可退订）或仍处于冷却期时，都不显示「退订处理中」
 			if (!this.order || !this.order.canceling) return false
 			if (this.order.balancePaid) return false
@@ -277,20 +299,49 @@ export default {
 		},
 		payText() {
 			if (!this.order) return ''
-			if (this.isRefunded || this.isCancelled) return ''
+			if (this.isRefunded || this.isCancelled || this.isPerforming || this.isReceiving || this.isDone || this.isBreach || this.isClosedStatus) return ''
 			if (!this.order.depositPaid) return '支付定金¥' + this.money(this.order.deposit)
 			if (!this.order.balancePaid) return '支付尾款¥' + this.money(this.tailDisplay)
 			return ''
 		},
+		showReturnList() {
+			if (!this.order) return false
+			if (this.isRefunded || this.isCancelled) return true
+			if (this.isDone || this.isBreach || this.isClosedStatus) return true
+			if (this.isPerforming) return !this.needAddress
+			return false
+		},
+		actionCount() {
+			return [this.canRefund || this.refundProcessing, this.showReturnList, this.isReceiving, this.needAddress, !!this.payText].filter(Boolean).length
+		},
+		isPerforming() {
+			// 待履约（后端 30/60 状态）需要展示已选收货地址
+			return !!(this.order && (this.order.statusCode === 30 || this.order.statusCode === 60 || this.order.status === 'performing'))
+		},
+		isReceiving() {
+			return !!(this.order && (this.order.statusCode === 40 || this.order.status === 'receiving'))
+		},
+		isDone() {
+			return !!(this.order && (this.order.statusCode === 50 || this.order.status === 'paid'))
+		},
+		isBreach() {
+			return !!(this.order && (this.order.statusCode === 85 || this.order.status === 'breach'))
+		},
+		isClosedStatus() {
+			return !!(this.order && (this.order.statusCode === 99 || this.order.status === 'closed'))
+		},
 		needAddress() {
-			// 3.7：仅 30 全款待发货需要补充收货地址；已有收件信息则不再提示
-			return !!(this.order && this.order.statusCode === 30 && !this.hasReceiver)
+			// 3.7：仅 30 全款待发货需要补充收货地址；已有收件信息或后端标记已选地址则不再提示
+			return !!(this.order && this.order.statusCode === 30 && !this.hasReceiver && !this.order.addressSelected)
 		},
 		hasReceiver() {
-			return !!(this.order && (this.order.receiverName || this.order.receiverAddress))
+			return !!(this.order && (this.order.receiverName || this.order.receiverPhone || this.order.receiverAddress || this.order.addressSelected))
+		},
+		showReceiver() {
+			return !!((this.isPerforming || this.isReceiving || this.isDone) && this.hasReceiver)
 		},
 		showBar() {
-			return this.isRefunded || this.isCancelled || this.canRefund || this.refundProcessing || !!this.payText || this.needAddress
+			return this.showReturnList || this.canRefund || this.refundProcessing || this.isReceiving || !!this.payText || this.needAddress
 		}
 	},
 	onLoad(query) {
@@ -344,6 +395,11 @@ export default {
 					statusCode: code,
 					statusText: d.statusText,
 					orderTypeText: d.orderTypeText,
+					payPrice: d.payPrice,
+					receiverName: d.receiverName,
+					receiverPhone: d.receiverPhone,
+					receiverAddress: d.receiverAddress,
+					addressSelected: d.addressSelected,
 					status: STATUS_BY_CODE[code] || (d.balancePaid ? 'paid' : d.depositPaid ? 'pending_balance' : 'pending_deposit'),
 					canCancel: d.canCancel,
 					canceling: d.canceling,
@@ -392,7 +448,7 @@ export default {
 			return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 		},
 		goOrders() {
-			uni.reLaunch({ url: '/pages/trade/orders/index' })
+			uni.reLaunch({ url: '/pages/trade/orders/index?tab=all' })
 		},
 		async action() {
 			if (!this.order) return
@@ -403,23 +459,48 @@ export default {
 				const isTail = this.order.depositPaid && !this.order.balancePaid
 				const scene = isTail ? 'gold-balance' : 'gold-deposit'
 				const amount = isTail ? this.tailDisplay : this.order.deposit
-				const payUrl = `/pages/trade/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(this.orderNo)}&amount=${this.money(amount)}`
+				const fromParam = '&from=detail'
+				const payUrl = `/pages/trade/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(this.orderNo)}&amount=${this.money(amount)}${fromParam}`
 				return uni.navigateTo({ url: payUrl })
 			}
 			const stage = this.order.depositPaid ? 'balance' : 'deposit'
 			uni.navigateTo({ url: `/pages/trade/cashier/index?orderNo=${this.orderNo}&stage=${stage}` })
 		},
 		refund() {
-			if (this.canceling) {
+			if (this.refundProcessing) {
 				uni.showToast({ title: '退订申请处理中', icon: 'none' })
 				return
 			}
 			this.showRefund = true
 		},
+		confirmReceive() {
+			if (!this.isReceiving || this.confirmingReceive) return
+			uni.showModal({
+				title: '确认收货',
+				content: '请确认您已收到商品并检查无误。确认后订单将变为「已完成」，该操作不可撤销。',
+				confirmText: '确认收货',
+				cancelText: '取消',
+				success: (res) => {
+					if (!res.confirm) return
+					this.submitReceive()
+				}
+			})
+		},
+		async submitReceive() {
+			if (this.confirmingReceive || !this.isReceiving) return
+			this.confirmingReceive = true
+			try {
+				await receiveGoldOrder(this.orderNo)
+				uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&received=1' })
+			} catch (e) {
+				uni.showToast({ title: (e && e.message) || '确认收货失败，请重试', icon: 'none' })
+			} finally {
+				this.confirmingReceive = false
+			}
+		},
 		onRefunded() {
 			this.showRefund = false
-			showSuccess('退订成功')
-			this.load()
+			uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&refunded=1' })
 		}
 	}
 }

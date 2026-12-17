@@ -9,6 +9,7 @@
 // +----------------------------------------------------------------------
 
 import request from "@/utils/request.js";
+import { request as apiRequest } from "@/api/request.js";
 import wechat from "@/libs/wechat.js";
 
 /**
@@ -264,20 +265,14 @@ export function getCategoryVersion(name) {
  * 配置信息
  * 
  */
-export function basicConfig(name) {
-	// CRMEB 收银台预览桩（临时）：原实现依赖 request.get，本项目 request 无该方法
-	return Promise.resolve({
-		code: 200,
-		data: {
-			pay_weixin_open: 1,
-			ali_pay_status: 1,
-			yue_pay_status: 1,
-			offline_pay_status: 0,
-			friend_pay_status: 0,
-			pay_price: '12468.48',
-			now_money: '5.00'
-		}
-	})
+export function basicConfig() {
+	// 全局配置：GET /api/config（支付开关等）。接口未部署时回退到默认开关，页面不至于空白。
+	return apiRequest({ url: '/config', method: 'GET' })
+		.then((data) => ({ code: 200, data: data || {} }))
+		.catch((error) => {
+			console.warn('[config] /config 拉取失败，使用默认支付开关：', error && error.message)
+			return { code: 200, data: { pay_weixin_open: 1, ali_pay_status: 1 }, fallback: true }
+		})
 }
 /**
  * 后台版本信息

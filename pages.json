@@ -255,6 +255,14 @@
 					}
 				},
 				{
+					"path": "order-success/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
 					"path": "address/list/index",
 					"style": {
 						"navigationStyle": "custom",
@@ -420,6 +428,14 @@
 						"navigationStyle": "custom",
 						"navigationBarTextStyle": "black",
 						"backgroundColor": "#FAF7F0"
+					}
+				},
+				{
+					"path": "wallet/recharge-guide/index",
+					"style": {
+						"navigationStyle": "custom",
+						"navigationBarTextStyle": "black",
+						"backgroundColor": "#FBFBFB"
 					}
 				},
 				{

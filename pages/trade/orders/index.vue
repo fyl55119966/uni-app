@@ -7,13 +7,11 @@
 
 		<view class="head-holder" :style="headHolderStyle" />
 
-		<view class="subhead">
+		<view class="subhead" :style="subheadStyle">
 			<text class="subhead__title">我的订购</text>
-			<view class="subhead__price">
-				<text class="subhead__num" :style="{ color: priceColor }">¥{{ price }}</text>
-				<text class="subhead__unit" :style="{ color: priceColor }">/g</text>
-			</view>
+			<gold-price :state="goldState" variant="subhead" />
 		</view>
+		<view class="subhead-holder" />
 
 		<view class="tabs-wrap">
 			<view class="tabs">
@@ -60,7 +58,7 @@
 		<view v-for="order in visible" :key="order.orderNo" class="ocard" @click="openDetail(order)">
 			<view class="ocard__top">
 				<text class="ocard__status">{{ statusTitle(order) }}</text>
-				<text v-if="isRefunded(order)" class="ocard__created">下单时间 {{ createdText(order) }}</text>
+				<text v-if="showCreated(order)" class="ocard__created">下单时间 {{ createdText(order) }}</text>
 				<text v-if="remainText(order)" class="ocard__remain">剩余时间 {{ remainText(order) }}</text>
 			</view>
 			<view class="ocard__no-row" hover-class="ocard__no-row--tap" hover-stay-time="120" @click.stop="copyNo(order.orderNo)">
@@ -87,9 +85,13 @@
 					<text class="ocard__label">订购金价</text>
 					<text class="ocard__value">¥{{ money(order.price) }}/g</text>
 				</view>
-				<view v-if="order.depositPaid && !isClosed(order)" class="ocard__row">
+				<view v-if="order.depositPaid && (!isClosed(order) || showPayTotal(order))" class="ocard__row">
 					<text class="ocard__label">已付定金</text>
 					<text class="ocard__value">¥{{ money(order.deposit) }}</text>
+				</view>
+				<view v-if="showPayTotal(order)" class="ocard__row">
+					<text class="ocard__label">实付总额</text>
+					<text class="ocard__value">¥{{ money(order.payPrice) }}</text>
 				</view>
 				<view v-if="isPendingDeposit(order)" class="ocard__row ocard__row--strong">
 					<text class="ocard__labelStrong">待付定金</text>
@@ -115,12 +117,16 @@
 			</view>
 
 			<view class="ocard__actions" :class="{ 'ocard__actions--single': actionCount(order) === 1 }">
-				<view v-if="canRefund(order)" class="ocard__btn ocard__btn--refund" @click.stop="refund(order)">
-					<text class="ocard__btn-label">退订</text>
-					<!-- 盈亏统一绿色，括号与「退订」同色 -->
-					<text v-if="profitText(order)" class="ocard__btn-paren">（<text class="ocard__btn-amount">{{ profitText(order) }}</text>）</text>
+				<view v-if="showRefundButton(order)" class="ocard__btn ocard__btn--refund" :class="{ 'is-disabled': refundLocked(order) }" @click.stop="refund(order)">
+					<text v-if="refundLocked(order)" class="ocard__btn-label">{{ refundLockText(order) }}</text>
+					<block v-else>
+						<text class="ocard__btn-label">退订</text>
+						<!-- 盈亏统一绿色，括号与「退订」同色 -->
+						<text v-if="profitText(order)" class="ocard__btn-paren">（<text class="ocard__btn-amount">{{ profitText(order) }}</text>）</text>
+					</block>
 				</view>
 				<view class="ocard__btn ocard__btn--detail" :class="{ 'ocard__btn--block': isRefunded(order) }" @click.stop="openDetail(order)">查看详情</view>
+				<view v-if="isReceiving(order)" class="ocard__btn ocard__btn--primary" :class="{ 'is-disabled': confirmingNo === order.orderNo }" @click.stop="confirmReceive(order)">{{ confirmingNo === order.orderNo ? '提交中…' : '确认收货' }}</view>
 				<view v-if="needAddress(order)" class="ocard__btn ocard__btn--primary" @click.stop="pickAddress(order)">选择收货地址</view>
 				<view v-if="payable(order)" class="ocard__btn ocard__btn--primary" @click.stop="pay(order)">
 					{{ order.depositPaid ? '支付尾款' : '支付定金' }}
@@ -140,8 +146,10 @@
 import gEmpty from '@/components/g-empty/index.vue'
 import { getOrders } from '@/api/order.js'
 import refundSheet from '@/components/refund-sheet/index.vue'
-import { listGoldOrders } from '@/api/gold-order.js'
-import { getCoin, getGoldPrice, getGoldTrend } from '@/api/coins.js'
+import { listGoldOrders, receiveGoldOrder } from '@/api/gold-order.js'
+import { getCoin } from '@/api/coins.js'
+import goldPriceView from '@/components/gold-price/index.vue'
+import { createGoldPriceState, createGoldPriceController } from '@/utils/gold-price.js'
 import { ensurePayPwdSet } from '@/utils/pay-guard.js'
 import { getStatusBarHeight } from '@/utils/nav-metrics.js'
 
@@ -161,17 +169,16 @@ import { showSuccess } from '@/utils/success-toast.js'
 
 export default {
 	components: {
-		AppToast, refundSheet,  gEmpty },
+		AppToast, refundSheet, gEmpty, goldPrice: goldPriceView },
 	data() {
 		return {
-			price: '861.42',
-			change: 0,
-			goldReady: false,
+			goldState: createGoldPriceState(),
 			active: 'all',
 			orders: [],
 			loading: false,
 			refundShow: false,
 			refundNo: '',
+			confirmingNo: '',
 			page: 1,
 			pageSize: 5,
 			remote: false,
@@ -186,6 +193,7 @@ export default {
 	},
 	created() {
 		this.statusBarHeight = getStatusBarHeight()
+		this.initGoldPrice()
 	},
 	computed: {
 		headStyle() {
@@ -195,11 +203,14 @@ export default {
 		headHolderStyle() {
 			return `height:calc(88rpx + ${this.statusBarHeight}px);`
 		},
-		// 颜色与金币页一致：涨红 #D74842、跌绿 #00A870、平盘深色 #34342A
-		priceColor() {
-			const change = this.goldReady ? Number(this.change) || 0 : 0
-			if (change === 0) return '#34342A'
-			return change < 0 ? '#00A870' : '#D74842'
+		subheadStyle() {
+			return `top:calc(88rpx + ${this.statusBarHeight}px);`
+		},
+		price() {
+			return this.goldState.priceText
+		},
+		goldReady() {
+			return this.goldState.ready
 		},
 		// tab 只负责把 key 传给后端；每个 tab 展示哪些状态完全以后端返回为准
 		tabs() {
@@ -237,21 +248,29 @@ export default {
 		if (query && query.paid === '1') {
 			showSuccess('支付成功')
 		}
+		if (query && query.refunded === '1') {
+			showSuccess('退订成功')
+		}
+		if (query && query.received === '1') {
+			showSuccess('确认收货成功')
+		}
+		if (query && query.address === '1') {
+			showSuccess('收货地址已提交')
+		}
 		this.load()
 	},
 	onShow() {
 		this.load()
 		this.startClock()
-		// 与金币页一致：2 秒轮询实时金价，退订盈亏跟着变
-		this.startGoldPolling()
+		this.initGoldPrice().start()
 	},
 	onHide() {
 		this.stopClock()
-		this.stopGoldPolling()
+		if (this._goldPrice) this._goldPrice.stop()
 	},
 	onUnload() {
 		this.stopClock()
-		this.stopGoldPolling()
+		if (this._goldPrice) this._goldPrice.destroy()
 	},
 	onReachBottom() {
 		if (!this.hasMore) return
@@ -259,6 +278,11 @@ export default {
 		this.load(false)
 	},
 	methods: {
+		initGoldPrice() {
+			if (this._goldPrice) return this._goldPrice
+			this._goldPrice = createGoldPriceController(this, { state: this.goldState })
+			return this._goldPrice
+		},
 		// 倒计时用统一的 clock 驱动，避免「重新渲染就跳一下」
 		startClock() {
 			this.stopClock()
@@ -273,65 +297,6 @@ export default {
 				this.clockTimer = null
 			}
 		},
-		// 实时金价：2 秒轮询（与金币页一致），休市取「今日」走势最后一个点
-		async pollGold() {
-			if (this._goldPolling) return
-			this._goldPolling = true
-			try {
-				const gold = await getGoldPrice()
-				this._goldFail = 0
-				this.applyGold(gold)
-			} catch (e) {
-				this._goldFail = (this._goldFail || 0) + 1
-				console.warn('[orders] 金价轮询失败', this._goldFail, e && (e.message || e.errMsg || e))
-				if (this._goldFail === 3) this.startGoldPolling(10000)
-			} finally {
-				this._goldPolling = false
-			}
-		},
-		applyGold(gold) {
-			if (!gold) return
-			if (gold.isTrading === false) {
-				// 休市：停轮询，金价取「今日」走势最后一个点；今日没有点则 0
-				this.stopGoldPolling()
-				this.loadClosedPrice()
-				return
-			}
-			const price = Number(gold.price) || 0
-			if (!this.goldReady || price !== Number(this.price)) this.price = price.toFixed(2)
-			this.change = Number(gold.change) || 0
-			this.goldReady = true
-		},
-		async loadClosedPrice() {
-			if (this._closedLoading) return
-			this._closedLoading = true
-			try {
-				const trend = await getGoldTrend('today')
-				const points = (trend && trend.points) || []
-				const last = points.length ? Number(points[points.length - 1].price) || 0 : 0
-				this.price = last.toFixed(2)
-				this.change = 0
-				this.goldReady = true
-			} catch (e) {
-				console.warn('[orders] 休市金价读取失败', e && (e.message || e.errMsg || e))
-				this.price = '0.00'
-				this.change = 0
-				this.goldReady = true
-			} finally {
-				this._closedLoading = false
-			}
-		},
-		startGoldPolling(interval = 2000) {
-			this.stopGoldPolling()
-			this.pollGold()
-			this._goldTimer = setInterval(() => this.pollGold(), interval)
-		},
-		stopGoldPolling() {
-			if (this._goldTimer) {
-				clearInterval(this._goldTimer)
-				this._goldTimer = null
-			}
-		},
 		async load(reset = true) {
 			if (this.loading) return
 			if (reset) {
@@ -341,8 +306,7 @@ export default {
 			this.loading = true
 			try {
 				const coin = await getCoin().catch(() => null)
-				// 2 秒轮询启动后以轮询价为准，避免每次 onShow 被快照覆盖
-				if (coin && coin.price && !this.goldReady) this.price = Number(coin.price).toFixed(2)
+				if (coin && coin.price) this._goldPrice.setFallbackPrice(coin.price)
 				const res = await listGoldOrders({ tab: this.active, page: this.page, limit: this.pageSize })
 				this.remote = true
 				this.total = res.count
@@ -354,7 +318,7 @@ export default {
 					// 远端不可用时回落本地 mock
 					const [orders, coin] = await Promise.all([getOrders(), getCoin()])
 					this.orders = orders
-					if (!this.goldReady) this.price = Number(coin.price).toFixed(2)
+					if (coin && coin.price) this._goldPrice.setFallbackPrice(coin.price)
 				}
 			}
 			this.loading = false
@@ -408,7 +372,7 @@ export default {
 			if (this.isRefunded(order)) return ''
 			const atDeposit = order.status === 'pending_deposit' && !order.depositPaid
 			if (!atDeposit && (!order.depositPaid || order.balancePaid)) return ''
-			if (order.status === 'closed' || order.status === 'paid' || order.status === 'breach') return ''
+			if (['closed', 'paid', 'breach', 'performing', 'receiving'].includes(order.status)) return ''
 			// 待付定金：创建后 30 分钟内需支付，否则自动取消（后端 crontab）
 			// 待付尾款：用 tail_deadline
 			const dl = atDeposit
@@ -430,7 +394,8 @@ export default {
 			const d = new Date(until * 1000)
 			const p = (n) => String(n).padStart(2, '0')
 			const t = p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
-			return '退订时间：' + t + '（' + ((this.clock || Date.now()) >= until * 1000 ? '已可退订' : '退订冷却中') + '）'
+			const suffix = this.refundLocked(order) ? this.refundLockText(order) : '已可退订'
+			return '退订时间：' + t + '（' + suffix + '）'
 		},
 		isPendingDeposit(order) {
 			return !!order && order.status === 'pending_deposit' && !order.depositPaid && !this.isClosed(order)
@@ -443,6 +408,16 @@ export default {
 			if (!order) return false
 			return order.status === 'refunded' || order.statusText === '已退订'
 		},
+		isPerforming(order) {
+			return !!order && (order.statusCode === 30 || order.statusCode === 60 || order.status === 'performing')
+		},
+		showPayTotal(order) {
+			if (!order) return false
+			return this.isPerforming(order) ||
+				order.statusCode === 40 ||
+				order.statusCode === 50 ||
+				['receiving', 'paid', 'done', 'completed'].includes(order.status)
+		},
 		createdText(order) {
 			if (!order) return ''
 			if (order.addTimeText) return order.addTimeText
@@ -452,17 +427,48 @@ export default {
 			const p = (n) => String(n).padStart(2, '0')
 			return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 		},
+		showCreated(order) {
+			if (!order) return false
+			// 待付定金/待付尾款显示倒计时；其余状态显示下单时间
+			return order.status !== 'pending_deposit' && order.status !== 'pending_balance'
+		},
 
-		canRefund(order) {
+		refundEligible(order) {
 			if (!order || this.isClosed(order)) return false
-			// 已付全款（30/40/50）不再显示退订；列表没有 can_cancel，用支付状态兜底
 			if (order.balancePaid || order.paid) return false
-			if (order.canceling) return false
 			return !!order.coolingUntil && (order.status === 'pending_balance' || order.depositPaid)
 		},
-		// 当前 item 实际显示的按钮数量（退订 + 查看详情 + 选择收货地址 + 支付）
+		refundLocked(order) {
+			if (!this.refundEligible(order)) return false
+			const until = Number(order.coolingUntil || 0) * 1000
+			return (this.clock || Date.now()) < until
+		},
+		refundLockText(order) {
+			const until = Number((order && order.coolingUntil) || 0) * 1000
+			const left = Math.max(0, Math.ceil((until - (this.clock || Date.now())) / 1000))
+			const d = Math.floor(left / 86400)
+			const h = Math.floor((left % 86400) / 3600)
+			const m = Math.floor((left % 3600) / 60)
+			const s = left % 60
+			if (d) return d + '天' + h + '时后可退订'
+			if (h) return h + '时' + m + '分后可退订'
+			if (m) return m + '分' + s + '秒后可退订'
+			return s + '秒后可退订'
+		},
+		showRefundButton(order) {
+			if (!this.refundEligible(order)) return false
+			// 冷却期内置灰倒计时；到点后恢复可点，不能因为列表里的 canceling 字段一直隐藏按钮
+			return true
+		},
+		canRefund(order) {
+			return this.showRefundButton(order) && !this.refundLocked(order)
+		},
+		// 当前 item 实际显示的按钮数量（退订 + 查看详情 + 确认收货 + 选择收货地址 + 支付）
 		actionCount(order) {
-			return 1 + (this.canRefund(order) ? 1 : 0) + (this.needAddress(order) ? 1 : 0) + (this.payable(order) ? 1 : 0)
+			return 1 + (this.showRefundButton(order) ? 1 : 0) + (this.isReceiving(order) ? 1 : 0) + (this.needAddress(order) ? 1 : 0) + (this.payable(order) ? 1 : 0)
+		},
+		isReceiving(order) {
+			return !!order && (order.statusCode === 40 || order.status === 'receiving')
 		},
 		// 3.7：全款待发货（30）且还没有收件信息时需要补充收货地址
 		needAddress(order) {
@@ -498,20 +504,45 @@ export default {
 				const scene = isTail ? 'gold-balance' : 'gold-deposit'
 				const amount = isTail ? (order.balance || order.tail) : order.deposit
 				return uni.navigateTo({
-					url: `/pages/trade/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(order.orderNo)}&amount=${Number(amount || 0).toFixed(2)}`
+					url: `/pages/trade/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(order.orderNo)}&amount=${Number(amount || 0).toFixed(2)}&from=orders`
 				})
 			}
 			const stage = order.balancePaid || order.depositPaid ? 'balance' : 'deposit'
 			uni.navigateTo({ url: '/pages/trade/cashier/index?orderNo=' + order.orderNo + '&stage=' + stage })
 		},
 		refund(order) {
+			if (!order || this.refundLocked(order)) return
 			this.refundNo = order.orderNo
 			this.refundShow = true
 		},
+		confirmReceive(order) {
+			if (!order || !this.isReceiving(order) || this.confirmingNo) return
+			uni.showModal({
+				title: '确认收货',
+				content: '请确认您已收到商品并检查无误。确认后订单将变为「已完成」，该操作不可撤销。',
+				confirmText: '确认收货',
+				cancelText: '取消',
+				success: (res) => {
+					if (!res.confirm) return
+					this.submitReceive(order)
+				}
+			})
+		},
+		async submitReceive(order) {
+			if (!order || this.confirmingNo) return
+			this.confirmingNo = order.orderNo
+			try {
+				await receiveGoldOrder(order.orderNo)
+				uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&received=1' })
+			} catch (e) {
+				uni.showToast({ title: (e && e.message) || '确认收货失败，请重试', icon: 'none' })
+			} finally {
+				this.confirmingNo = ''
+			}
+		},
 		onRefunded() {
 			this.refundShow = false
-			showSuccess('退订成功')
-			this.load()
+			uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&refunded=1' })
 		},
 		openDetail(order) {
 			uni.navigateTo({ url: `/pages/trade/order_detail/index?orderNo=${order.orderNo}&from=orders` })
@@ -583,6 +614,10 @@ export default {
 }
 
 .subhead {
+	position: fixed;
+	left: 0;
+	right: 0;
+	z-index: 29;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -613,10 +648,14 @@ export default {
 	}
 }
 
+.subhead-holder {
+	height: 92rpx;
+}
+
 .tabs-wrap {
 	position: relative;
 	height: 130rpx;
-	margin: 20rpx 26rpx 0;
+	margin: 20rpx 30rpx 0;
 	background: #FFFFFF;
 	border-radius: 65rpx;
 }
@@ -872,11 +911,11 @@ export default {
 }
 
 .ocard {
-	margin: 0 24rpx 24rpx;
-	padding: 28rpx 28rpx 24rpx;
+	margin: 0 30rpx 24rpx;
+	padding: 28rpx 22rpx 24rpx;
 	background: #FFFFFF;
 	border: 1rpx solid #F0ECE1;
-	border-radius: 16rpx;
+	border-radius: 20rpx;
 	box-shadow: 0 10rpx 26rpx rgba(150, 128, 88, 0.07);
 }
 
@@ -928,12 +967,12 @@ export default {
 	width: 48rpx;
 	height: 48rpx;
 	margin-left: 0;
-	margin-right: -6rpx;
+	margin-right: -10rpx;
 }
 
 .ocard__copy {
-	width: 32rpx;
-	height: 32rpx;
+	width: 28rpx;
+	height: 28rpx;
 	flex-shrink: 0;
 }
 
@@ -943,8 +982,8 @@ export default {
 }
 
 .ocard__img {
-	width: 160rpx;
-	height: 160rpx;
+	width: 150rpx;
+	height: 150rpx;
 	flex-shrink: 0;
 	border-radius: 12rpx;
 	background: $gold-cream-50;
@@ -1052,19 +1091,19 @@ export default {
 .ocard__actions--single .ocard__btn {
 	flex: 1;
 	justify-content: center;
-	height: 88rpx;
+	height: 80rpx;
 	margin-left: 0;
-	font-size: 30rpx;
-	border-radius: 12rpx;
+	font-size: 28rpx;
+	border-radius: 14rpx;
 }
 
 .ocard__btn.ocard__btn--block {
 	flex: 1;
 	justify-content: center;
-	height: 88rpx;
+	height: 80rpx;
 	margin-left: 0;
-	font-size: 30rpx;
-	border-radius: 12rpx;
+	font-size: 28rpx;
+	border-radius: 14rpx;
 	background: #FFFDF6;
 	border-color: #E9D9B2;
 }
@@ -1095,6 +1134,13 @@ export default {
 	border: 1rpx solid #EFE8D7;
 }
 
+.ocard__btn--refund.is-disabled {
+	color: #C4BFB5;
+	background: #F7F5F0;
+	border-color: #E9E4D9;
+	pointer-events: none;
+}
+
 .ocard__btn-label {
 	font-weight: 600;
 }
@@ -1113,5 +1159,9 @@ export default {
 	font-weight: 700;
 	border: 1rpx solid #D9A23F;
 	background: #DFAB46;
+}
+
+.ocard__btn--primary.is-disabled {
+	opacity: 0.6;
 }
 </style>

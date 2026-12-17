@@ -29,12 +29,10 @@ const RECYCLES = [
 ]
 
 const MENUS = [
-	{ key: 'sell', label: '立即出售', icon: '/static/icons/menu-sell.png' },
-	{ key: 'subsidy', label: '平台补贴', icon: '/static/icons/menu-subsidy.png' },
-	{ key: 'coupon', label: '优惠券', icon: '/static/icons/menu-coupon.png' },
-	{ key: 'bank', label: '银行卡', icon: '/static/icons/menu-bank.png' },
-	{ key: 'invoice', label: '发票管理', icon: '/static/icons/menu-invoice.png' },
-	{ key: 'guide', label: '新手教程', icon: '/static/icons/menu-guide.png' }
+	{ key: 'sell', label: '立即出售', icon: '/static/icons/menu-sell-v2.png' },
+	{ key: 'bank', label: '银行卡', icon: '/static/icons/menu-bank-v2.png' },
+	{ key: 'invoice', label: '发票管理', icon: '/static/icons/menu-invoice-v2.png' },
+	{ key: 'guide', label: '新手教程', icon: '/static/icons/menu-guide-v2.png' }
 ]
 
 // 后端头像/图片仍是 http，小程序 image 不再支持
@@ -92,4 +90,17 @@ export async function getMine() {
 		// 未登录/接口异常时回退本地聚合，保证「我的」页不空白
 		return local()
 	}
+}
+
+
+// 我的订购：4 个状态数量角标（GET /api/gold/order/status/count）
+export async function getOrderStatusCount() {
+	const data = await request({ url: '/gold/order/status/count' })
+	return data || {}
+}
+
+// 我的回收：4 个状态数量角标（GET /api/gold/recycle/status/count）
+export async function getRecycleStatusCount() {
+	const data = await request({ url: '/gold/recycle/status/count' })
+	return data || {}
 }

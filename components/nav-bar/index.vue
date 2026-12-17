@@ -4,7 +4,7 @@
 		<view class="nav" :class="{ 'nav--fixed': fixed, 'nav--hairline': hairline }"
 			:style="{ background: bg, paddingTop: statusBarHeight + 'px', borderBottomColor: hairlineColor }">
 			<view v-if="back" class="nav__back" @click="goBack">
-				<image class="nav__back-icon" :src="backIcon" mode="aspectFit" />
+				<image class="nav__back-icon" :src="backIcon" :style="{ width: backIconSize + 'rpx', height: backIconSize + 'rpx' }" mode="aspectFit" />
 			</view>
 			<text class="nav__title" :style="{ fontSize: titleSize + 'rpx', color: color || '' }">{{ title }}</text>
 			<view class="nav__right">
@@ -22,7 +22,8 @@ export default {
 		back: { type: Boolean, default: true },
 		backTo: { type: String, default: '' },
 		bg: { type: String, default: 'transparent' },
-		backIcon: { type: String, default: '/static/icons/ic-back.png' },
+		backIcon: { type: String, default: '/static/icons/ic-back-dark.png' },
+		backIconSize: { type: Number, default: 40 },
 		titleSize: { type: Number, default: 34 },
 		color: { type: String, default: '' },
 		fixed: { type: Boolean, default: true },

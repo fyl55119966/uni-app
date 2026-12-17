@@ -36,15 +36,15 @@
 					<text class="rrow__value">-¥{{ money(preview.laborDeposit) }}</text>
 				</view>
 
-				<view v-if="preview.riskLocked" class="rnote rnote--warn">该订单命中风控，退订仅退还定金的 10%</view>
+				<view v-if="preview.riskLocked" class="rnote rnote--warn">退订时金价浮亏达到已付定金的 90%，仅退还定金的 10%</view>
 				<view v-if="preview.unpaid" class="rnote">未付定金，可直接取消订单</view>
 				<view v-if="!preview.canCancel && !preview.unpaid" class="rnote rnote--warn">当前订单暂不支持退订</view>
 				<view v-if="marketClosed && !preview.unpaid" class="rnote rnote--warn">
 					休市期间暂停受理退订（开市时间：周一至周五 09:30~23:30）
 				</view>
 				<view v-if="preview.isCooling || coolingLeft > 0" class="rnote rnote--warn">
-					<text v-if="coolingLeft > 0">支付定金后 10 分钟内不可退订，还需等待 {{ coolingLeftText }}</text>
-					<text v-else>支付定金后 10 分钟内不可退订</text>
+					<text v-if="coolingLeft > 0">支付定金后 7 天内不可退订，还需等待 {{ coolingLeftText }}</text>
+					<text v-else>支付定金后 7 天内不可退订</text>
 				</view>
 
 				<view v-if="!preview.unpaid" class="rrule" @click="agree = !agree">
@@ -95,6 +95,11 @@ export default {
 		coolingLeftText() {
 			const s = Math.max(0, this.coolingLeft)
 			const p = (n) => String(n).padStart(2, '0')
+			const d = Math.floor(s / 86400)
+			const h = Math.floor((s % 86400) / 3600)
+			const m = Math.floor((s % 3600) / 60)
+			if (d > 0) return d + '天' + h + '小时' + m + '分'
+			if (h > 0) return h + '小时' + m + '分' + p(s % 60) + '秒'
 			return p(Math.floor(s / 60)) + ':' + p(s % 60)
 		},
 		submitDisabled() {

@@ -43,7 +43,6 @@ import { getAddresses, setDefaultAddress, removeAddress } from '@/api/address.js
 import { submitGoldAddress } from '@/api/gold-order.js'
 
 import AppToast from '@/components/app-toast/index.vue'
-import { showSuccess } from '@/utils/success-toast.js'
 
 export default {
 	components: {
@@ -111,10 +110,7 @@ export default {
 			}
 			uni.hideLoading()
 			this.submitting = false
-			showSuccess('收货地址已提交')
-			setTimeout(() => {
-				uni.redirectTo({ url: `/pages/trade/order_detail/index?orderNo=${this.orderNo}` })
-			}, 600)
+			uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&address=1' })
 		},
 		edit(item) {
 			uni.navigateTo({ url: '/pages/trade/address/edit/index?id=' + item.id })

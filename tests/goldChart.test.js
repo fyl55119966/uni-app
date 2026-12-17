@@ -1,6 +1,7 @@
-// 横轴不变量（对齐原站）：今日 = 整点排到末端前 + 末尾数据点，位置按真实时间比例（不是等分文本）。
-// 整点步长 = 窗口时长 ÷ 4 取最接近的 1/2/3/4/6/12 小时，离末端不足 80 分钟的整点不画：
-//   13:15 → 00:00 / 03:00 / 06:00 / 09:00 / 13:15；15:32 → 00 / 04 / 08 / 12 / 15:32；
+// 横轴不变量（对齐原站）：今日 = 刻度排到末端前 + 末尾数据点，位置按真实时间比例（不是等分文本）。
+// 步长 = 窗口时长 ÷ 4 取最接近的分钟/小时档位；末尾 10 分钟内的刻度挪到末端前 10 分钟：
+//   00:29 → 00:00 / 00:05 / 00:10 / 00:15 / 00:19 / 00:29；00:40 → 00:00 / 00:10 / 00:20 / 00:30 / 00:40；
+//   13:30 → 00:00 / 03:00 / 06:00 / 09:00 / 12:00 / 13:30；15:27 → 00:00 / 04:00 / 08:00 / 12:00 / 15:27；
 //   20:14 → 00:00 / 06:00 / 12:00 / 18:00 / 20:14。
 // 改 gold-chart.js 先过这组测试。
 import test from 'node:test'
@@ -30,9 +31,8 @@ function assertAxis(labels, ratios, startTs, endTs) {
 		assert.ok(ratios[index] > ratios[index - 1], `${ratios.join(' / ')} 不是严格递增`)
 		if (index < labels.length - 1) assert.match(labels[index], /:\d{2}$/)
 	}
-	// 中间档都是整点（:00），且位置严格等于真实分钟比例
+	// 中间档的位置严格等于真实分钟比例（短窗口允许 5/10 分钟刻度）
 	for (let index = 1; index < labels.length - 1; index += 1) {
-		assert.ok(labels[index].endsWith(':00'), `${labels[index]} 不是整点`)
 		const ratio = Number(ratios[index])
 		assert.ok(Math.abs(ratio - minutes(labels[index]) / spanMin) < 1e-9, `${labels[index]} 位置 ${ratio} 不等于时间比例`)
 	}
@@ -52,7 +52,7 @@ test('空数据的今日横轴：整点 + 末尾，位置按时间比例', () =>
 	assert.equal(emptyChart('today', false).xLabels.length, 0)
 })
 
-test('今日有数据：末端＝当前时刻，刻度严格递增且中间档全是整点', () => {
+test('今日有数据：末端＝当前时刻，刻度严格递增且位置按真实时间比例', () => {
 	const text = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 	const before = new Date()
 	const chart = buildChartData({
@@ -64,7 +64,7 @@ test('今日有数据：末端＝当前时刻，刻度严格递增且中间档�
 	assertIncreasing(chart.xLabels, '今日刻度')
 	assert.equal(chart.labelRatios[chart.labelRatios.length - 1], 1)
 	for (let index = 1; index < chart.xLabels.length - 1; index++) {
-		assert.ok(chart.xLabels[index].endsWith(':00'), `${chart.xLabels[index]} 不是整点`)
+		assert.match(chart.xLabels[index], /^\d{2}:\d{2}$/)
 	}
 })
 
@@ -85,7 +85,7 @@ test('休市回退锚到 source_date，刻度按该日小时数取整点', () =>
 	}, 'today')
 	assert.equal(chart.xLabels[0], '00:00')
 	assert.equal(chart.xLabels[chart.xLabels.length - 1], '02:30')
-	assert.deepEqual(chart.xLabels, ['00:00', '01:00', '02:30'])
+	assert.deepEqual(chart.xLabels, ['00:00', '00:30', '01:00', '01:30', '02:00', '02:30'])
 	assert.ok(chart.ratios[chart.ratios.length - 1] > 0.999)
 })
 
@@ -102,10 +102,10 @@ test('点数多少都不影响今日刻度（1 / 2 / 48）', () => {
 
 test('todayAxis：整点排到末端前 + 末尾数据点，与原站一致', () => {
 	const start = ts('2026-11-19T00:00:00')
-	// 13:15：12:00 离末端 75 分钟放不下 → 不画 12:00
+	// 13:15：末尾 10 分钟保护只影响最后 10 分钟，12:00 保留
 	const noon = todayAxis(start, start + 795 * 60)
-	assert.deepEqual(noon.xLabels, ['00:00', '03:00', '06:00', '09:00', '13:15'])
-	assert.deepEqual(noon.labelRatios, [0, 180 / 795, 360 / 795, 540 / 795, 1])
+	assert.deepEqual(noon.xLabels, ['00:00', '03:00', '06:00', '09:00', '12:00', '13:15'])
+	assert.deepEqual(noon.labelRatios, [0, 180 / 795, 360 / 795, 540 / 795, 720 / 795, 1])
 
 	// 13:30：12:00 离末端 90 分钟放得下 → 画出来（6 个刻度）
 	const half = todayAxis(start, start + 810 * 60)
@@ -126,8 +126,22 @@ test('todayAxis：整点排到末端前 + 末尾数据点，与原站一致', ()
 	assert.deepEqual(morning.xLabels, ['00:00', '03:00', '06:00', '09:00', '11:17'])
 
 	const short = todayAxis(start, start + 55 * 60)
-	assert.deepEqual(short.xLabels, ['00:00', '00:55'])
-	assert.deepEqual(short.labelRatios, [0, 1])
+	assert.deepEqual(short.xLabels, ['00:00', '00:15', '00:30', '00:45', '00:55'])
+	assert.deepEqual(short.labelRatios, [0, 15 / 55, 30 / 55, 45 / 55, 1])
+
+	const short29 = todayAxis(start, start + 29 * 60)
+	assert.deepEqual(short29.xLabels, ['00:00', '00:05', '00:10', '00:15', '00:19', '00:29'])
+	assert.deepEqual(short29.labelRatios, [0, 5 / 29, 10 / 29, 15 / 29, 19 / 29, 1])
+
+	const short40 = todayAxis(start, start + 40 * 60)
+	assert.deepEqual(short40.xLabels, ['00:00', '00:10', '00:20', '00:30', '00:40'])
+	assert.deepEqual(short40.labelRatios, [0, 10 / 40, 20 / 40, 30 / 40, 1])
+
+	const ten14 = todayAxis(start, start + 614 * 60)
+	assert.deepEqual(ten14.xLabels, ['00:00', '03:00', '06:00', '09:00', '10:14'])
+
+	const twenty30 = todayAxis(start, start + 1230 * 60)
+	assert.deepEqual(twenty30.xLabels, ['00:00', '06:00', '12:00', '18:00', '20:30'])
 
 	assertAxis(noon.xLabels, noon.labelRatios, start, start + 795 * 60)
 	assertAxis(half.xLabels, half.labelRatios, start, start + 810 * 60)

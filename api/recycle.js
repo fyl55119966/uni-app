@@ -326,7 +326,7 @@ export async function getRecycleConfig() {
 			depositRatio: toNum(d.deposit_ratio) || 10,
 			serviceFeeRate: toNum(d.service_fee_rate) === 0 ? 0 : toNum(d.service_fee_rate) || 0.1,
 			deliverDays: toNum(d.deliver_days) || 7,
-			coolingMinutes: toNum(d.cooling_minutes) || 10,
+			coolingMinutes: toNum(d.cooling_minutes) || 10080,
 			orderMaxWeight: toNum(d.order_max_weight),
 			dailyLimitWeight: toNum(d.daily_limit_weight),
 			receiverName: d.receiver_name || '',

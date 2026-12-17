@@ -84,6 +84,7 @@ export function normalizeOrder(raw) {
 		receiverName: data.real_name || data.receiver_name || '',
 		receiverPhone: data.user_phone || data.receiver_phone || '',
 		receiverAddress: data.user_address || data.receiver_address || '',
+		addressSelected: toNum(data.address_selected) === 1,
 		addTime: toNum(data.add_time),
 		addTimeText: data.add_time_text || ''
 	}
@@ -109,8 +110,15 @@ export function payGoldOrder({ order_id, password }) {
 
 // 3.4 退订试算
 export function previewGoldCancel(orderId) {
-	return request
-		.get('/gold/order/cancel/preview', { order_id: orderId })
+	const fetchPreview = (url) => request.get(url, { order_id: orderId })
+	return fetchPreview('/gold/order/cancel_preview')
+		.catch((err) => {
+			// 新接口未部署时兼容旧路径，避免退订试算直接打不开
+			if (err && /接口不存在|返回非 JSON|404/.test(err.message || '')) {
+				return fetchPreview('/gold/order/cancel/preview')
+			}
+			throw err
+		})
 		.then((data) => {
 			const d = data || {}
 			return {
@@ -166,6 +174,15 @@ export function submitGoldAddress({ orderId, realName, phone, address }) {
 export function getGoldOrderDetail(orderId) {
 	return request
 		.get('/gold/order/detail', { order_id: orderId })
+		.then(normalizeOrder)
+}
+
+// 2.10 确认收货（仅 gold_status=40 时可用）
+export function receiveGoldOrder(orderId) {
+	return request
+		.post('/gold/order/receive', { order_id: orderId }, {
+			header: { 'Content-Type': 'application/x-www-form-urlencoded' }
+		})
 		.then(normalizeOrder)
 }
 

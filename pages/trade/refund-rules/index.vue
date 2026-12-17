@@ -5,7 +5,7 @@
 
 		<view class="doc">
 			<text class="doc__h">一、退订时间要求</text>
-			<text class="doc__p">支付定金后 10 分钟内为冷却期，冷却期内不可申请退订，需等待冷却期结束。</text>
+			<text class="doc__p">支付定金后 7 天内为冷却期，冷却期内不可申请退订，需等待冷却期结束。</text>
 			<text class="doc__p">尾款支付完成后（已支付全款），订单不再支持退订。</text>
 			<text class="doc__p">休市期间（周六、周日）暂停受理退订，开市后恢复申请。</text>
 
@@ -22,8 +22,8 @@
 			<text class="doc__p">实际退款 = 已付定金 + 整单盈亏 - 不退工费定金</text>
 			<text class="doc__p">页面上「预估退款」即按上述公式实时计算，最终以提交时的实时金价为准。</text>
 
-			<text class="doc__h">五、风控锁定</text>
-			<text class="doc__p">若订单命中平台风控（异常交易、批量注册、冒用他人账号等），退订仅退还定金的 10%，其余款项不予退还。</text>
+			<text class="doc__h">五、风险兜底规则</text>
+			<text class="doc__p">若退订时金价浮亏达到已付定金的 90%，按风险兜底处理，仅退还定金的 10%，其余款项不予退还；该规则不再触发订单锁定，历史风控锁定订单仍可正常申请退订。</text>
 
 			<text class="doc__h">六、退款到账</text>
 			<text class="doc__p">退订成功后订单状态变为「已退订」，退款实时退回账户余额，可随时提现。</text>

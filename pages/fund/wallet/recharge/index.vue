@@ -22,14 +22,13 @@
 
 		<view class="card">
 			<text class="card__label">请选择支付方式</text>
-			<view v-for="item in methods" :key="item.key" class="method"
-				:class="{ 'is-disabled': isDisabled(item.key) }" @click="chooseMethod(item.key)">
+			<view v-for="item in methods" :key="item.key" class="method" @click="chooseMethod(item.key)">
 				<image class="method__icon" :class="{ 'is-wide': item.wide }" :src="item.icon" mode="aspectFit" />
 				<text class="method__name">{{ item.name }}</text>
 				<text v-if="item.tag" class="method__tag">{{ item.tag }}</text>
 				<view class="method__radio" :class="{ 'is-on': method === item.key }" />
 			</view>
-			<text class="card__note">{{ bigOnly ? '超过 50,000 元请使用大额转账' : '单笔 50,000 元以内请使用支付宝支付' }}</text>
+			<text class="card__note">单笔 50,000 元以内请使用支付宝支付</text>
 		</view>
 
 		<view class="tips">
@@ -71,6 +70,7 @@
 <script>
 import navBar from '@/components/nav-bar/index.vue'
 import { recharge } from '@/api/wallet.js'
+import { basicConfig } from '@/api/public.js'
 
 export default {
 	components: { navBar },
@@ -78,9 +78,10 @@ export default {
 		return {
 			amount: '',
 			method: 'alipay',
-			methods: [
-				{ key: 'alipay', name: '支付宝支付', icon: '/pages/fund/static/alipay.png' },
-				{ key: 'transfer', name: '大额转账', tag: '大额', icon: '/pages/fund/static/unionpay.png', wide: true }
+			methods: [],
+			allMethods: [
+				{ key: 'wechat', name: '微信支付', icon: '/pages/fund/static/wechat.png', configKey: 'pay_weixin_open' },
+				{ key: 'alipay', name: '支付宝支付', icon: '/pages/fund/static/alipay.png', configKey: 'ali_pay_status' }
 			],
 			showGuide: false,
 			agreed: false
@@ -89,22 +90,26 @@ export default {
 	computed: {
 		canSubmit() {
 			return Number(this.amount) > 0
-		},
-		bigOnly() {
-			return Number(this.amount) > 50000
 		}
 	},
-	watch: {
-		bigOnly(val) {
-			this.method = val ? 'transfer' : 'alipay'
-		}
+	onLoad() {
+		this.loadMethods()
 	},
 	methods: {
-		isDisabled(key) {
-			return this.bigOnly ? key === 'alipay' : key === 'transfer'
+		async loadMethods() {
+			const res = await basicConfig()
+			const cfg = (res && res.data) || {}
+			const isOn = (value) => value === undefined || value === null || value === ''
+				? true
+				: (Number(value) === 1 || value === true || value === '1')
+			let list = this.allMethods.filter((item) => isOn(cfg[item.configKey]))
+			// 只有接口失败时才兜底显示；接口正常但开关全关时，就按配置不显示
+			if (!list.length && res && res.fallback) list = this.allMethods.slice()
+			this.methods = list
+			if (!list.length) this.method = ''
+			else if (!list.some((item) => item.key === this.method)) this.method = list[0].key
 		},
 		chooseMethod(key) {
-			if (this.isDisabled(key)) return
 			this.method = key
 		},
 		records() {
@@ -121,37 +126,18 @@ export default {
 		},
 		submit() {
 			if (!this.canSubmit) return uni.showToast({ title: '请输入充值金额', icon: 'none' })
-			if (this.method === 'alipay' && Number(this.amount) > 50000) {
-				this.method = 'transfer'
-				return uni.showToast({ title: '超过 5 万元请使用大额转账', icon: 'none' })
-			}
+			if (!this.method) return uni.showToast({ title: '暂无可用的支付方式', icon: 'none' })
 			this.agreed = false
 			this.showGuide = true
 		},
 		confirmPay() {
 			if (!this.agreed) return
-			let tx
-			try {
-				tx = recharge(this.amount, this.method)
-			} catch (e) {
-				this.showGuide = false
-				return uni.showToast({ title: e.message || '充值失败', icon: 'none' })
-			}
 			this.showGuide = false
-			if (tx.status === 'success') {
-				uni.showToast({ title: '充值成功 +' + Number(this.amount).toFixed(2), icon: 'none' })
-				// 回到钱包页即可看到余额变化（记录页仍可从钱包进入）
-				setTimeout(() => {
-					const pages = getCurrentPages()
-					if (pages.length > 1) uni.navigateBack()
-					else uni.reLaunch({ url: '/pages/fund/wallet/index' })
-				}, 700)
-			} else {
-				uni.showToast({ title: '已提交，等待财务确认', icon: 'none' })
-				setTimeout(() => {
-					uni.redirectTo({ url: '/pages/fund/wallet/records/index' })
-				}, 700)
+			if (this.method === 'wechat') {
+				// TODO 微信支付：待后端提供下单/支付参数接口后接入
+				return uni.showToast({ title: '微信支付接口待接入', icon: 'none' })
 			}
+			uni.navigateTo({ url: '/pages/fund/wallet/recharge-guide/index' })
 		}
 	}
 }

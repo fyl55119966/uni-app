@@ -1,7 +1,7 @@
 <template>
 	<view class="page">
 		<view class="top" :style="topStyle">
-			<view class="top__chip">¥{{ gold }}<text class="top__chip-unit">/g</text></view>
+			<gold-price :state="goldState" variant="top-shop" />
 			<text class="top__title">小店</text>
 		</view>
 
@@ -64,14 +64,18 @@
 import pageFooter from '@/components/page-footer/index.vue'
 import gPrice from '@/components/g-price/index.vue'
 import gEmpty from '@/components/g-empty/index.vue'
+import goldPriceView from '@/components/gold-price/index.vue'
 import { getShopMock, getShopCategories, getShopProducts } from '@/api/shop.js'
 import { getStatusBarHeight, navBarStyle } from '@/utils/nav-metrics.js'
+import { createGoldPriceState, createGoldPriceController } from '@/utils/gold-price.js'
+import { isMarketCheckSkipped } from '@/utils/market.js'
 
 export default {
-	components: { pageFooter, gPrice, gEmpty },
+	components: { pageFooter, gPrice, gEmpty, goldPrice: goldPriceView },
 	data() {
 		return {
 			gold: '869.93',
+			goldState: createGoldPriceState({ skipMarket: isMarketCheckSkipped() }),
 			hintChars: '左右滑动查看更多'.split(''),
 			active: 0,
 			cats: [],
@@ -107,8 +111,23 @@ export default {
 	},
 	onShow() {
 		this.load()
+		this.initGoldPrice().start()
+	},
+	onHide() {
+		if (this._goldPrice) this._goldPrice.stop()
+	},
+	onUnload() {
+		if (this._goldPrice) this._goldPrice.destroy()
 	},
 	methods: {
+		initGoldPrice() {
+			if (this._goldPrice) return this._goldPrice
+			this._goldPrice = createGoldPriceController(this, {
+				state: this.goldState,
+				skipMarket: isMarketCheckSkipped()
+			})
+			return this._goldPrice
+		},
 		async load() {
 			// 分类与商品走后端，接口异常时回退完整 mock，避免小店空白
 			try {
@@ -197,25 +216,6 @@ export default {
 	// 高度/状态栏内边距由 topStyle 按真机状态栏像素注入，小程序里 --status-bar-height 不可用
 	box-sizing: content-box;
 	background: #fff;
-
-	&__chip {
-		position: absolute;
-		left: 32rpx;
-		bottom: 6rpx;
-		height: 62rpx;
-		padding: 0 24rpx;
-		background: #F7F7F7;
-		border-radius: 6rpx;
-		font-size: 32rpx;
-		font-weight: 700;
-		line-height: 62rpx;
-		color: #D74842;
-		box-sizing: border-box;
-
-		&-unit {
-			font-size: 22rpx;
-		}
-	}
 
 	&__title {
 		margin-top: 14rpx;

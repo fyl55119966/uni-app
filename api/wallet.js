@@ -55,26 +55,30 @@ function pickMoney(src, keys) {
 	return null
 }
 
-// 真实余额：优先 /user（now_money），再退 /user/balance、/extract/bank；都失败返回 null
+// 真实余额：只从 /user 的 now_money 取，不从用户信息里推导总金额/已提现
 export async function getRemoteWallet() {
-	const tries = ['/user', '/user/balance', '/extract/bank']
-	for (const url of tries) {
-		try {
-			const res = await request({ url })
-			const src = (res && (res.user || res.info)) || res || {}
-			const balance = pickMoney(src, ['now_money', 'balance', 'money', 'nowMoney'])
-			if (balance === null) continue
-			return {
-				balance,
-				total: pickMoney(src, ['total_income', 'total_money', 'total_recharge', 'recharge_total']),
-				withdrawn: pickMoney(src, ['total_extract', 'extract_total', 'withdrawal_total', 'total_withdraw']),
-				transactions: Array.isArray(src.bill) ? src.bill : (Array.isArray(src.list) ? src.list : null)
-			}
-		} catch (e) {
-			// 换下一个接口继续尝试
+	try {
+		const res = await request({ url: '/user' })
+		const src = (res && (res.user || res.info)) || res || {}
+		const balance = pickMoney(src, ['now_money'])
+		if (balance === null) return null
+		return {
+			balance,
+			total: null,
+			withdrawn: null,
+			transactions: null
 		}
+	} catch (e) {
+		return null
 	}
-	return null
+}
+
+export function getBillList(params = {}) {
+	return request({
+		url: '/user/bill/list',
+		method: 'GET',
+		data: params
+	})
 }
 
 export function getWallet() {
@@ -95,10 +99,14 @@ export function recharge(amount, method = 'alipay') {
 	const value = Number(amount)
 	if (!(value > 0)) throw new Error('请输入充值金额')
 	const list = getTransactions()
+	const TITLES = {
+		wechat: '微信充值',
+		alipay: '支付宝充值'
+	}
 	const tx = {
 		id: 'tx-' + Date.now(),
 		type: 'recharge',
-		title: method === 'transfer' ? '大额转账充值' : '支付宝充值',
+		title: TITLES[method] || '充值',
 		amount: value,
 		direction: 'in',
 		status: method === 'transfer' && !MOCK_RECHARGE ? 'pending' : 'success',
