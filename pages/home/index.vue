@@ -91,7 +91,7 @@ import { getRealname } from '@/api/realname.js'
 import { getToken, getUser } from '@/utils/token.js'
 
 const EMPTY = {
-	brand: { name: '上金所有金店', en: 'Shangjin Gold Stores', logo: '/static/images/gold/logo.png' },
+	brand: { name: '招金所有金店', en: 'Zhaojin Gold Stores', logo: '/static/images/gold/logo.png' },
 	banner: '/static/images/gold/home-banner.jpg',
 	ticker: [],
 	promos: [],

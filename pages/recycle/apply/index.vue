@@ -106,7 +106,7 @@
 						<text class="picker__name">{{ item.name }}</text>
 						<text class="picker__gram">克重：<text class="picker__gram-num">{{ item.weight }}g</text></text>
 					</view>
-					<text class="picker__dep">10%定金：<text class="picker__dep-num">¥{{ money(unitPrice > 0 ? unitPrice * item.weight * depositRatio : item.depositAmount) }}</text></text>
+					<text class="picker__dep">10%定金：<text class="picker__dep-num">¥{{ money(pickerDeposit(item)) }}</text></text>
 				</view>
 				<view class="picker__row is-custom" @click="pickSkuId = 'custom'">
 					<view class="picker__radio" :class="{ 'is-on': pickSkuId === 'custom' }" />
@@ -170,7 +170,7 @@ export default {
 				depositRatio: 10,
 				serviceFeeRate: 0.1,
 				deliverDays: 7,
-				coolingMinutes: 10080,
+				coolingMinutes: 10,
 				orderMaxWeight: 0,
 				dailyLimitWeight: 0,
 				receiverName: '',
@@ -430,6 +430,10 @@ export default {
 		money(value) {
 			return Number(value || 0).toFixed(2)
 		},
+		pickerDeposit(item) {
+			if (this.unitPrice > 0) return this.unitPrice * item.weight * this.depositRatio
+			return item.depositAmount
+		},
 		inc() {
 			this.quantity += 1
 		},
@@ -470,8 +474,13 @@ export default {
 				const orderId = (created && created.orderId) || ''
 				if (!orderId) throw new Error('回收单创建失败：接口未返回单号')
 				const amount = Number((created && created.depositAmount) || (this.trial && this.trial.depositAmount) || 0)
+				const balance = await fetchBalance()
+				if (amount > balance) {
+					uni.redirectTo({ url: '/pages/fund/wallet/recharge/index' })
+					return
+				}
 				uni.navigateTo({
-					url: `/pages/trade/pay-password/index?orderId=${encodeURIComponent(orderId)}&amount=${amount.toFixed(2)}&balance=${Number(this.displayBalance || 0).toFixed(2)}`
+					url: `/pages/trade/pay-password/index?orderId=${encodeURIComponent(orderId)}&amount=${amount.toFixed(2)}&balance=${balance.toFixed(2)}`
 				})
 			} catch (error) {
 				uni.showToast({ title: (error && error.message) || '创建回收单失败，请稍后重试', icon: 'none' })
@@ -972,4 +981,5 @@ export default {
 		}
 	}
 }
+
 </style>

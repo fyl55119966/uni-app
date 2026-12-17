@@ -133,6 +133,7 @@
 			:visible="buyVisible"
 			:coin="coin"
 			:gram="activeGram"
+			:live-price="displayPrice"
 			:image="specImage(activeGram)"
 			@close="buyVisible = false"
 			@gram-change="selectGram"
@@ -212,12 +213,6 @@ export default {
 		},
 		priceDir() {
 			return this.goldState.priceDir
-		},
-		pricePulse() {
-			return this.goldState.pricePulse
-		},
-		flashing() {
-			return this.goldState.flashing
 		},
 		priceText() {
 			return this.goldState.priceText
@@ -558,14 +553,6 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 		font-weight: 400;
 		line-height: 1;
 		color: #D74842;
-	}
-
-	&__price.is-flash {
-		animation: price-flash 700ms ease-out;
-	}
-
-	&.is-tick .top__price-value {
-		animation: pricePulse 0.28s ease-out;
 	}
 
 	&__price-value {
@@ -968,16 +955,6 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 	border-radius: 6rpx;
 }
 
-@keyframes price-flash {
-	0% {
-		background: #FFE4A6;
-	}
-
-	100% {
-		background: #FFF9E9;
-	}
-}
-
 .chart-state {
 	position: absolute;
 	left: 0;
@@ -1180,10 +1157,5 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 		background: #F1AA30;
 		border-radius: 52rpx;
 	}
-}
-@keyframes pricePulse {
-	0% { transform: scale(1); }
-	40% { transform: scale(1.09); }
-	100% { transform: scale(1); }
 }
 </style>

@@ -10,7 +10,7 @@
 					<text class="card__note">给您带来的不便，敬请谅解！</text>
 				</view>
 				<view class="card__body">
-					<text class="step">1、微信搜索「上金所有金店001」服务号。</text>
+					<text class="step">1、微信搜索「招金所有金店001」服务号。</text>
 					<text class="step">2、点击「关注服务号」。</text>
 					<text class="step">3、进入服务号底部菜单栏点击「用户充值」。</text>
 					<text class="step">4、点击微信右上角「···」。</text>

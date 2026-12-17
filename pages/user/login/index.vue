@@ -6,8 +6,8 @@
 			<view class="brand__logo">
 				<image class="brand__img" src="/pages/user/static/login-logo.png" mode="aspectFit" />
 			</view>
-			<text class="brand__name">上金所有金店</text>
-			<text class="brand__en">Shangjin Gold Stores</text>
+			<text class="brand__name">招金所有金店</text>
+			<text class="brand__en">Zhaojin Gold Stores</text>
 		</view>
 
 		<view class="tabs">
@@ -770,4 +770,3 @@ export default {
 	}
 }
 </style>
-

@@ -10,7 +10,7 @@
 		/>
 
 		<view class="body">
-			<text class="title">创建上金所有金店账户</text>
+			<text class="title">创建招金所有金店账户</text>
 			<text class="desc">输入手机号后先填图形验证码，再获取短信验证码完成注册。</text>
 
 			<view class="form">

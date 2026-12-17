@@ -1,6 +1,6 @@
 <template>
 	<view class="page">
-		<nav-bar title="充值" bg="#FDF9F1" back-icon="/static/icons/ic-back-dark.png" />
+		<nav-bar title="充值" bg="#FDF9F1" back-icon="/static/icons/ic-back-dark.png" custom-back @back="goBack" />
 
 		<view class="card card--record" @click="records">
 			<view class="record">
@@ -97,23 +97,37 @@ export default {
 	},
 	methods: {
 		async loadMethods() {
-			const res = await basicConfig()
-			const cfg = (res && res.data) || {}
-			const isOn = (value) => value === undefined || value === null || value === ''
-				? true
-				: (Number(value) === 1 || value === true || value === '1')
-			let list = this.allMethods.filter((item) => isOn(cfg[item.configKey]))
-			// 只有接口失败时才兜底显示；接口正常但开关全关时，就按配置不显示
-			if (!list.length && res && res.fallback) list = this.allMethods.slice()
-			this.methods = list
-			if (!list.length) this.method = ''
-			else if (!list.some((item) => item.key === this.method)) this.method = list[0].key
+			try {
+				const res = await basicConfig()
+				const cfg = (res && res.data) || {}
+				const isOn = (value) => value === undefined || value === null || value === ''
+					? true
+					: (Number(value) === 1 || value === true || value === '1')
+				const list = this.allMethods.filter((item) => isOn(cfg[item.configKey]))
+				this.methods = list
+				if (!list.length) this.method = ''
+				else if (!list.some((item) => item.key === this.method)) this.method = list[0].key
+			} catch (error) {
+				this.methods = []
+				this.method = ''
+				uni.showToast({ title: (error && error.message) || '支付方式加载失败', icon: 'none' })
+			}
 		},
 		chooseMethod(key) {
 			this.method = key
 		},
 		records() {
 			uni.navigateTo({ url: '/pages/fund/wallet/records/index' })
+		},
+		goBack() {
+			const pages = getCurrentPages()
+			const prev = pages.length > 1 ? pages[pages.length - 2] : null
+			const prevRoute = String((prev && prev.route) || '').replace(/^\//, '').split('?')[0]
+			if (prevRoute === 'pages/fund/wallet/index') {
+				uni.navigateBack()
+				return
+			}
+			uni.redirectTo({ url: '/pages/fund/wallet/index' })
 		},
 		scanAmount() {
 			if (typeof uni.scanCode !== 'function') {

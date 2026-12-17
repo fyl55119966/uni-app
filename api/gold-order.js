@@ -110,15 +110,7 @@ export function payGoldOrder({ order_id, password }) {
 
 // 3.4 退订试算
 export function previewGoldCancel(orderId) {
-	const fetchPreview = (url) => request.get(url, { order_id: orderId })
-	return fetchPreview('/gold/order/cancel_preview')
-		.catch((err) => {
-			// 新接口未部署时兼容旧路径，避免退订试算直接打不开
-			if (err && /接口不存在|返回非 JSON|404/.test(err.message || '')) {
-				return fetchPreview('/gold/order/cancel/preview')
-			}
-			throw err
-		})
+	return request.get('/gold/order/cancel/preview', { order_id: orderId })
 		.then((data) => {
 			const d = data || {}
 			return {

@@ -117,7 +117,7 @@
 			</view>
 
 			<view class="ocard__actions" :class="{ 'ocard__actions--single': actionCount(order) === 1 }">
-				<view v-if="showRefundButton(order)" class="ocard__btn ocard__btn--refund" :class="{ 'is-disabled': refundLocked(order) }" @click.stop="refund(order)">
+				<view v-if="showRefundButton(order)" class="ocard__btn ocard__btn--refund" :class="{ 'is-disabled': refundLocked(order) }" @click.stop="goDetailFor(order, 'refund')">
 					<text v-if="refundLocked(order)" class="ocard__btn-label">{{ refundLockText(order) }}</text>
 					<block v-else>
 						<text class="ocard__btn-label">退订</text>
@@ -126,15 +126,13 @@
 					</block>
 				</view>
 				<view class="ocard__btn ocard__btn--detail" :class="{ 'ocard__btn--block': isRefunded(order) }" @click.stop="openDetail(order)">查看详情</view>
-				<view v-if="isReceiving(order)" class="ocard__btn ocard__btn--primary" :class="{ 'is-disabled': confirmingNo === order.orderNo }" @click.stop="confirmReceive(order)">{{ confirmingNo === order.orderNo ? '提交中…' : '确认收货' }}</view>
-				<view v-if="needAddress(order)" class="ocard__btn ocard__btn--primary" @click.stop="pickAddress(order)">选择收货地址</view>
-				<view v-if="payable(order)" class="ocard__btn ocard__btn--primary" @click.stop="pay(order)">
+				<view v-if="isReceiving(order)" class="ocard__btn ocard__btn--primary" @click.stop="goDetailFor(order, 'receive')">确认收货</view>
+				<view v-if="needAddress(order)" class="ocard__btn ocard__btn--primary" @click.stop="goDetailFor(order, 'address')">选择收货地址</view>
+				<view v-if="payable(order)" class="ocard__btn ocard__btn--primary" @click.stop="goDetailFor(order, 'pay')">
 					{{ order.depositPaid ? '支付尾款' : '支付定金' }}
 				</view>
 			</view>
 		</view>
-
-		<refund-sheet :show="refundShow" :order-no="refundNo" @close="refundShow = false" @success="onRefunded" />
 
 		<view v-if="loading" class="loading">加载中…</view>
 		<view v-else-if="orderCount > pageSize && !hasMore" class="end">没有更多了</view>
@@ -144,13 +142,10 @@
 
 <script>
 import gEmpty from '@/components/g-empty/index.vue'
-import { getOrders } from '@/api/order.js'
-import refundSheet from '@/components/refund-sheet/index.vue'
-import { listGoldOrders, receiveGoldOrder } from '@/api/gold-order.js'
+import { listGoldOrders } from '@/api/gold-order.js'
 import { getCoin } from '@/api/coins.js'
 import goldPriceView from '@/components/gold-price/index.vue'
 import { createGoldPriceState, createGoldPriceController } from '@/utils/gold-price.js'
-import { ensurePayPwdSet } from '@/utils/pay-guard.js'
 import { getStatusBarHeight } from '@/utils/nav-metrics.js'
 
 // tab 直接对应后端 3.9 的取值
@@ -169,16 +164,13 @@ import { showSuccess } from '@/utils/success-toast.js'
 
 export default {
 	components: {
-		AppToast, refundSheet, gEmpty, goldPrice: goldPriceView },
+		AppToast, gEmpty, goldPrice: goldPriceView },
 	data() {
 		return {
 			goldState: createGoldPriceState(),
 			active: 'all',
 			orders: [],
 			loading: false,
-			refundShow: false,
-			refundNo: '',
-			confirmingNo: '',
 			page: 1,
 			pageSize: 5,
 			remote: false,
@@ -312,14 +304,8 @@ export default {
 				this.total = res.count
 				this.orders = reset ? res.list : this.orders.concat(res.list)
 			} catch (e) {
-				if (this.remote) {
-					uni.showToast({ title: '订单加载失败，请稍后重试', icon: 'none' })
-				} else {
-					// 远端不可用时回落本地 mock
-					const [orders, coin] = await Promise.all([getOrders(), getCoin()])
-					this.orders = orders
-					if (coin && coin.price) this._goldPrice.setFallbackPrice(coin.price)
-				}
+				if (!this.remote) this.orders = []
+				uni.showToast({ title: '订单加载失败，请稍后重试', icon: 'none' })
 			}
 			this.loading = false
 		},
@@ -494,63 +480,23 @@ export default {
 			if (!order || this.isClosed(order)) return false
 			return order.status === 'pending_deposit' || (order.depositPaid && !order.balancePaid)
 		},
-		async pay(order) {
-			if (!order) return
-			// 真实金币订单统一进支付密码页；本地 mock 订单仍走收银台的本地支付
-			if (order.statusCode) {
-				const ready = await ensurePayPwdSet()
-				if (!ready) return
-				const isTail = order.depositPaid && !order.balancePaid
-				const scene = isTail ? 'gold-balance' : 'gold-deposit'
-				const amount = isTail ? (order.balance || order.tail) : order.deposit
-				return uni.navigateTo({
-					url: `/pages/trade/pay-password/index?scene=${scene}&orderId=${encodeURIComponent(order.orderNo)}&amount=${Number(amount || 0).toFixed(2)}&from=orders`
-				})
-			}
-			const stage = order.balancePaid || order.depositPaid ? 'balance' : 'deposit'
-			uni.navigateTo({ url: '/pages/trade/cashier/index?orderNo=' + order.orderNo + '&stage=' + stage })
-		},
-		refund(order) {
-			if (!order || this.refundLocked(order)) return
-			this.refundNo = order.orderNo
-			this.refundShow = true
-		},
-		confirmReceive(order) {
-			if (!order || !this.isReceiving(order) || this.confirmingNo) return
-			uni.showModal({
-				title: '确认收货',
-				content: '请确认您已收到商品并检查无误。确认后订单将变为「已完成」，该操作不可撤销。',
-				confirmText: '确认收货',
-				cancelText: '取消',
-				success: (res) => {
-					if (!res.confirm) return
-					this.submitReceive(order)
-				}
-			})
-		},
-		async submitReceive(order) {
-			if (!order || this.confirmingNo) return
-			this.confirmingNo = order.orderNo
-			try {
-				await receiveGoldOrder(order.orderNo)
-				uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&received=1' })
-			} catch (e) {
-				uni.showToast({ title: (e && e.message) || '确认收货失败，请重试', icon: 'none' })
-			} finally {
-				this.confirmingNo = ''
-			}
-		},
-		onRefunded() {
-			this.refundShow = false
-			uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&refunded=1' })
-		},
 		openDetail(order) {
-			uni.navigateTo({ url: `/pages/trade/order_detail/index?orderNo=${order.orderNo}&from=orders` })
+			this.goDetailFor(order)
 		},
-		pickAddress(order) {
-			uni.navigateTo({
-				url: `/pages/trade/address/list/index?select=1&pick=gold&orderNo=${order.orderNo}`
-			})
+		goDetailFor(order, action) {
+			if (!order) return
+			if (action === 'refund') {
+				if (this.refundLocked(order)) {
+					uni.showToast({ title: '支付定金后10分钟内不可退订，' + this.refundLockText(order), icon: 'none' })
+					return
+				}
+				if (!this.canRefund(order)) return
+			}
+			if (action === 'receive' && !this.isReceiving(order)) return
+			if (action === 'address' && !this.needAddress(order)) return
+			if (action === 'pay' && !this.payable(order)) return
+			const query = `orderNo=${encodeURIComponent(order.orderNo)}&from=orders${action ? `&action=${action}` : ''}`
+			uni.navigateTo({ url: `/pages/trade/order_detail/index?${query}` })
 		},
 		toggleSort() {
 			this.sortDesc = !this.sortDesc
@@ -1138,7 +1084,6 @@ export default {
 	color: #C4BFB5;
 	background: #F7F5F0;
 	border-color: #E9E4D9;
-	pointer-events: none;
 }
 
 .ocard__btn-label {

@@ -86,6 +86,10 @@
 				type: Number,
 				default: 30
 			},
+			livePrice: {
+				type: Number,
+				default: 0
+			},
 			image: {
 				type: String,
 				default: ''
@@ -114,6 +118,8 @@
 				return stock > 0 ? Math.min(5, stock) : 5
 			},
 			price() {
+				const live = Number(this.livePrice || 0)
+				if (live > 0) return live
 				return Number((this.coin && this.coin.price) || 0)
 			},
 			fee() {

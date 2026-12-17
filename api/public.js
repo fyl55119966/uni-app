@@ -266,13 +266,9 @@ export function getCategoryVersion(name) {
  * 
  */
 export function basicConfig() {
-	// 全局配置：GET /api/config（支付开关等）。接口未部署时回退到默认开关，页面不至于空白。
+	// 全局配置：GET /api/config（支付开关等）
 	return apiRequest({ url: '/config', method: 'GET' })
 		.then((data) => ({ code: 200, data: data || {} }))
-		.catch((error) => {
-			console.warn('[config] /config 拉取失败，使用默认支付开关：', error && error.message)
-			return { code: 200, data: { pay_weixin_open: 1, ali_pay_status: 1 }, fallback: true }
-		})
 }
 /**
  * 后台版本信息

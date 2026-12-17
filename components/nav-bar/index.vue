@@ -20,6 +20,7 @@ export default {
 	props: {
 		title: { type: String, default: '' },
 		back: { type: Boolean, default: true },
+		customBack: { type: Boolean, default: false },
 		backTo: { type: String, default: '' },
 		bg: { type: String, default: 'transparent' },
 		backIcon: { type: String, default: '/static/icons/ic-back-dark.png' },
@@ -43,6 +44,10 @@ export default {
 	},
 	methods: {
 		goBack() {
+			if (this.customBack) {
+				this.$emit('back')
+				return
+			}
 			// backTo：页面自己指定返回目标（例如登录页固定回首页）
 			if (this.backTo) {
 				uni.reLaunch({ url: this.backTo })

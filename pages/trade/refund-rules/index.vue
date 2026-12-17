@@ -5,7 +5,7 @@
 
 		<view class="doc">
 			<text class="doc__h">一、退订时间要求</text>
-			<text class="doc__p">支付定金后 7 天内为冷却期，冷却期内不可申请退订，需等待冷却期结束。</text>
+			<text class="doc__p">支付定金后 10 分钟内为冷却期，冷却期内不可申请退订；支付定金后 7 天内可申请退订，超过 7 天系统自动收单并按违约处理。</text>
 			<text class="doc__p">尾款支付完成后（已支付全款），订单不再支持退订。</text>
 			<text class="doc__p">休市期间（周六、周日）暂停受理退订，开市后恢复申请。</text>
 

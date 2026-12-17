@@ -75,7 +75,8 @@ export default {
 	onBackPress() {
 		// 金币订单：返回手势/返回键也统一进「我的订购」列表（H5/App 生效）
 		if (this.isGoldScene) {
-			this.backToOrders()
+			if (this.from === 'detail') this.backToDetail()
+			else this.backToOrders()
 			return true
 		}
 		return false
@@ -95,6 +96,10 @@ export default {
 		close() {
 			// 金币订单：取消支付直接回「我的订购」列表（需求：任何出口都进列表）
 			if (this.isGoldScene) {
+				if (this.from === 'detail') {
+					this.backToDetail()
+					return
+				}
 				this.backToOrders()
 				return
 			}
@@ -141,7 +146,12 @@ export default {
 			try {
 				if (this.scene === 'gold-deposit') {
 					const res = await payGoldOrder({ order_id: this.orderId, password: this.pwd })
-					if (this.from === 'orders' || this.from === 'detail') {
+					if (this.from === 'detail') {
+						showSuccess('支付成功')
+						this.backToDetail()
+						return
+					}
+					if (this.from === 'orders') {
 						this.backToOrders(true)
 						return
 					}
@@ -153,6 +163,11 @@ export default {
 				}
 				if (this.scene === 'gold-balance') {
 					await payGoldBalance(this.orderId, this.pwd)
+					if (this.from === 'detail') {
+						showSuccess('支付成功')
+						this.backToDetail()
+						return
+					}
 					this.backToOrders(true)
 					return
 				}

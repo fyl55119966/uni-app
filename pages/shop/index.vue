@@ -38,7 +38,7 @@
 		</view>
 
 		<g-empty v-if="!filtered.length" icon="/static/icons/ic-empty-box.png" text-color="#C9AD7D"
-			text="该分类暂无上架商品" />
+			:text="loadError || '该分类暂无上架商品'" :action-text="loadError ? '重新加载' : ''" @action="load" />
 		<view v-else class="grid">
 			<view v-for="item in filtered" :key="item.id" class="card" @click="open(item)">
 				<view class="card__media">
@@ -65,7 +65,7 @@ import pageFooter from '@/components/page-footer/index.vue'
 import gPrice from '@/components/g-price/index.vue'
 import gEmpty from '@/components/g-empty/index.vue'
 import goldPriceView from '@/components/gold-price/index.vue'
-import { getShopMock, getShopCategories, getShopProducts } from '@/api/shop.js'
+import { getShopCategories, getShopProducts } from '@/api/shop.js'
 import { getStatusBarHeight, navBarStyle } from '@/utils/nav-metrics.js'
 import { createGoldPriceState, createGoldPriceController } from '@/utils/gold-price.js'
 import { isMarketCheckSkipped } from '@/utils/market.js'
@@ -80,7 +80,7 @@ export default {
 			active: 0,
 			cats: [],
 			coinId: '',
-			mockMode: false,
+			loadError: '',
 			// 与 components/nav-bar 一致：状态栏高度取真机像素，小程序里 --status-bar-height 不可用
 			statusBarHeight: 0,
 			shop: { categories: ['全部'], banners: [], products: [] }
@@ -101,11 +101,6 @@ export default {
 			return list.filter((item) => item.category === category)
 		},
 		filtered() {
-			// 真实接口：列表已按 sid 由后端过滤；mock 兜底时按分类名前端过滤
-			if (this.mockMode && this.active > 0) {
-				const category = this.shop.categories[this.active]
-				return this.shop.products.filter((item) => item.category === category)
-			}
 			return this.shop.products
 		}
 	},
@@ -129,7 +124,7 @@ export default {
 			return this._goldPrice
 		},
 		async load() {
-			// 分类与商品走后端，接口异常时回退完整 mock，避免小店空白
+			this.loadError = ''
 			try {
 				const cats = await getShopCategories()
 				// 小店不展示金币：先按分类名找到金币分类拿到它的 id，再把该分类下的商品全部过滤掉
@@ -139,16 +134,17 @@ export default {
 				this.cats = keep
 				this.shop.categories = ['全部', ...keep.map((item) => item.name)]
 				if (this.active >= this.shop.categories.length) this.active = 0
-				this.mockMode = false
 				const all = (await getShopProducts('')).filter((item) => !this.isCoin(item))
 				this.shop.banners = this.buildBanners(all, keep)
 				if (this.active === 0) this.shop.products = all
 				else await this.loadProducts()
 			} catch (error) {
-				console.warn('[shop] 商品接口不可用，使用本地 mock：', error && error.message)
-				this.mockMode = true
+				console.warn('[shop] 商品接口加载失败：', error && error.message)
+				this.loadError = (error && error.message) || '商品加载失败'
 				this.cats = []
-				this.shop = getShopMock()
+				this.coinId = ''
+				this.active = 0
+				this.shop = { categories: ['全部'], banners: [], products: [] }
 			}
 		},
 		// 顶部轮播同样取商品接口：不按价格筛选，最多 6 条（金币商品已在 load 中过滤）
@@ -175,18 +171,18 @@ export default {
 			return !!this.coinId && String(item.category) === this.coinId
 		},
 		async loadProducts() {
-			if (this.mockMode) return
 			const cat = this.active > 0 ? this.cats[this.active - 1] : null
 			const list = await getShopProducts(cat ? cat.id : '')
 			this.shop.products = list.filter((item) => !this.isCoin(item))
+			this.loadError = ''
 		},
 		switchCat(index) {
 			if (index === this.active) return
 			this.active = index
-			if (this.mockMode) return
 			this.loadProducts().catch((error) => {
 				console.warn('[shop] 分类商品加载失败：', error && error.message)
 				this.shop.products = []
+				this.loadError = (error && error.message) || '商品加载失败'
 			})
 		},
 		money(value) {

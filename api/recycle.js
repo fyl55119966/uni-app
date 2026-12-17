@@ -1,5 +1,4 @@
 import { withMock, request } from './request.js'
-import { getToken } from '../utils/token.js'
 import { STORES, ADDRESSES } from './order.js'
 
 const RECYCLES_KEY = 'gold_recycles'
@@ -15,7 +14,6 @@ const STATUS_TEXT = {
 	85: '已违约',
 	99: '异常'
 }
-const STATUS_CODE_BY_KEY = { pending_ship: 10, inspecting: 20, done: 30, closed: 80, breach: 85 }
 
 function read() {
 	const list = uni.getStorageSync(RECYCLES_KEY)
@@ -48,15 +46,6 @@ export async function getRecycles() {
 	return read()
 }
 
-// 可选回收商品（复用金币商品 SKU）：GET /gold/recycle/product/list
-const RECYCLE_SKU_FALLBACK = [
-	{ weight: 1, image: '/pages/recycle/static/recycle-1g.png' },
-	{ weight: 5, image: '/pages/recycle/static/recycle-5g.png' },
-	{ weight: 15, image: '/pages/recycle/static/recycle-15g.png' },
-	{ weight: 30, image: '/pages/recycle/static/recycle-30g.png' },
-	{ weight: 100, image: '/pages/recycle/static/recycle-100g.png' }
-]
-
 function toNum(v) {
 	const n = Number(v)
 	return Number.isFinite(n) ? n : 0
@@ -78,23 +67,6 @@ function normalizeRecycleProduct(raw) {
 		depositAmount: toNum(p.deposit_amount),
 		isFallback: false
 	}
-}
-
-function fallbackRecycleProducts() {
-	return RECYCLE_SKU_FALLBACK.map((item, index) =>
-		normalizeRecycleProduct({
-			product_id: 0,
-			sku_id: index,
-			product_name: '实物黄金',
-			product_image: item.image,
-			sku_name: `${item.weight}g`,
-			weight: item.weight,
-			stock: 0,
-			recycle_price: 0,
-			settle_total: 0,
-			deposit_amount: 0
-		})
-	).map((item) => ({ ...item, isFallback: true }))
 }
 
 // 选择回收商品按克重升序：1g、2g、5g…；同克重再按 sku_id 稳定排序
@@ -209,54 +181,17 @@ export const RECYCLE_TABS = [
 
 // 5.1 回收列表：GET /gold/recycle/list
 export async function listRecycles({ tab = 'all', page = 1, limit = 20 } = {}) {
-	if (!getToken()) return { list: localRecycleOrders(), count: 0, page: 1, limit }
-	try {
-		const res = await request({ url: '/gold/recycle/list', method: 'GET', data: { tab, page, limit } })
-		const raw = res || {}
-		const list = (Array.isArray(raw) ? raw : raw.list || []).map(normalizeRecycleOrder).filter(Boolean)
-		return { list, count: toNum(raw.count) || list.length, page: toNum(raw.page) || page, limit: toNum(raw.limit) || limit }
-	} catch (error) {
-		console.warn('[recycle] /gold/recycle/list 失败：', error && error.message)
-		return { list: [], count: 0, page, limit }
-	}
+	const res = await request({ url: '/gold/recycle/list', method: 'GET', data: { tab, page, limit } })
+	const raw = res || {}
+	const list = (Array.isArray(raw) ? raw : raw.list || []).map(normalizeRecycleOrder).filter(Boolean)
+	return { list, count: toNum(raw.count) || list.length, page: toNum(raw.page) || page, limit: toNum(raw.limit) || limit }
 }
 
 // 5.2 回收详情：GET /gold/recycle/detail?order_id=
 export async function getRecycleDetail(orderId) {
 	if (!orderId) throw new Error('缺少回收订单号')
-	if (!getToken()) {
-		const local = localRecycleOrders().find((item) => String(item.orderId) === String(orderId))
-		if (!local) throw new Error('请先登录后查看回收单详情')
-		return local
-	}
 	const res = await request({ url: '/gold/recycle/detail', method: 'GET', data: { order_id: String(orderId) } })
 	return normalizeRecycleOrder(res)
-}
-
-// 本地 mock 回收单（未登录预览用）：把老的 gold_recycles 结构映射成 5.2 字段
-function localRecycleOrders() {
-	return read().map((item) => {
-		const weight = toNum(item.gram) || 0
-		const num = toNum(item.quantity) || 1
-		const price = toNum(item.price) || 0
-		const total = toNum(item.total) || price * weight * num
-		const status = toNum(item.statusCode) || STATUS_CODE_BY_KEY[item.status] || 10
-		return normalizeRecycleOrder({
-			order_id: item.recycleNo,
-			status,
-			product_name: `${weight}g 投资金条`,
-			product_image: item.image,
-			declare_weight: weight,
-			num,
-			recycle_price: price,
-			settle_total: total,
-			deposit_ratio: 10,
-			deposit_amount: toNum(item.deposit) || (total * 10) / 100,
-			service_fee_rate: 0.1,
-			service_fee: (total * 0.1) / 100,
-			add_time: Math.floor((toNum(item.createdAt) || Date.now()) / 1000)
-		})
-	})
 }
 
 
@@ -326,7 +261,7 @@ export async function getRecycleConfig() {
 			depositRatio: toNum(d.deposit_ratio) || 10,
 			serviceFeeRate: toNum(d.service_fee_rate) === 0 ? 0 : toNum(d.service_fee_rate) || 0.1,
 			deliverDays: toNum(d.deliver_days) || 7,
-			coolingMinutes: toNum(d.cooling_minutes) || 10080,
+			coolingMinutes: toNum(d.cooling_minutes) || 10,
 			orderMaxWeight: toNum(d.order_max_weight),
 			dailyLimitWeight: toNum(d.daily_limit_weight),
 			receiverName: d.receiver_name || '',
@@ -382,15 +317,8 @@ export async function deliverRecycleOrder({ orderId, company, no }) {
 
 // 3.3 可选回收商品（复用金币商品）
 export async function getRecycleProducts() {
-	// 未登录不打接口：避免 110002 触发全局跳登录，同时让页面仍可预览
-	if (!getToken()) return sortByWeight(fallbackRecycleProducts())
-	try {
-		const res = await request({ url: '/gold/recycle/product/list', method: 'GET' })
-		const list = Array.isArray(res) ? res : (res && res.list) || []
-		const mapped = list.map(normalizeRecycleProduct).filter((item) => item.weight > 0)
-		if (mapped.length) return sortByWeight(mapped)
-	} catch (error) {
-		console.warn('[recycle] /gold/recycle/product/list 失败，回退本地套餐：', error && error.message)
-	}
-	return sortByWeight(fallbackRecycleProducts())
+	const res = await request({ url: '/gold/recycle/product/list', method: 'GET' })
+	const list = Array.isArray(res) ? res : (res && res.list) || []
+	const mapped = list.map(normalizeRecycleProduct).filter((item) => item.weight > 0)
+	return sortByWeight(mapped)
 }

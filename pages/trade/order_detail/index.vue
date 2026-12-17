@@ -153,19 +153,53 @@
 
 			<view v-if="showBar" class="bar">
 				<view
-					v-if="canRefund || refundProcessing"
+					v-if="canRefund || refundCooling || refundProcessing"
 					class="bar__btn bar__btn--ghost"
-					:class="{ 'is-disabled': refundProcessing, 'bar__btn--single': actionCount === 1 }"
+					:class="{ 'is-disabled': refundCooling || refundProcessing, 'bar__btn--single': actionCount === 1 }"
 					@click="refund"
-				>{{ refundProcessing ? '退订处理中' : '退订' }}</view>
+				>{{ refundCooling ? coolingLeftText : refundProcessing ? '退订处理中' : '退订' }}</view>
 				<view v-if="showReturnList" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1 }" @click="goOrders">返回订单列表</view>
 				<view v-if="isReceiving" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1, 'is-disabled': confirmingReceive }" @click="confirmReceive">{{ confirmingReceive ? '提交中…' : '确认收货' }}</view>
 				<view v-if="needAddress" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1 }" @click="pickAddress">选择收货地址</view>
 				<view v-if="payText" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1 }" @click="action">{{ payText }}</view>
 			</view>
 
-			<refund-sheet :show="showRefund" :order-no="orderNo" @close="showRefund = false" @success="onRefunded" />
+			<refund-sheet
+				:show="showRefund"
+				:order-no="orderNo"
+				:gold-state="goldState"
+				:image="order && order.image"
+				:title="order && order.title"
+				:num="order && order.num"
+				:gram="order && order.gram"
+				@close="showRefund = false"
+				@success="onRefunded"
+			/>
 		</block>
+		<view v-if="showBalanceSheet" class="bs-mask" @click="showBalanceSheet = false" @touchmove.stop.prevent>
+			<view class="bs" @click.stop @touchmove.stop.prevent>
+				<view class="bs__handle" />
+				<text class="bs__title">{{ paySheetTitle }}</text>
+				<text class="bs__amount"><text class="bs__sign">¥</text>{{ money(payAmount) }}</text>
+				<view class="bs__card">
+					<view class="bs__icon">
+						<image class="bs__icon-img" src="/static/icons/wal-pay.png" mode="aspectFit" />
+					</view>
+					<view class="bs__card-body">
+						<text class="bs__card-name">余额支付</text>
+						<text class="bs__card-balance">可用余额：¥{{ money(payBalance) }}</text>
+					</view>
+					<view class="bs__check">
+						<view class="bs__tick" />
+					</view>
+				</view>
+				<text class="bs__short">余额不足，还需充值 ¥{{ money(shortfall) }}</text>
+				<view class="bs__actions">
+					<view class="bs__btn bs__btn--ghost" @click="showBalanceSheet = false">取消</view>
+					<view class="bs__btn bs__btn--primary" @click="goRecharge">去充值</view>
+				</view>
+			</view>
+		</view>
 		<app-toast />
 	</view>
 </template>
@@ -176,6 +210,10 @@ import { getOrder } from '@/api/order.js'
 import refundSheet from '@/components/refund-sheet/index.vue'
 import { getGoldOrderDetail, receiveGoldOrder } from '@/api/gold-order.js'
 import { ensurePayPwdSet } from '@/utils/pay-guard.js'
+import { showSuccess } from '@/utils/success-toast.js'
+import { fetchBalance } from '@/utils/balance.js'
+import { createGoldPriceState, createGoldPriceController } from '@/utils/gold-price.js'
+import { isMarketCheckSkipped } from '@/utils/market.js'
 
 const STATUS_MAP = {
 	pending_deposit: '待付定金',
@@ -217,8 +255,15 @@ export default {
 			loading: false,
 			loaded: false,
 			fromOrders: false,
+			pendingAction: '',
+			actionTriggered: false,
+			goldState: createGoldPriceState({ skipMarket: isMarketCheckSkipped() }),
 			showRefund: false,
-			confirmingReceive: false
+			showBalanceSheet: false,
+			payBalance: 0,
+			checkingPay: false,
+			confirmingReceive: false,
+			clock: Date.now()
 		}
 	},
 	computed: {
@@ -285,12 +330,31 @@ export default {
 			return !!(this.order && this.order.canceling)
 		},
 		refundProcessing() {
-			// 后端在支付后的 7 天退订冷却期内也会返回 canceling=1，这只是冷却锁；
+			// 后端在支付后的 10 分钟退订冷却期内也会返回 canceling=1，这只是冷却锁；
 			// 全款已付（不可退订）或仍处于冷却期时，都不显示「退订处理中」
 			if (!this.order || !this.order.canceling) return false
 			if (this.order.balancePaid) return false
 			const coolingUntil = Number(this.order.coolingUntil || 0) * 1000
 			return coolingUntil <= Date.now()
+		},
+		refundCooling() {
+			if (!this.order) return false
+			if (this.isRefunded || this.isCancelled || this.isDone || this.isBreach || this.isClosedStatus) return false
+			if (this.order.balancePaid || this.order.paid || !this.order.depositPaid) return false
+			const until = Number(this.order.coolingUntil || 0) * 1000
+			return until > this.clock
+		},
+		coolingLeftText() {
+			const until = Number((this.order && this.order.coolingUntil) || 0) * 1000
+			const left = Math.max(0, Math.ceil((until - this.clock) / 1000))
+			const d = Math.floor(left / 86400)
+			const h = Math.floor((left % 86400) / 3600)
+			const m = Math.floor((left % 3600) / 60)
+			const s = left % 60
+			if (d) return d + '天' + h + '时后可退订'
+			if (h) return h + '时' + m + '分后可退订'
+			if (m) return m + '分' + s + '秒后可退订'
+			return s + '秒后可退订'
 		},
 		tailDisplay() {
 			// 详情按接口口径展示「预计尾款」= 当前金价计算值；最终以支付时后台实时金价为准
@@ -304,6 +368,18 @@ export default {
 			if (!this.order.balancePaid) return '支付尾款¥' + this.money(this.tailDisplay)
 			return ''
 		},
+		payAmount() {
+			if (!this.order) return 0
+			if (this.order.depositPaid && !this.order.balancePaid) return Number(this.tailDisplay || 0)
+			return Number(this.order.deposit || 0)
+		},
+		paySheetTitle() {
+			if (this.order && this.order.depositPaid && !this.order.balancePaid) return '支付订单尾款'
+			return '支付订单定金'
+		},
+		shortfall() {
+			return Math.max(0, Number(this.payAmount || 0) - Number(this.payBalance || 0))
+		},
 		showReturnList() {
 			if (!this.order) return false
 			if (this.isRefunded || this.isCancelled) return true
@@ -312,7 +388,7 @@ export default {
 			return false
 		},
 		actionCount() {
-			return [this.canRefund || this.refundProcessing, this.showReturnList, this.isReceiving, this.needAddress, !!this.payText].filter(Boolean).length
+			return [this.canRefund || this.refundCooling || this.refundProcessing, this.showReturnList, this.isReceiving, this.needAddress, !!this.payText].filter(Boolean).length
 		},
 		isPerforming() {
 			// 待履约（后端 30/60 状态）需要展示已选收货地址
@@ -341,19 +417,51 @@ export default {
 			return !!((this.isPerforming || this.isReceiving || this.isDone) && this.hasReceiver)
 		},
 		showBar() {
-			return this.showReturnList || this.canRefund || this.refundProcessing || this.isReceiving || !!this.payText || this.needAddress
+			return this.showReturnList || this.canRefund || this.refundCooling || this.refundProcessing || this.isReceiving || !!this.payText || this.needAddress
 		}
 	},
 	onLoad(query) {
 		this.orderNo = query.orderNo || ''
 		// 从「我的订购」列表进来：navigateBack 保留原 tab；其余入口（支付后 reLaunch 等）固定回订购列表
 		this.fromOrders = query.from === 'orders'
+		this.pendingAction = (query && query.action) || ''
 		this.load()
 	},
 	onShow() {
 		if (this.orderNo) this.load()
+		this.startCoolingClock()
+		this.initGoldPrice().start()
+	},
+	onHide() {
+		this.stopCoolingClock()
+		if (this._goldPrice) this._goldPrice.stop()
+	},
+	onUnload() {
+		this.stopCoolingClock()
+		if (this._goldPrice) this._goldPrice.destroy()
 	},
 	methods: {
+		initGoldPrice() {
+			if (this._goldPrice) return this._goldPrice
+			this._goldPrice = createGoldPriceController(this, {
+				state: this.goldState,
+				skipMarket: isMarketCheckSkipped()
+			})
+			return this._goldPrice
+		},
+		startCoolingClock() {
+			this.stopCoolingClock()
+			this.clock = Date.now()
+			this._coolingTimer = setInterval(() => {
+				this.clock = Date.now()
+			}, 1000)
+		},
+		stopCoolingClock() {
+			if (this._coolingTimer) {
+				clearInterval(this._coolingTimer)
+				this._coolingTimer = null
+			}
+		},
 		pickAddress() {
 			uni.navigateTo({
 				url: `/pages/trade/address/list/index?select=1&pick=gold&orderNo=${this.orderNo}`
@@ -372,6 +480,50 @@ export default {
 				this.loading = false
 				this.loaded = true
 			}
+			this.runPendingAction()
+		},
+		runPendingAction() {
+			if (!this.pendingAction || this.actionTriggered || !this.order) return
+			const action = this.pendingAction
+			this.pendingAction = ''
+			this.actionTriggered = true
+			this.$nextTick(() => {
+				if (action === 'refund') {
+					if (this.refundCooling || this.refundProcessing) {
+						this.refund()
+						return
+					}
+					if (!this.canRefund) {
+						uni.showToast({ title: '当前订单暂不可退订', icon: 'none' })
+						return
+					}
+					this.refund()
+					return
+				}
+				if (action === 'receive') {
+					if (!this.isReceiving) {
+						uni.showToast({ title: '当前订单暂不可确认收货', icon: 'none' })
+						return
+					}
+					this.confirmReceive()
+					return
+				}
+				if (action === 'address') {
+					if (!this.needAddress) {
+						uni.showToast({ title: '当前订单无需补充收货地址', icon: 'none' })
+						return
+					}
+					this.pickAddress()
+					return
+				}
+				if (action === 'pay') {
+					if (!this.payText) {
+						uni.showToast({ title: '当前订单暂不可支付', icon: 'none' })
+						return
+					}
+					this.action()
+				}
+			})
 		},
 		async loadGoldOrder() {
 			try {
@@ -382,6 +534,7 @@ export default {
 					orderNo: d.orderNo,
 					image: d.image,
 					title: d.title || '投资金条',
+					num: Number(d.num || 1) || 1,
 					gram: Number(d.gram || 0) || Number(d.weight || 0) || Number(d.unitWeight || 0),
 					price: d.price,
 					goods: d.goods,
@@ -421,6 +574,7 @@ export default {
 				orderNo: o.orderNo,
 				image: o.image,
 				title: o.title,
+				num: Number(o.num || 1) || 1,
 				gram: o.gram,
 				price: 0,
 				goods: o.total,
@@ -451,6 +605,27 @@ export default {
 			uni.reLaunch({ url: '/pages/trade/orders/index?tab=all' })
 		},
 		async action() {
+			if (!this.order || !this.payText) return
+			if (this.checkingPay) return
+			this.checkingPay = true
+			try {
+				if (this.order.statusCode) {
+					this.payBalance = await fetchBalance()
+					if (Number(this.payAmount || 0) > Number(this.payBalance || 0)) {
+						this.showBalanceSheet = true
+						return
+					}
+				}
+				this.submitPay()
+			} finally {
+				this.checkingPay = false
+			}
+		},
+		goRecharge() {
+			this.showBalanceSheet = false
+			uni.navigateTo({ url: '/pages/fund/wallet/recharge/index' })
+		},
+		async submitPay() {
 			if (!this.order) return
 			// 真实金币订单统一进支付密码页；本地 mock 订单仍走收银台的本地支付
 			if (this.order.statusCode) {
@@ -467,6 +642,10 @@ export default {
 			uni.navigateTo({ url: `/pages/trade/cashier/index?orderNo=${this.orderNo}&stage=${stage}` })
 		},
 		refund() {
+			if (this.refundCooling) {
+				uni.showToast({ title: '支付定金后10分钟内不可退订，' + this.coolingLeftText, icon: 'none' })
+				return
+			}
 			if (this.refundProcessing) {
 				uni.showToast({ title: '退订申请处理中', icon: 'none' })
 				return
@@ -491,7 +670,8 @@ export default {
 			this.confirmingReceive = true
 			try {
 				await receiveGoldOrder(this.orderNo)
-				uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&received=1' })
+				showSuccess('确认收货成功')
+				this.load()
 			} catch (e) {
 				uni.showToast({ title: (e && e.message) || '确认收货失败，请重试', icon: 'none' })
 			} finally {
@@ -500,7 +680,8 @@ export default {
 		},
 		onRefunded() {
 			this.showRefund = false
-			uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&refunded=1' })
+			showSuccess('退订成功')
+			this.load()
 		}
 	}
 }
@@ -797,6 +978,155 @@ export default {
 	&--closed .row__value {
 		color: #DC8418;
 		font-weight: 700;
+	}
+}
+
+.bs-mask {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	z-index: 1000;
+	display: flex;
+	align-items: flex-end;
+	background: rgba(0, 0, 0, 0.55);
+}
+
+.bs {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 18rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+	background: #FFFFFF;
+	border-radius: 36rpx 36rpx 0 0;
+
+	&__handle {
+		width: 84rpx;
+		height: 8rpx;
+		margin: 0 auto 28rpx;
+		background: #E7E1D7;
+		border-radius: 4rpx;
+	}
+
+	&__title {
+		display: block;
+		text-align: center;
+		font-size: 36rpx;
+		font-weight: 700;
+		color: #2B2723;
+	}
+
+	&__amount {
+		display: block;
+		margin-top: 18rpx;
+		text-align: center;
+		font-size: 64rpx;
+		font-weight: 700;
+		color: #C8A246;
+		line-height: 1.2;
+	}
+
+	&__sign {
+		font-size: 38rpx;
+	}
+
+	&__card {
+		display: flex;
+		align-items: center;
+		margin-top: 32rpx;
+		padding: 22rpx 24rpx;
+		background: #FEFBF3;
+		border: 2rpx solid #F2E6CF;
+		border-radius: 24rpx;
+	}
+
+	&__icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 68rpx;
+		height: 68rpx;
+		flex-shrink: 0;
+		background: #F8E9C6;
+		border-radius: 16rpx;
+	}
+
+	&__icon-img {
+		width: 38rpx;
+		height: 38rpx;
+	}
+
+	&__card-body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		margin-left: 18rpx;
+	}
+
+	&__card-name {
+		font-size: 30rpx;
+		font-weight: 600;
+		color: #2B2723;
+	}
+
+	&__card-balance {
+		margin-top: 8rpx;
+		font-size: 24rpx;
+		color: #A9A196;
+	}
+
+	&__check {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 34rpx;
+		height: 34rpx;
+		border: 2rpx solid #D8A840;
+		border-radius: 8rpx;
+	}
+
+	&__tick {
+		width: 14rpx;
+		height: 8rpx;
+		border-left: 3rpx solid #D8A840;
+		border-bottom: 3rpx solid #D8A840;
+		transform: rotate(-45deg);
+	}
+
+	&__short {
+		display: block;
+		margin-top: 24rpx;
+		text-align: center;
+		font-size: 24rpx;
+		color: #C85F5F;
+	}
+
+	&__actions {
+		display: flex;
+		margin-top: 28rpx;
+	}
+
+	&__btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		height: 88rpx;
+		font-size: 30rpx;
+		border-radius: 48rpx;
+
+		&--ghost {
+			color: #4A443B;
+			background: #FFFFFF;
+			border: 2rpx solid #EFE8DA;
+		}
+
+		&--primary {
+			margin-left: 20rpx;
+			font-weight: 700;
+			color: #FFFFFF;
+			background: linear-gradient(135deg, #E8B94F 0%, #D8A840 100%);
+		}
 	}
 }
 

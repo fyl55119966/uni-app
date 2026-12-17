@@ -1,5 +1,5 @@
 <template>
-	<view class="gold-price" :class="[variantClass, { 'is-flash': state.flashing, 'is-tick': state.pricePulse }]">
+	<view class="gold-price" :class="variantClass">
 		<text class="gold-price__sign" :style="{ color: color }">¥</text>
 		<text class="gold-price__value" :style="{ color: color }">{{ text }}</text>
 		<text v-if="showUnit" class="gold-price__unit" :style="{ color: color }">/g</text>
@@ -81,17 +81,10 @@ export default {
 			line-height: 1;
 		}
 
-		&.is-flash {
-			animation: gold-price-flash 700ms ease-out;
-		}
 	}
 
 	&--top-shop {
 		background: #F7F7F7;
-
-		&.is-flash {
-			animation: none;
-		}
 	}
 
 	&--head {
@@ -127,24 +120,5 @@ export default {
 		}
 	}
 
-	&.is-tick .gold-price__value {
-		animation: gold-price-pulse 0.28s ease-out;
-	}
-}
-
-@keyframes gold-price-flash {
-	0% {
-		background: #FFE4A6;
-	}
-
-	100% {
-		background: #FFF9E9;
-	}
-}
-
-@keyframes gold-price-pulse {
-	0% { transform: scale(1); }
-	40% { transform: scale(1.01); }
-	100% { transform: scale(1); }
 }
 </style>

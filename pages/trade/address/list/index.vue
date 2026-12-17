@@ -41,6 +41,7 @@
 import navBar from '@/components/nav-bar/index.vue'
 import { getAddresses, setDefaultAddress, removeAddress } from '@/api/address.js'
 import { submitGoldAddress } from '@/api/gold-order.js'
+import { showSuccess } from '@/utils/success-toast.js'
 
 import AppToast from '@/components/app-toast/index.vue'
 
@@ -110,7 +111,13 @@ export default {
 			}
 			uni.hideLoading()
 			this.submitting = false
-			uni.reLaunch({ url: '/pages/trade/orders/index?tab=all&address=1' })
+			showSuccess('收货地址已提交')
+			const pages = getCurrentPages()
+			if (pages.length > 1) {
+				uni.navigateBack()
+				return
+			}
+			uni.reLaunch({ url: '/pages/trade/order_detail/index?orderNo=' + encodeURIComponent(this.orderNo) })
 		},
 		edit(item) {
 			uni.navigateTo({ url: '/pages/trade/address/edit/index?id=' + item.id })

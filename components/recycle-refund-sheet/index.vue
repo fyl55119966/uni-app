@@ -59,8 +59,8 @@
 					休市期间暂停受理退订（开市时间：周一至周五 09:30~23:30）
 				</view>
 				<view v-if="coolingActive" class="rnote rnote--warn">
-					<text v-if="coolingLeft > 0">缴纳保证金后 7 天内不可退订，还需等待 {{ coolingLeftText }}</text>
-					<text v-else>缴纳保证金后 7 天内不可退订</text>
+					<text v-if="coolingLeft > 0">缴纳保证金后 10 分钟内不可退订，还需等待 {{ coolingLeftText }}</text>
+					<text v-else>缴纳保证金后 10 分钟内不可退订</text>
 				</view>
 
 				<view class="rrule" @click="agree = !agree">
@@ -105,7 +105,10 @@ export default {
 			coolingTimer: null,
 			localPrice: '',
 			priceTimer: null,
-			priceLoading: false
+			priceLoading: false,
+			refreshTimer: null,
+			previewReqId: 0,
+			loadingMask: false
 		}
 	},
 	computed: {
@@ -151,17 +154,29 @@ export default {
 				this.open()
 				this.startPricePolling()
 			} else {
+				this.clearRefresh()
+				this.previewReqId += 1
+				this.hideLoading()
 				this.stopCooling()
 				this.stopPricePolling()
 			}
+		},
+		shownPrice(val) {
+			if (!this.show || !val || val === '0.00') return
+			this.schedulePreview()
 		}
 	},
 	beforeDestroy() {
+		this.clearRefresh()
+		this.previewReqId += 1
+		this.hideLoading()
 		this.stopCooling()
 		this.stopPricePolling()
 	},
 	methods: {
 		open() {
+			this.clearRefresh()
+			this.stopCooling()
 			this.preview = null
 			this.agree = false
 			this.submitting = false
@@ -171,20 +186,53 @@ export default {
 				this.close()
 				return
 			}
-			uni.showLoading({ title: '试算中…', mask: true })
+			this.loadPreview(true)
+		},
+		loadPreview(initial) {
+			const reqId = ++this.previewReqId
+			if (initial) {
+				this.loadingMask = true
+				uni.showLoading({ title: '试算中…', mask: true })
+			}
 			previewRecycleCancel(this.orderNo)
 				.then((data) => {
-					uni.hideLoading()
+					if (initial) this.hideLoading()
+					if (reqId !== this.previewReqId || !this.show) return
 					this.preview = data
 					this.startCooling()
 				})
 				.catch((e) => {
-					uni.hideLoading()
-					uni.showToast({ title: (e && e.message) || '退订试算失败', icon: 'none' })
-					this.close()
+					if (initial) this.hideLoading()
+					if (reqId !== this.previewReqId || !this.show) return
+					if (initial) {
+						uni.showToast({ title: (e && e.message) || '退订试算失败', icon: 'none' })
+						this.close()
+					}
 				})
 		},
+		schedulePreview() {
+			this.clearRefresh()
+			this.refreshTimer = setTimeout(() => {
+				this.refreshTimer = null
+				if (!this.show || !this.orderNo) return
+				this.loadPreview(false)
+			}, 300)
+		},
+		clearRefresh() {
+			if (this.refreshTimer) {
+				clearTimeout(this.refreshTimer)
+				this.refreshTimer = null
+			}
+		},
+		hideLoading() {
+			if (!this.loadingMask) return
+			this.loadingMask = false
+			uni.hideLoading()
+		},
 		close() {
+			this.clearRefresh()
+			this.previewReqId += 1
+			this.hideLoading()
 			this.stopCooling()
 			this.$emit('close')
 		},
@@ -245,8 +293,8 @@ export default {
 			}
 			if (this.coolingActive) {
 				const tip = this.coolingLeft > 0
-					? `缴纳保证金后7天内不可退订，还需等待 ${this.coolingLeftText}`
-					: '缴纳保证金后7天内不可退订'
+					? `缴纳保证金后10分钟内不可退订，还需等待 ${this.coolingLeftText}`
+					: '缴纳保证金后10分钟内不可退订'
 				uni.showToast({ title: tip, icon: 'none', duration: 2400 })
 				return
 			}

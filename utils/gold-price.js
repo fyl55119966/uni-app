@@ -17,8 +17,7 @@ export function createGoldPriceState(options = {}) {
 		gold: null,
 		displayPrice: 0,
 		priceDir: 0,
-		pricePulse: false,
-		flashing: false,
+		priceFlat: false,
 		priceText: initial > 0 ? initial.toFixed(2) : '0.00',
 		priceColor: COLORS.flat,
 		isTrading: true,
@@ -48,10 +47,6 @@ export function createGoldPriceController(vm, options = {}) {
 	let polling = false
 	let destroyed = false
 	let closedLoading = false
-	let pulseTimer = null
-	let flashTimer = null
-	let heartbeatTimer = null
-	let heartbeatDir = 0
 	let displayTimer = null
 	let pendingDisplayPrice = 0
 	let lastDisplayAt = 0
@@ -59,10 +54,6 @@ export function createGoldPriceController(vm, options = {}) {
 
 	const set = (key, value) => {
 		if (state[key] !== value) state[key] = value
-	}
-	const nextTick = (fn) => {
-		if (vm && typeof vm.$nextTick === 'function') vm.$nextTick(fn)
-		else setTimeout(fn, 0)
 	}
 	const isClosed = (gold) => !cfg.skipMarket && !!gold && gold.isTrading === false
 	const validGold = (gold) => {
@@ -82,7 +73,7 @@ export function createGoldPriceController(vm, options = {}) {
 		let color = COLORS.flat
 		if (state.priceDir === 1) color = COLORS.up
 		else if (state.priceDir === -1) color = COLORS.down
-		else {
+		else if (!state.priceFlat) {
 			const change = state.gold ? Number(state.gold.change) || 0 : 0
 			if (change > 0) color = COLORS.up
 			else if (change < 0) color = COLORS.down
@@ -98,31 +89,9 @@ export function createGoldPriceController(vm, options = {}) {
 		}
 	}
 	const stopPriceRoll = () => {
-		clearTimeout(heartbeatTimer)
-		heartbeatTimer = null
-		heartbeatDir = 0
 		clearTimeout(displayTimer)
 		displayTimer = null
 		pendingDisplayPrice = 0
-		clearTimeout(pulseTimer)
-		pulseTimer = null
-		set('pricePulse', false)
-	}
-	const pulsePrice = () => {
-		clearTimeout(pulseTimer)
-		set('pricePulse', false)
-		nextTick(() => {
-			set('pricePulse', true)
-			pulseTimer = setTimeout(() => set('pricePulse', false), 280)
-		})
-	}
-	const flashPrice = () => {
-		clearTimeout(flashTimer)
-		set('flashing', false)
-		nextTick(() => {
-			set('flashing', true)
-			flashTimer = setTimeout(() => set('flashing', false), 700)
-		})
 	}
 	const setPriceInstant = (value) => {
 		stopPriceRoll()
@@ -181,9 +150,6 @@ export function createGoldPriceController(vm, options = {}) {
 		return false
 	}
 	const rollPrice = (target) => {
-		clearTimeout(heartbeatTimer)
-		heartbeatTimer = null
-		heartbeatDir = 0
 		const to = Number(target) || 0
 		if (!to) return false
 		if (!state.displayPrice) {
@@ -194,33 +160,6 @@ export function createGoldPriceController(vm, options = {}) {
 			return false
 		}
 		return applyDisplayPrice(to)
-	}
-	const heartbeatPrice = () => {
-		const base = Number(state.gold && state.gold.price) || Number(state.displayPrice) || 0
-		if (!base || displayTimer) return
-		heartbeatDir = -(heartbeatDir || 1)
-		const dir = heartbeatDir
-		const seq = [
-			Number((base + dir * 0.01).toFixed(2)),
-			Number(base.toFixed(2)),
-			Number((base - dir * 0.01).toFixed(2)),
-			Number(base.toFixed(2))
-		]
-		clearTimeout(heartbeatTimer)
-		pulsePrice()
-		let i = 0
-		const step = () => {
-			if (destroyed || !active) {
-				heartbeatTimer = null
-				return
-			}
-			set('displayPrice', seq[i])
-			syncDerived()
-			i += 1
-			if (i < seq.length) heartbeatTimer = setTimeout(step, 160)
-			else heartbeatTimer = null
-		}
-		step()
 	}
 	const loadClosedPrice = async () => {
 		if (closedLoading) return
@@ -269,9 +208,12 @@ export function createGoldPriceController(vm, options = {}) {
 		if (!state.displayPrice && nextPrice > 0) setPriceInstant(nextPrice)
 		if (priceChanged) {
 			set('ready', true)
-			if (rollPrice(nextPrice)) flashPrice()
+			set('priceFlat', false)
+			rollPrice(nextPrice)
 		} else if (nextPrice > 0) {
 			set('ready', true)
+			set('priceDir', 0)
+			set('priceFlat', true)
 		}
 		syncDerived()
 		return true
@@ -291,9 +233,6 @@ export function createGoldPriceController(vm, options = {}) {
 		try {
 			const gold = await getGoldPrice()
 			if (!validGold(gold)) throw new Error('invalid gold')
-			const prevPrice = Number(state.gold && state.gold.price) || 0
-			const nextPrice = Number(gold.price) || 0
-			const same = nextPrice > 0 && nextPrice === prevPrice
 			const wasClosed = !cfg.skipMarket && !!state.gold && state.gold.isTrading === false
 			applyGold(gold, {
 				strict: true,
@@ -309,8 +248,6 @@ export function createGoldPriceController(vm, options = {}) {
 			}
 			state.failCount = 0
 			if (currentInterval !== cfg.interval) currentInterval = cfg.interval
-			if (same) heartbeatPrice()
-			else pulsePrice()
 			if (wasClosed && typeof cfg.onTrading === 'function') cfg.onTrading(gold)
 		} catch (e) {
 			state.failCount = (state.failCount || 0) + 1
@@ -333,9 +270,6 @@ export function createGoldPriceController(vm, options = {}) {
 		active = false
 		clearTimer()
 		stopPriceRoll()
-		clearTimeout(flashTimer)
-		flashTimer = null
-		set('flashing', false)
 	}
 	const destroy = () => {
 		stop()
@@ -364,11 +298,8 @@ export function createGoldPriceController(vm, options = {}) {
 		applySnapshot,
 		setFallbackPrice,
 		loadClosedPrice,
-		heartbeatPrice,
 		rollPrice,
 		setPriceInstant,
-		pulsePrice,
-		flashPrice,
 		stopPriceRoll
 	}
 }

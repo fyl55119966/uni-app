@@ -4,11 +4,11 @@
 		<view class="sticky" :style="{ top: stickyTop + 'px' }">
 			<view class="head">
 				<text class="head__title">我的回收</text>
-				<view class="head__price">
-					<view class="head__caret" />
-					<text class="head__num">¥{{ price }}</text>
-					<text class="head__unit">/g</text>
-				</view>
+			<view class="head__price">
+				<view class="head__caret" :style="{ borderTopColor: liveColor, borderLeftColor: liveColor }" />
+				<text class="head__num" :style="{ color: liveColor }">¥{{ price }}</text>
+				<text class="head__unit" :style="{ color: liveColor }">/g</text>
+			</view>
 			</view>
 
 			<view class="tabs">
@@ -92,8 +92,9 @@
 import navBar from '@/components/nav-bar/index.vue'
 import recycleRefundSheet from '@/components/recycle-refund-sheet/index.vue'
 import { listRecycles, RECYCLE_TABS } from '@/api/recycle.js'
-import { getCoin, getGoldPrice } from '@/api/coins.js'
+import { getCoin } from '@/api/coins.js'
 import { getMine } from '@/api/mine.js'
+import { createGoldPriceState, createGoldPriceController } from '@/utils/gold-price.js'
 
 import AppToast from '@/components/app-toast/index.vue'
 import { showSuccess } from '@/utils/success-toast.js'
@@ -108,9 +109,7 @@ export default {
 			refundShow: false,
 			refundNo: '',
 			refundItem: null,
-			price: '861.42',
-			priceTimer: null,
-			priceLoading: false,
+			goldState: createGoldPriceState(),
 			tickTimer: null,
 			nowTick: Date.now(),
 			tabs: RECYCLE_TABS,
@@ -122,6 +121,14 @@ export default {
 			stickyTop: 44
 		}
 	},
+	computed: {
+		price() {
+			return this.goldState.priceText
+		},
+		liveColor() {
+			return this.goldState.priceColor || '#34342A'
+		}
+	},
 	onLoad(options = {}) {
 		if (options.from === 'pay') showSuccess('保证金缴纳成功')
 		let statusBar = 0
@@ -131,22 +138,27 @@ export default {
 		this.stickyTop = uni.upx2px(88) + statusBar
 	},
 	onShow() {
+		this.initGoldPrice().start()
 		this.load(true)
-		this.startPricePolling()
 		this.startTick()
 	},
 	onHide() {
-		this.stopPricePolling()
+		if (this._goldPrice) this._goldPrice.stop()
 		this.stopTick()
 	},
 	onUnload() {
-		this.stopPricePolling()
+		if (this._goldPrice) this._goldPrice.destroy()
 		this.stopTick()
 	},
 	onReachBottom() {
 		this.load(false)
 	},
 	methods: {
+		initGoldPrice() {
+			if (this._goldPrice) return this._goldPrice
+			this._goldPrice = createGoldPriceController(this, { state: this.goldState })
+			return this._goldPrice
+		},
 		startTick() {
 			this.stopTick()
 			this.nowTick = Date.now()
@@ -160,28 +172,6 @@ export default {
 				this.tickTimer = null
 			}
 		},
-		startPricePolling() {
-			this.stopPricePolling()
-			this.priceTimer = setInterval(() => this.pollPrice(), 2000)
-		},
-		stopPricePolling() {
-			if (this.priceTimer) {
-				clearInterval(this.priceTimer)
-				this.priceTimer = null
-			}
-		},
-		async pollPrice() {
-			if (this.priceLoading) return
-			this.priceLoading = true
-			try {
-				const gold = await getGoldPrice()
-				if (gold && gold.price) this.price = Number(gold.price).toFixed(2)
-			} catch (error) {
-				// 行情请求失败时保留上一次价格
-			} finally {
-				this.priceLoading = false
-			}
-		},
 		async load(reset = true) {
 			if (this.loading) return
 			if (!reset && !this.hasMore) return
@@ -192,7 +182,7 @@ export default {
 			this.loading = true
 			try {
 				const coin = await getCoin().catch(() => null)
-				if (coin && coin.price) this.price = Number(coin.price).toFixed(2)
+				if (coin && coin.price) this.initGoldPrice().setFallbackPrice(coin.price)
 				const res = await listRecycles({ tab: this.active, page: this.page, limit: this.limit })
 				const rows = res.list || []
 				this.list = reset ? rows : this.list.concat(rows)

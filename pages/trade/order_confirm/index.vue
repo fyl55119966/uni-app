@@ -118,7 +118,7 @@
 <script>
 import navBar from '@/components/nav-bar/index.vue'
 import { getBar } from '@/api/coins.js'
-import { getProduct, getProductMock } from '@/api/shop.js'
+import { getProduct } from '@/api/shop.js'
 import { getCheckout, createOrder } from '@/api/order.js'
 import { confirmGoldOrder, createGoldOrder } from '@/api/gold-order.js'
 import { takeQuote } from '@/utils/quote-store.js'
@@ -264,8 +264,9 @@ export default {
 				try {
 					this.detail = await getProduct(this.id)
 				} catch (error) {
-					console.warn('[order_confirm] 商品接口不可用，使用本地 mock：', error && error.message)
-					this.detail = getProductMock(this.id)
+					this.detail = null
+					uni.showToast({ title: (error && error.message) || '商品加载失败', icon: 'none' })
+					return
 				}
 			}
 			try {

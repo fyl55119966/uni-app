@@ -125,7 +125,7 @@ import navBar from '@/components/nav-bar/index.vue'
 import { getFavorites, toggleFavorite } from '@/utils/favorite.js'
 import { isLoggedIn } from '@/utils/guard.js'
 import { getBar, getCoin } from '@/api/coins.js'
-import { getProduct, getProductMock } from '@/api/shop.js'
+import { getProduct } from '@/api/shop.js'
 import { confirmGoldOrder } from '@/api/gold-order.js'
 import { setQuote } from '@/utils/quote-store.js'
 import { requireLogin, canBuyNow } from '@/utils/guard.js'
@@ -231,13 +231,7 @@ export default {
 					}
 					this.detail = bar || (await this.loadBarFromCoin())
 				} else {
-					// /goods/:id 未就绪时用本地 mock 商品，避免小店详情空白
-					try {
-						this.detail = await getProduct(this.id)
-					} catch (err) {
-						console.warn('[goods_detail] 商品接口不可用，使用本地 mock：', err && err.message)
-						this.detail = getProductMock(this.id)
-					}
+					this.detail = await getProduct(this.id)
 				}
 			} catch (e) {
 				this.detail = null
