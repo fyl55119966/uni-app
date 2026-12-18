@@ -1,40 +1,45 @@
 <template>
-	<view class="page">
-		<nav-bar title="联系客服" bg="#FFFAF0" back-icon="/static/icons/ic-back-dark.png" />
+	<view class="page-root">
+		<nav-bar title="联系客服" bg="#FFFAF0" back-icon="/static/icons/ic-back-dark.png" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="hero">
-			<view class="hero__badge">
-				<image class="hero__logo" src="/static/images/gold/logo.png" mode="aspectFit" />
-			</view>
-			<text class="hero__name">小程序</text>
-			<text class="hero__sub">官方客服中心</text>
+	<view class="hero">
+		<view class="hero__badge">
+			<image class="hero__logo" src="/static/images/gold/logo.png" mode="aspectFit" />
 		</view>
+		<text class="hero__name">小程序</text>
+		<text class="hero__sub">官方客服中心</text>
+	</view>
 
-		<view class="online">
-			<view class="online__head">
-				<view class="online__dot" />
-				<text class="online__title">在线客服</text>
-				<text class="online__time">工作时间 9:00 - 21:00</text>
-			</view>
-			<view class="online__btn" @click="consult">
-				<text class="online__play">▶</text>
-				<text>立即咨询</text>
-			</view>
+	<view class="online">
+		<view class="online__head">
+			<view class="online__dot" />
+			<text class="online__title">在线客服</text>
+			<text class="online__time">工作时间 9:00 - 21:00</text>
 		</view>
-
-		<view class="card">
-			<text class="card__title">常见问题</text>
-			<view v-for="(item, index) in faqs" :key="item.q" class="faq" :class="{ 'is-last': index === faqs.length - 1 }"
-				@click="ask(item)">
-				<view class="faq__icon" :class="'is-' + item.type">
-					<image class="faq__img" :src="item.icon" mode="aspectFit" />
-				</view>
-				<text class="faq__q">{{ item.q }}</text>
-				<text class="faq__arrow">›</text>
-			</view>
+		<view class="online__btn" @click="consult">
+			<text class="online__play">▶</text>
+			<text>立即咨询</text>
 		</view>
+	</view>
 
-		<view class="back" @click="back">返回上一页</view>
+	<view class="card">
+		<text class="card__title">常见问题</text>
+		<view v-for="(item, index) in faqs" :key="item.q" class="faq" :class="{ 'is-last': index === faqs.length - 1 }"
+			@click="ask(item)">
+			<view class="faq__icon" :class="'is-' + item.type">
+				<image class="faq__img" :src="item.icon" mode="aspectFit" />
+			</view>
+			<text class="faq__q">{{ item.q }}</text>
+			<text class="faq__arrow">›</text>
+		</view>
+	</view>
+
+	<view class="back" @click="back">返回上一页</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -239,5 +244,19 @@ export default {
 	font-size: 30rpx;
 	color: #9A9A9A;
 	text-align: center;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

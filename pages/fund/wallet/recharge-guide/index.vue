@@ -1,29 +1,34 @@
 <template>
-	<view class="page">
-		<nav-bar title="使用指引" bg="#FEFAEF" back-icon="/static/icons/ic-back-dark.png" />
+	<view class="page-root">
+		<nav-bar title="使用指引" bg="#FEFAEF" back-icon="/static/icons/ic-back-dark.png" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="guide">
-			<view class="card">
-				<view class="card__head">
-					<text class="card__title">支付宝充值</text>
-					<text class="card__sub">请按照以下步骤进行充值</text>
-					<text class="card__note">给您带来的不便，敬请谅解！</text>
-				</view>
-				<view class="card__body">
-					<text class="step">1、微信搜索「招金所有金店001」服务号。</text>
-					<text class="step">2、点击「关注服务号」。</text>
-					<text class="step">3、进入服务号底部菜单栏点击「用户充值」。</text>
-					<text class="step">4、点击微信右上角「···」。</text>
-					<text class="step">5、点击：「在浏览器中打开」，输入您的账号密码/手机验证码进行登录。</text>
-					<text class="step">6、输入充值金额，点击：「立即充值」，充值成功后则发放至您的余额账户。</text>
-				</view>
+	<view class="guide">
+		<view class="card">
+			<view class="card__head">
+				<text class="card__title">支付宝充值</text>
+				<text class="card__sub">请按照以下步骤进行充值</text>
+				<text class="card__note">给您带来的不便，敬请谅解！</text>
 			</view>
-
-			<view class="qr">
-				<image class="qr__img" src="/pages/fund/static/gzh-qr.png" mode="aspectFit" show-menu-by-longpress />
+			<view class="card__body">
+				<text class="step">1、微信搜索「招金所有金店001」服务号。</text>
+				<text class="step">2、点击「关注服务号」。</text>
+				<text class="step">3、进入服务号底部菜单栏点击「用户充值」。</text>
+				<text class="step">4、点击微信右上角「···」。</text>
+				<text class="step">5、点击：「在浏览器中打开」，输入您的账号密码/手机验证码进行登录。</text>
+				<text class="step">6、输入充值金额，点击：「立即充值」，充值成功后则发放至您的余额账户。</text>
 			</view>
-			<text class="qr__tip">长按识别公众号</text>
 		</view>
+
+		<view class="qr">
+			<image class="qr__img" src="/pages/fund/static/gzh-qr.png" mode="aspectFit" show-menu-by-longpress />
+		</view>
+		<text class="qr__tip">长按识别公众号</text>
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -120,5 +125,19 @@ export default {
 		color: #9A9A9A;
 		text-align: center;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

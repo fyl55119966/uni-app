@@ -1,152 +1,157 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="实名认证" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="tabs">
-			<view class="tabs__item is-on">个人认证</view>
+	<view class="tabs">
+		<view class="tabs__item is-on">个人认证</view>
+	</view>
+
+	<view v-if="status === STATUS.APPROVED" class="review-wrap">
+		<view class="steps">
+			<view v-for="(node, i) in steps" :key="node" class="steps__cell">
+				<view class="steps__dot is-on">{{ i + 1 }}</view>
+				<text class="steps__label is-on">{{ node }}</text>
+				<view v-if="i < steps.length - 1" class="steps__line" />
+			</view>
 		</view>
+		<view class="review">
+			<view class="review__icon review__icon--ok">
+				<view class="ok-box">
+					<view class="ok-tick" />
+				</view>
+			</view>
+			<text class="review__title">实名认证已通过</text>
+			<text class="review__desc">已完成实名认证，可以进行订购、卖出、回收和提现等资金操作。</text>
+			<view v-if="detail" class="review__rows">
+				<view class="review__row">
+					<text class="review__label">真实姓名</text>
+					<text class="review__value">{{ detail.realName }}</text>
+				</view>
+				<view class="review__row">
+					<text class="review__label">身份证号</text>
+					<text class="review__value">{{ maskCard(detail.cardId) }}</text>
+				</view>
+			</view>
+			<view class="btn btn--ghost" @click="back">返回设置</view>
+		</view>
+	</view>
 
-		<view v-if="status === STATUS.APPROVED" class="review-wrap">
+	<view v-else-if="status === STATUS.REVIEWING" class="review-wrap">
+		<view class="steps">
+			<view v-for="(node, i) in steps" :key="node" class="steps__cell">
+				<view class="steps__dot is-on">{{ i + 1 }}</view>
+				<text class="steps__label is-on">{{ node }}</text>
+				<view v-if="i < steps.length - 1" class="steps__line" />
+			</view>
+		</view>
+		<view class="review">
+			<view class="review__icon">
+				<image class="review__ico" src="/static/icons/ic-clock.png" mode="aspectFit" />
+			</view>
+			<text class="review__title">资料已提交，等待审核</text>
+			<text class="review__desc">审核完成前不能进行订购、卖出、回收和提现等资金操作。请稍后返回本页查看审核状态。</text>
+			<view v-if="detail" class="review__rows">
+				<view class="review__row">
+					<text class="review__label">真实姓名</text>
+					<text class="review__value">{{ detail.realName }}</text>
+				</view>
+				<view class="review__row">
+					<text class="review__label">身份证号</text>
+					<text class="review__value">{{ maskCard(detail.cardId) }}</text>
+				</view>
+			</view>
+			<view class="btn btn--ghost" @click="back">返回设置</view>
+		</view>
+	</view>
+
+	<template v-else>
+		<!-- 个人认证 · 上传证件 -->
+		<template v-if="tab === 'personal' && step === 1">
 			<view class="steps">
 				<view v-for="(node, i) in steps" :key="node" class="steps__cell">
-					<view class="steps__dot is-on">{{ i + 1 }}</view>
-					<text class="steps__label is-on">{{ node }}</text>
+					<view class="steps__dot" :class="{ 'is-on': step >= i + 1 }">{{ i + 1 }}</view>
+					<text class="steps__label" :class="{ 'is-on': step >= i + 1 }">{{ node }}</text>
 					<view v-if="i < steps.length - 1" class="steps__line" />
 				</view>
 			</view>
-			<view class="review">
-				<view class="review__icon review__icon--ok">
-					<view class="ok-box">
-						<view class="ok-tick" />
-					</view>
-				</view>
-				<text class="review__title">实名认证已通过</text>
-				<text class="review__desc">已完成实名认证，可以进行订购、卖出、回收和提现等资金操作。</text>
-				<view v-if="detail" class="review__rows">
-					<view class="review__row">
-						<text class="review__label">真实姓名</text>
-						<text class="review__value">{{ detail.realName }}</text>
-					</view>
-					<view class="review__row">
-						<text class="review__label">身份证号</text>
-						<text class="review__value">{{ maskCard(detail.cardId) }}</text>
-					</view>
-				</view>
-				<view class="btn btn--ghost" @click="back">返回设置</view>
+
+			<view v-if="status === STATUS.REJECTED" class="reject">
+				<text class="reject__text">上次提交未通过审核：{{ rejectReason || '请核对资料后重新提交' }}</text>
 			</view>
-		</view>
 
-		<view v-else-if="status === STATUS.REVIEWING" class="review-wrap">
-			<view class="steps">
-				<view v-for="(node, i) in steps" :key="node" class="steps__cell">
-					<view class="steps__dot is-on">{{ i + 1 }}</view>
-					<text class="steps__label is-on">{{ node }}</text>
-					<view v-if="i < steps.length - 1" class="steps__line" />
-				</view>
+			<view class="head">
+				<text class="head__title">上传身份证照片</text>
+				<text class="head__sub">请上传本人有效身份证原件，确保证件完整、文字清晰。</text>
 			</view>
-			<view class="review">
-				<view class="review__icon">
-					<image class="review__ico" src="/static/icons/ic-clock.png" mode="aspectFit" />
-				</view>
-				<text class="review__title">资料已提交，等待审核</text>
-				<text class="review__desc">审核完成前不能进行订购、卖出、回收和提现等资金操作。请稍后返回本页查看审核状态。</text>
-				<view v-if="detail" class="review__rows">
-					<view class="review__row">
-						<text class="review__label">真实姓名</text>
-						<text class="review__value">{{ detail.realName }}</text>
-					</view>
-					<view class="review__row">
-						<text class="review__label">身份证号</text>
-						<text class="review__value">{{ maskCard(detail.cardId) }}</text>
-					</view>
-				</view>
-				<view class="btn btn--ghost" @click="back">返回设置</view>
+
+			<view class="upload-card" @click="pick('front')">
+				<image v-if="form.front" class="upload-card__img" :src="form.front" mode="aspectFill" />
+				<template v-else>
+					<text class="upload-card__plus">＋</text>
+					<text class="upload-card__label">身份证人像面</text>
+				</template>
 			</view>
-		</view>
+			<view class="upload-card" @click="pick('back')">
+				<image v-if="form.back" class="upload-card__img" :src="form.back" mode="aspectFill" />
+				<template v-else>
+					<text class="upload-card__plus">＋</text>
+					<text class="upload-card__label">身份证国徽面</text>
+				</template>
+			</view>
 
-		<template v-else>
-			<!-- 个人认证 · 上传证件 -->
-			<template v-if="tab === 'personal' && step === 1">
-				<view class="steps">
-					<view v-for="(node, i) in steps" :key="node" class="steps__cell">
-						<view class="steps__dot" :class="{ 'is-on': step >= i + 1 }">{{ i + 1 }}</view>
-						<text class="steps__label" :class="{ 'is-on': step >= i + 1 }">{{ node }}</text>
-						<view v-if="i < steps.length - 1" class="steps__line" />
-					</view>
-				</view>
+			<view class="safe">
+				<image class="safe__ico" src="/static/icons/set-shield.png" mode="aspectFit" />
+				<text class="safe__text">信息安全保障中，仅用于实名审核</text>
+			</view>
 
-				<view v-if="status === STATUS.REJECTED" class="reject">
-					<text class="reject__text">上次提交未通过审核：{{ rejectReason || '请核对资料后重新提交' }}</text>
-				</view>
-
-				<view class="head">
-					<text class="head__title">上传身份证照片</text>
-					<text class="head__sub">请上传本人有效身份证原件，确保证件完整、文字清晰。</text>
-				</view>
-
-				<view class="upload-card" @click="pick('front')">
-					<image v-if="form.front" class="upload-card__img" :src="form.front" mode="aspectFill" />
-					<template v-else>
-						<text class="upload-card__plus">＋</text>
-						<text class="upload-card__label">身份证人像面</text>
-					</template>
-				</view>
-				<view class="upload-card" @click="pick('back')">
-					<image v-if="form.back" class="upload-card__img" :src="form.back" mode="aspectFill" />
-					<template v-else>
-						<text class="upload-card__plus">＋</text>
-						<text class="upload-card__label">身份证国徽面</text>
-					</template>
-				</view>
-
-				<view class="safe">
-					<image class="safe__ico" src="/static/icons/set-shield.png" mode="aspectFit" />
-					<text class="safe__text">信息安全保障中，仅用于实名审核</text>
-				</view>
-
-				<view class="btn" @click="next">下一步</view>
-			</template>
-
-			<!-- 个人认证 · 确认信息 -->
-			<template v-else-if="tab === 'personal'">
-				<view class="steps">
-					<view v-for="(node, i) in steps" :key="node" class="steps__cell">
-						<view class="steps__dot" :class="{ 'is-on': step >= i + 1 }">{{ i + 1 }}</view>
-						<text class="steps__label" :class="{ 'is-on': step >= i + 1 }">{{ node }}</text>
-						<view v-if="i < steps.length - 1" class="steps__line" />
-					</view>
-				</view>
-
-				<view class="head">
-					<text class="head__title">确认身份信息</text>
-					<text class="head__sub">请核对证件信息，提交后将进入实名审核。</text>
-				</view>
-
-				<view class="card">
-					<view class="card__row">
-						<text class="card__label">真实姓名</text>
-						<input v-model="form.realName" class="card__input" placeholder="请输入真实姓名"
-							placeholder-class="card__ph" />
-					</view>
-					<view class="card__row">
-						<text class="card__label">身份证号</text>
-						<input v-model="form.idNo" class="card__input" maxlength="18" placeholder="请输入身份证号"
-							placeholder-class="card__ph" />
-					</view>
-				</view>
-
-				<view class="agree" @click="agreed = !agreed">
-					<view class="agree__box" :class="{ 'is-on': agreed }">
-						<text v-if="agreed" class="agree__tick">✓</text>
-					</view>
-					<text class="agree__text">本人确认以上资料真实有效，并授权用于实名认证</text>
-				</view>
-
-				<view class="btn" @click="submit">提交认证</view>
-			</template>
-
+			<view class="btn" @click="next">下一步</view>
 		</template>
+
+		<!-- 个人认证 · 确认信息 -->
+		<template v-else-if="tab === 'personal'">
+			<view class="steps">
+				<view v-for="(node, i) in steps" :key="node" class="steps__cell">
+					<view class="steps__dot" :class="{ 'is-on': step >= i + 1 }">{{ i + 1 }}</view>
+					<text class="steps__label" :class="{ 'is-on': step >= i + 1 }">{{ node }}</text>
+					<view v-if="i < steps.length - 1" class="steps__line" />
+				</view>
+			</view>
+
+			<view class="head">
+				<text class="head__title">确认身份信息</text>
+				<text class="head__sub">请核对证件信息，提交后将进入实名审核。</text>
+			</view>
+
+			<view class="card">
+				<view class="card__row">
+					<text class="card__label">真实姓名</text>
+					<input v-model="form.realName" class="card__input" placeholder="请输入真实姓名"
+						placeholder-class="card__ph" />
+				</view>
+				<view class="card__row">
+					<text class="card__label">身份证号</text>
+					<input v-model="form.idNo" class="card__input" maxlength="18" placeholder="请输入身份证号"
+						placeholder-class="card__ph" />
+				</view>
+			</view>
+
+			<view class="agree" @click="agreed = !agreed">
+				<view class="agree__box" :class="{ 'is-on': agreed }">
+					<text v-if="agreed" class="agree__tick">✓</text>
+				</view>
+				<text class="agree__text">本人确认以上资料真实有效，并授权用于实名认证</text>
+			</view>
+
+			<view class="btn" @click="submit">提交认证</view>
+		</template>
+
+	</template>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -831,5 +836,19 @@ export default {
 	50% {
 		opacity: 0.4;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

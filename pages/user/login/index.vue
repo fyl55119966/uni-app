@@ -1,6 +1,10 @@
 <template>
-	<view class="page" :style="{ '--status-bar-height': statusBarHeight + 'px' }">
+	
+	<view class="page-root">
 		<nav-bar title="登录" fixed bg="#FFFAEF" back-to="/pages/home/index" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page" :style="{ '--status-bar-height': statusBarHeight + 'px' }">
+		
 
 		<view class="brand">
 			<view class="brand__logo">
@@ -87,6 +91,9 @@
 			</view>
 		</view>
 
+		
+	</view>
+		</scroll-view>
 		<view v-if="showWechatTip" class="tip-mask" @click="showWechatTip = false">
 			<view class="tip" @click.stop>
 				<text class="tip__tag">协议确认</text>
@@ -100,7 +107,7 @@
 			</view>
 		</view>
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -768,5 +775,19 @@ export default {
 		width: 44rpx;
 		height: 44rpx;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

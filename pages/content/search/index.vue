@@ -1,52 +1,56 @@
 <template>
-	<view class="page">
-		<view class="head">
-			<text class="head__back" @click="back">‹</text>
-			<view class="head__box">
-				<image class="head__icon" src="/static/icons/ic-search.png" mode="aspectFit" />
-				<input v-model="keyword" class="head__input" confirm-type="search" placeholder="搜索金条、饰品、银饰"
-					@confirm="search" />
-			</view>
-			<text class="head__action" @click="search">搜索</text>
+	<view class="page-root">
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	<view class="head">
+		<text class="head__back" @click="back">‹</text>
+		<view class="head__box">
+			<image class="head__icon" src="/static/icons/ic-search.png" mode="aspectFit" />
+			<input v-model="keyword" class="head__input" confirm-type="search" placeholder="搜索金条、饰品、银饰"
+				@confirm="search" />
 		</view>
+		<text class="head__action" @click="search">搜索</text>
+	</view>
 
-		<view v-if="!searched" class="panels">
-			<view class="panel">
-				<view class="panel__head">
-					<text class="panel__title">搜索历史</text>
-					<text v-if="history.length" class="panel__clear" @click="clearHistory">清空</text>
-				</view>
-				<view class="chips">
-					<text v-for="item in history" :key="item" class="chip" @click="useKeyword(item)">{{ item }}</text>
-					<text v-if="!history.length" class="panel__empty">还没有搜索记录</text>
-				</view>
+	<view v-if="!searched" class="panels">
+		<view class="panel">
+			<view class="panel__head">
+				<text class="panel__title">搜索历史</text>
+				<text v-if="history.length" class="panel__clear" @click="clearHistory">清空</text>
 			</view>
-
-			<view class="panel">
-				<text class="panel__title">热门搜索</text>
-				<view class="chips">
-					<text v-for="item in hot" :key="item" class="chip is-hot" @click="useKeyword(item)">{{ item }}</text>
-				</view>
-			</view>
-
-			<view class="links">
-				<text class="links__item" @click="go('/pages/content/category/index')">按分类浏览 ›</text>
-				<text class="links__item" @click="go('/pages/user/favorite/index')">我的收藏 ›</text>
+			<view class="chips">
+				<text v-for="item in history" :key="item" class="chip" @click="useKeyword(item)">{{ item }}</text>
+				<text v-if="!history.length" class="panel__empty">还没有搜索记录</text>
 			</view>
 		</view>
 
-		<view v-else class="results">
-			<view v-if="loading" class="loading">搜索中…</view>
-			<view v-for="item in results" :key="item.id" class="row" @click="open(item)">
-				<image class="row__img" :src="item.images ? item.images[0] : item.image" mode="aspectFill" />
-				<view class="row__body">
-					<text class="row__title">{{ item.title }}</text>
-					<text class="row__meta">{{ item.category }}{{ item.gram ? ' · ' + item.gram + 'g' : '' }}</text>
-					<text class="row__price">¥{{ money(item.price) }}</text>
-				</view>
+		<view class="panel">
+			<text class="panel__title">热门搜索</text>
+			<view class="chips">
+				<text v-for="item in hot" :key="item" class="chip is-hot" @click="useKeyword(item)">{{ item }}</text>
 			</view>
-			<g-empty v-if="!loading && !results.length" text="没有找到相关商品" desc="换个关键词试试，例如「金条」「手镯」" />
 		</view>
+
+		<view class="links">
+			<text class="links__item" @click="go('/pages/content/category/index')">按分类浏览 ›</text>
+			<text class="links__item" @click="go('/pages/user/favorite/index')">我的收藏 ›</text>
+		</view>
+	</view>
+
+	<view v-else class="results">
+		<view v-if="loading" class="loading">搜索中…</view>
+		<view v-for="item in results" :key="item.id" class="row" @click="open(item)">
+			<image class="row__img" :src="item.images ? item.images[0] : item.image" mode="aspectFill" />
+			<view class="row__body">
+				<text class="row__title">{{ item.title }}</text>
+				<text class="row__meta">{{ item.category }}{{ item.gram ? ' · ' + item.gram + 'g' : '' }}</text>
+				<text class="row__price">¥{{ money(item.price) }}</text>
+			</view>
+		</view>
+		<g-empty v-if="!loading && !results.length" text="没有找到相关商品" desc="换个关键词试试，例如「金条」「手镯」" />
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -277,5 +281,19 @@ export default {
 		font-weight: 700;
 		color: $gold-600;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

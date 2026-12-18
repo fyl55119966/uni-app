@@ -1,35 +1,40 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="重置登录密码" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="head">
-			<text class="head__title">重置登录密码</text>
-			<text class="head__desc">短信验证码安全校验接入后，将发送至已绑定手机号 180****3002</text>
+	<view class="head">
+		<text class="head__title">重置登录密码</text>
+		<text class="head__desc">短信验证码安全校验接入后，将发送至已绑定手机号 180****3002</text>
+	</view>
+
+	<view class="card">
+		<view class="field">
+			<text class="field__label">验证码</text>
+			<input v-model="code" class="field__input" type="number" maxlength="6" placeholder="请输入验证码"
+				placeholder-class="field__ph" />
+			<text class="field__code" :class="{ 'is-off': left > 0 }" @click="sendCode">{{ left > 0 ? left + 's' : '获取验证码' }}</text>
 		</view>
-
-		<view class="card">
-			<view class="field">
-				<text class="field__label">验证码</text>
-				<input v-model="code" class="field__input" type="number" maxlength="6" placeholder="请输入验证码"
-					placeholder-class="field__ph" />
-				<text class="field__code" :class="{ 'is-off': left > 0 }" @click="sendCode">{{ left > 0 ? left + 's' : '获取验证码' }}</text>
-			</view>
-			<view class="field">
-				<text class="field__label">新密码</text>
-				<input v-model="password" class="field__input" password maxlength="16" placeholder="请输入新登录密码"
-					placeholder-class="field__ph" />
-			</view>
-			<view class="field">
-				<text class="field__label">确认密码</text>
-				<input v-model="confirm" class="field__input" password maxlength="16" placeholder="请再次输入"
-					placeholder-class="field__ph" />
-			</view>
+		<view class="field">
+			<text class="field__label">新密码</text>
+			<input v-model="password" class="field__input" password maxlength="16" placeholder="请输入新登录密码"
+				placeholder-class="field__ph" />
 		</view>
+		<view class="field">
+			<text class="field__label">确认密码</text>
+			<input v-model="confirm" class="field__input" password maxlength="16" placeholder="请再次输入"
+				placeholder-class="field__ph" />
+		</view>
+	</view>
 
-		<text class="note">登录密码更新后，其他设备上的登录状态将失效。</text>
+	<text class="note">登录密码更新后，其他设备上的登录状态将失效。</text>
 
-		<view class="btn" @click="submit">确认修改</view>
+	<view class="btn" @click="submit">确认修改</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -173,5 +178,19 @@ export default {
 	font-weight: 700;
 	color: #352811;
 	background: $gold-gradient;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

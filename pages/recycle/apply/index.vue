@@ -1,8 +1,9 @@
 <template>
-	<view class="page">
-		<view class="navwrap">
-			<nav-bar title="回收申请" back-icon="/static/icons/ic-back-dark.png" bg="#FFFAF0" />
-		</view>
+	
+	<view class="page-root">
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="steps">
 			<view v-for="(item, i) in steps" :key="item.label" class="steps__item">
@@ -79,6 +80,15 @@
 
 		<text class="note">{{ noteText }}</text>
 
+		
+		
+
+		
+	</view>
+		</scroll-view>
+		<view class="navwrap">
+			<nav-bar title="回收申请" back-icon="/static/icons/ic-back-dark.png" bg="#FFFAF0" />
+		</view>
 		<view class="footbar">
 			<view v-if="shortfall > 0" class="footbar__tip">
 				<text>余额不足，还需充值 ¥{{ shortfall.toFixed(2) }}（当前余额 ¥{{ displayBalance.toFixed(2) }}）</text>
@@ -93,12 +103,11 @@
 			<view class="submit" @click="submit">{{ shortfall > 0 ? '余额不足，去充值' : '立即预约' }}</view>
 		</view>
 		<view v-if="pickerVisible" class="picker-mask" @click="closePicker" @touchmove.stop.prevent />
-
 		<view v-if="pickerVisible" class="picker" @touchmove.stop.prevent>
 			<view class="picker__handle" />
 			<text class="picker__title">选择回收商品</text>
 			<text class="picker__sub">选择常用商品，或在列表底部手动输入克重</text>
-			<scroll-view scroll-y class="picker__list">
+			<scroll-view scroll-y class="picker__list" :show-scrollbar="false">
 				<view v-for="item in products" :key="item.skuId" class="picker__row" @click="pickSkuId = item.skuId">
 					<view class="picker__radio" :class="{ 'is-on': pickSkuId === item.skuId }" />
 					<image class="picker__thumb" :src="item.image" mode="aspectFill" />
@@ -126,7 +135,7 @@
 			</view>
 		</view>
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -853,6 +862,12 @@ export default {
 	&__list {
 		max-height: 62vh;
 		margin-top: 16rpx;
+
+		&::-webkit-scrollbar {
+			display: none;
+			width: 0;
+			height: 0;
+		}
 	}
 
 	&__row {
@@ -982,4 +997,18 @@ export default {
 	}
 }
 
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
+}
 </style>

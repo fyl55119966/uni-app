@@ -3,7 +3,7 @@
 		<nav-bar title="投资金条回收" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png"
 			hairline hairline-color="#EFE6D3" />
 
-		<scroll-view class="body" scroll-y>
+		<scroll-view class="body" scroll-y :show-scrollbar="false">
 			<view class="paper">
 				<text class="paper__title">投资金条回收电子合同</text>
 
@@ -72,6 +72,12 @@ export default {
 .body {
 	flex: 1;
 	background: #fff;
+
+	&::-webkit-scrollbar {
+		display: none;
+		width: 0;
+		height: 0;
+	}
 }
 
 .paper {

@@ -1,22 +1,27 @@
 <template>
-	<view class="page">
-		<nav-bar title="消息中心" />
+	<view class="page-root">
+		<nav-bar title="消息中心" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view v-if="list.length" class="list">
-			<view v-for="item in list" :key="item.id" class="card" @click="open(item)">
-				<view class="card__head">
-					<view class="card__dot" :class="{ 'is-unread': !item.read }" />
-					<text class="card__title">{{ item.title }}</text>
-					<text class="card__time">{{ item.time }}</text>
-				</view>
-				<text class="card__body">{{ item.body }}</text>
+	<view v-if="list.length" class="list">
+		<view v-for="item in list" :key="item.id" class="card" @click="open(item)">
+			<view class="card__head">
+				<view class="card__dot" :class="{ 'is-unread': !item.read }" />
+				<text class="card__title">{{ item.title }}</text>
+				<text class="card__time">{{ item.time }}</text>
 			</view>
+			<text class="card__body">{{ item.body }}</text>
 		</view>
+	</view>
 
-		<view v-else class="empty">
-			<text class="empty__icon">🔔</text>
-			<text class="empty__title">暂无消息</text>
-		</view>
+	<view v-else class="empty">
+		<text class="empty__icon">🔔</text>
+		<text class="empty__title">暂无消息</text>
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -114,5 +119,19 @@ export default {
 		font-size: 26rpx;
 		color: $gold-ink-300;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

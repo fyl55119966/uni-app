@@ -1,53 +1,58 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="个人资料" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="avatar-card" @click="chooseAvatar">
-			<view class="avatar-card__pic">
-				<image class="avatar-card__img" :src="avatarSrc" mode="aspectFill" />
-				<view v-if="uploading" class="avatar-card__mask" />
-			</view>
-			<view class="avatar-card__body">
-				<text class="avatar-card__title">修改头像</text>
-				<text class="avatar-card__hint">{{ uploading ? '正在上传，请稍候…' : '点击上传头像，支持相册或拍照' }}</text>
-			</view>
-			<text class="avatar-card__arrow">›</text>
+	<view class="avatar-card" @click="chooseAvatar">
+		<view class="avatar-card__pic">
+			<image class="avatar-card__img" :src="avatarSrc" mode="aspectFill" />
+			<view v-if="uploading" class="avatar-card__mask" />
 		</view>
+		<view class="avatar-card__body">
+			<text class="avatar-card__title">修改头像</text>
+			<text class="avatar-card__hint">{{ uploading ? '正在上传，请稍候…' : '点击上传头像，支持相册或拍照' }}</text>
+		</view>
+		<text class="avatar-card__arrow">›</text>
+	</view>
 
-		<view class="card">
-			<view class="row">
-				<text class="row__label">昵称</text>
-				<input v-model="form.name" class="row__input" maxlength="20" placeholder="请输入昵称"
-					placeholder-class="row__ph" />
-			</view>
-			<view class="row">
-				<text class="row__label">绑定手机号</text>
-				<text class="row__value">{{ phoneText }}</text>
-			</view>
-			<view class="row" @click="openAddress">
-				<text class="row__label">收货地址</text>
-				<text class="row__value row__value--right">管理收货地址</text>
-				<text class="row__arrow">›</text>
-			</view>
-			<view class="row">
-				<text class="row__label">性别</text>
-				<view class="chips">
-					<text v-for="item in genders" :key="item" class="chips__item"
-						:class="{ 'is-on': form.gender === item }" @click="form.gender = item">{{ item }}</text>
-				</view>
-			</view>
-			<view class="row">
-				<text class="row__label">邮箱</text>
-				<input v-model="form.email" class="row__input" placeholder="请输入邮箱" placeholder-class="row__ph" />
-			</view>
-			<view class="row">
-				<text class="row__label">注册时间</text>
-				<text class="row__value">{{ registerText }}</text>
+	<view class="card">
+		<view class="row">
+			<text class="row__label">昵称</text>
+			<input v-model="form.name" class="row__input" maxlength="20" placeholder="请输入昵称"
+				placeholder-class="row__ph" />
+		</view>
+		<view class="row">
+			<text class="row__label">绑定手机号</text>
+			<text class="row__value">{{ phoneText }}</text>
+		</view>
+		<view class="row" @click="openAddress">
+			<text class="row__label">收货地址</text>
+			<text class="row__value row__value--right">管理收货地址</text>
+			<text class="row__arrow">›</text>
+		</view>
+		<view class="row">
+			<text class="row__label">性别</text>
+			<view class="chips">
+				<text v-for="item in genders" :key="item" class="chips__item"
+					:class="{ 'is-on': form.gender === item }" @click="form.gender = item">{{ item }}</text>
 			</view>
 		</view>
+		<view class="row">
+			<text class="row__label">邮箱</text>
+			<input v-model="form.email" class="row__input" placeholder="请输入邮箱" placeholder-class="row__ph" />
+		</view>
+		<view class="row">
+			<text class="row__label">注册时间</text>
+			<text class="row__value">{{ registerText }}</text>
+		</view>
+	</view>
 
-		<view class="save-btn" @click="save">保存资料</view>
+	<view class="save-btn" @click="save">保存资料</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -485,5 +490,19 @@ export default {
 	font-size: 32rpx;
 	color: #352811;
 	background: $gold-gradient;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

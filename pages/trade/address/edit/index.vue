@@ -1,37 +1,42 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar :title="form.id ? '编辑收货地址' : '新增收货地址'" bg="#FFFAF0" color="#1F1F1F"
-			back-icon="/static/icons/ic-back-dark.png" hairline hairline-color="#EFE6D3" />
+		back-icon="/static/icons/ic-back-dark.png" hairline hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="card">
-			<view class="row">
-				<text class="row__label">收货人</text>
-				<input v-model="form.name" class="row__input" placeholder="请输入收货人姓名" placeholder-class="row__ph" />
-			</view>
-			<view class="row">
-				<text class="row__label">手机号</text>
-				<input v-model="form.phone" class="row__input" type="number" maxlength="11" placeholder="请输入手机号"
-					placeholder-class="row__ph" />
-			</view>
-			<view class="row">
-				<text class="row__label">所在地区</text>
-				<input v-model="form.region" class="row__input" placeholder="省 / 市 / 区" placeholder-class="row__ph" />
-			</view>
-			<view class="row row--area">
-				<text class="row__label">详细地址</text>
-				<textarea v-model="form.detail" class="row__area" placeholder="街道、楼栋、门牌号" placeholder-class="row__ph"
-					maxlength="120" auto-height />
-			</view>
-			<view class="row row--switch">
-				<text class="row__label">设为默认地址</text>
-				<switch class="row__switch" :checked="form.isDefault" color="#C8A24A"
-					@change="form.isDefault = $event.detail.value" />
-			</view>
+	<view class="card">
+		<view class="row">
+			<text class="row__label">收货人</text>
+			<input v-model="form.name" class="row__input" placeholder="请输入收货人姓名" placeholder-class="row__ph" />
 		</view>
+		<view class="row">
+			<text class="row__label">手机号</text>
+			<input v-model="form.phone" class="row__input" type="number" maxlength="11" placeholder="请输入手机号"
+				placeholder-class="row__ph" />
+		</view>
+		<view class="row">
+			<text class="row__label">所在地区</text>
+			<input v-model="form.region" class="row__input" placeholder="省 / 市 / 区" placeholder-class="row__ph" />
+		</view>
+		<view class="row row--area">
+			<text class="row__label">详细地址</text>
+			<textarea v-model="form.detail" class="row__area" placeholder="街道、楼栋、门牌号" placeholder-class="row__ph"
+				maxlength="120" auto-height />
+		</view>
+		<view class="row row--switch">
+			<text class="row__label">设为默认地址</text>
+			<switch class="row__switch" :checked="form.isDefault" color="#C8A24A"
+				@change="form.isDefault = $event.detail.value" />
+		</view>
+	</view>
 
-		<text class="tip">请填写真实有效的收货信息，订单提交后将按此地址安排提货或配送。</text>
+	<text class="tip">请填写真实有效的收货信息，订单提交后将按此地址安排提货或配送。</text>
 
-		<view class="save" @click="save">保存地址</view>
+	<view class="save" @click="save">保存地址</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -164,5 +169,19 @@ export default {
 	font-size: 32rpx;
 	color: #352811;
 	background: $gold-gradient;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

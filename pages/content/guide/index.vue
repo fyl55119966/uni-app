@@ -1,22 +1,27 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="新手教程" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view v-for="item in guides" :key="item.id" class="card" @click="open(item)">
-			<view class="card__body">
-				<text class="card__title">{{ item.title }}</text>
-				<view class="card__meta">
-					<text class="card__pill">官方</text>
-					<text class="card__reads">{{ item.reads }} 阅读</text>
-				</view>
-			</view>
-			<view class="card__thumb">
-				<image class="card__img" :src="item.image || '/static/images/gold/logo.png'" mode="aspectFit" />
+	<view v-for="item in guides" :key="item.id" class="card" @click="open(item)">
+		<view class="card__body">
+			<text class="card__title">{{ item.title }}</text>
+			<view class="card__meta">
+				<text class="card__pill">官方</text>
+				<text class="card__reads">{{ item.reads }} 阅读</text>
 			</view>
 		</view>
+		<view class="card__thumb">
+			<image class="card__img" :src="item.image || '/static/images/gold/logo.png'" mode="aspectFit" />
+		</view>
+	</view>
 
-		<view class="more" @click="wiki">查看黄金百科</view>
+	<view class="more" @click="wiki">查看黄金百科</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -125,5 +130,19 @@ export default {
 	font-size: 30rpx;
 	font-weight: 600;
 	color: #A87820;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

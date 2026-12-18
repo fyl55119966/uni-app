@@ -1,6 +1,10 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="回收详情" bg="#FFFAF0" back-icon="/static/icons/ic-back-dark.png" :back-to="backTo" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<block v-if="order">
 			<view class="status">
@@ -121,7 +125,16 @@
 				@success="onRefunded"
 			/>
 
-			<view class="bar">
+			
+		</block>
+
+		<view v-else-if="!loading" class="empty">
+			<text class="empty__text">{{ errorText || '回收单不存在或已删除' }}</text>
+		</view>
+		
+	</view>
+		</scroll-view>
+		<view v-if="order" class="bar">
 				<template v-if="order.status === 10 && !order.payTime">
 					<view class="bar__btn is-primary is-full" @click="payDeposit">缴纳保证金</view>
 				</template>
@@ -134,14 +147,9 @@
 					<view class="bar__btn is-primary is-full" @click="backList">返回订单列表</view>
 				</template>
 			</view>
-		</block>
-
-		<view v-else-if="!loading" class="empty">
-			<text class="empty__text">{{ errorText || '回收单不存在或已删除' }}</text>
-		</view>
 		<app-toast />
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -582,5 +590,19 @@ export default {
 		font-size: 28rpx;
 		color: #8B8378;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

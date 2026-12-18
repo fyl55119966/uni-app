@@ -1,6 +1,10 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="我的订单" bg="#FFFAF0" back-icon="/static/icons/ic-back-dark.png" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 		<view class="sticky" :style="{ top: stickyTop + 'px' }">
 			<view class="head">
 				<text class="head__title">我的回收</text>
@@ -83,10 +87,14 @@
 			<text class="empty__text">暂无回收订单</text>
 		</view>
 
+		
+		
+	</view>
+		</scroll-view>
 		<recycle-refund-sheet :show="refundShow" :order-no="refundNo" :image="refundItem ? refundItem.productImage : ''" :num="refundItem ? refundItem.num : 1" :price="price" @close="refundShow = false" @success="onRefunded" />
 		<app-toast />
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -131,11 +139,8 @@ export default {
 	},
 	onLoad(options = {}) {
 		if (options.from === 'pay') showSuccess('保证金缴纳成功')
-		let statusBar = 0
-		try {
-			statusBar = uni.getSystemInfoSync().statusBarHeight || 0
-		} catch (error) {}
-		this.stickyTop = uni.upx2px(88) + statusBar
+		// 导航栏已移出 scroll-view，吸顶标题相对滚动区顶部贴 0
+		this.stickyTop = 0
 	},
 	onShow() {
 		this.initGoldPrice().start()
@@ -587,5 +592,19 @@ export default {
 		font-size: 26rpx;
 		color: $gold-ink-300;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

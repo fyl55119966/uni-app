@@ -1,29 +1,34 @@
 <template>
-	<view class="page">
-		<nav-bar title="充值记录" bg="#FBF7EE" back-icon="/static/icons/ic-back-dark.png" />
+	<view class="page-root">
+		<nav-bar title="充值记录" bg="#FBF7EE" back-icon="/static/icons/ic-back-dark.png" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="filters">
-			<view v-for="tab in tabs" :key="tab.key" class="filters__item"
-				:class="{ 'is-active': active === tab.key }" @click="active = tab.key">{{ tab.label }}</view>
-		</view>
+	<view class="filters">
+		<view v-for="tab in tabs" :key="tab.key" class="filters__item"
+			:class="{ 'is-active': active === tab.key }" @click="active = tab.key">{{ tab.label }}</view>
+	</view>
 
-		<view class="sync-row">
-			<view class="sync" @click="sync">同步支付状态</view>
-		</view>
+	<view class="sync-row">
+		<view class="sync" @click="sync">同步支付状态</view>
+	</view>
 
-		<view class="list">
-			<view v-for="item in filtered" :key="item.id" class="card">
-				<view class="card__head">
-					<text class="card__title" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
-					<text class="card__time">{{ fmtTime(item.createdAt) }}</text>
-				</view>
-				<text class="card__amount">¥{{ money(item.amount) }}</text>
-				<view class="card__hr" />
-				<text class="card__foot" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
+	<view class="list">
+		<view v-for="item in filtered" :key="item.id" class="card">
+			<view class="card__head">
+				<text class="card__title" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
+				<text class="card__time">{{ fmtTime(item.createdAt) }}</text>
 			</view>
+			<text class="card__amount">¥{{ money(item.amount) }}</text>
+			<view class="card__hr" />
+			<text class="card__foot" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
 		</view>
+	</view>
 
-		<text v-if="!filtered.length" class="empty">暂无充值记录</text>
+	<text v-if="!filtered.length" class="empty">暂无充值记录</text>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -219,5 +224,19 @@ export default {
 	text-align: center;
 	font-size: 26rpx;
 	color: #9A958C;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

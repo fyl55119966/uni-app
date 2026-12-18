@@ -1,89 +1,94 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="设置" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="group">
-			<text class="group__title">账户资料</text>
-			<view class="card">
-				<view class="row" @click="go('/pages/user/profile/index')">
-					<image class="row__icon" src="/static/icons/set-person.png" mode="aspectFit" />
-					<view class="row__body">
-						<text class="row__label">个人资料</text>
-						<text class="row__desc">头像、昵称与联系方式</text>
-					</view>
-					<text class="row__arrow">›</text>
+	<view class="group">
+		<text class="group__title">账户资料</text>
+		<view class="card">
+			<view class="row" @click="go('/pages/user/profile/index')">
+				<image class="row__icon" src="/static/icons/set-person.png" mode="aspectFit" />
+				<view class="row__body">
+					<text class="row__label">个人资料</text>
+					<text class="row__desc">头像、昵称与联系方式</text>
 				</view>
-				<view class="row" @click="go('/pages/recycle/realname/index')">
-					<image class="row__icon" src="/static/icons/set-verify.png" mode="aspectFit" />
-					<view class="row__body">
-						<text class="row__label">实名认证</text>
-						<text class="row__desc">{{ realnameText }}</text>
-					</view>
-					<text class="row__arrow">›</text>
+				<text class="row__arrow">›</text>
+			</view>
+			<view class="row" @click="go('/pages/recycle/realname/index')">
+				<image class="row__icon" src="/static/icons/set-verify.png" mode="aspectFit" />
+				<view class="row__body">
+					<text class="row__label">实名认证</text>
+					<text class="row__desc">{{ realnameText }}</text>
 				</view>
-				<view class="row" @click="go('/pages/trade/address/list/index')">
-					<image class="row__icon" src="/static/icons/set-address.png" mode="aspectFit" />
-					<view class="row__body">
-						<text class="row__label">收货地址</text>
-						<text class="row__desc">管理常用收货信息</text>
-					</view>
-					<text class="row__arrow">›</text>
+				<text class="row__arrow">›</text>
+			</view>
+			<view class="row" @click="go('/pages/trade/address/list/index')">
+				<image class="row__icon" src="/static/icons/set-address.png" mode="aspectFit" />
+				<view class="row__body">
+					<text class="row__label">收货地址</text>
+					<text class="row__desc">管理常用收货信息</text>
 				</view>
+				<text class="row__arrow">›</text>
 			</view>
 		</view>
+	</view>
 
-		<view class="group">
-			<text class="group__title">账户安全</text>
-			<view class="card">
-				<view class="row" @click="go('/pages/recycle/security/reset/index')">
-					<image class="row__icon" src="/static/icons/set-shield.png" mode="aspectFit" />
-					<view class="row__body">
-						<text class="row__label">登录密码</text>
-						<text class="row__desc">短信验证码校验</text>
-					</view>
-					<text class="row__arrow">›</text>
+	<view class="group">
+		<text class="group__title">账户安全</text>
+		<view class="card">
+			<view class="row" @click="go('/pages/recycle/security/reset/index')">
+				<image class="row__icon" src="/static/icons/set-shield.png" mode="aspectFit" />
+				<view class="row__body">
+					<text class="row__label">登录密码</text>
+					<text class="row__desc">短信验证码校验</text>
 				</view>
-				<view class="row" @click="go('/pages/recycle/security/pay/index')">
-					<image class="row__icon" src="/static/icons/set-shield-check.png" mode="aspectFit" />
-					<view class="row__body">
-						<text class="row__label">支付密码</text>
-						<text class="row__desc">6 位数字密码</text>
-					</view>
-					<text class="row__arrow">›</text>
+				<text class="row__arrow">›</text>
+			</view>
+			<view class="row" @click="go('/pages/recycle/security/pay/index')">
+				<image class="row__icon" src="/static/icons/set-shield-check.png" mode="aspectFit" />
+				<view class="row__body">
+					<text class="row__label">支付密码</text>
+					<text class="row__desc">6 位数字密码</text>
 				</view>
-				<view class="row" @click="go('/pages/recycle/security/cancel/index')">
-					<image class="row__icon" src="/static/icons/set-close.png" mode="aspectFit" />
-					<view class="row__body">
-						<text class="row__label">注销账号</text>
-						<text class="row__desc">短信验证码校验</text>
-					</view>
-					<text class="row__arrow">›</text>
+				<text class="row__arrow">›</text>
+			</view>
+			<view class="row" @click="go('/pages/recycle/security/cancel/index')">
+				<image class="row__icon" src="/static/icons/set-close.png" mode="aspectFit" />
+				<view class="row__body">
+					<text class="row__label">注销账号</text>
+					<text class="row__desc">短信验证码校验</text>
 				</view>
+				<text class="row__arrow">›</text>
 			</view>
 		</view>
+	</view>
 
-		<view class="group">
-			<text class="group__title">服务与绑定</text>
-			<view class="card">
-				<view class="row" @click="go('/pages/invite/index')">
-					<image class="row__icon" src="/static/icons/set-person.png" mode="aspectFit" />
-					<view class="row__body">
-						<text class="row__label">邀请码</text>
-						<text class="row__desc">查看邀请码与邀请奖励</text>
-					</view>
-					<text class="row__arrow">›</text>
+	<view class="group">
+		<text class="group__title">服务与绑定</text>
+		<view class="card">
+			<view class="row" @click="go('/pages/invite/index')">
+				<image class="row__icon" src="/static/icons/set-person.png" mode="aspectFit" />
+				<view class="row__body">
+					<text class="row__label">邀请码</text>
+					<text class="row__desc">查看邀请码与邀请奖励</text>
 				</view>
-				<view class="row" @click="bindWechat">
-					<image class="row__icon" src="/static/icons/set-shield.png" mode="aspectFit" />
-					<view class="row__body">
-						<text class="row__label">微信绑定</text>
-						<text class="row__desc">{{ wechatBound ? '已绑定' : '未绑定' }}</text>
-					</view>
-					<text class="row__arrow">›</text>
+				<text class="row__arrow">›</text>
+			</view>
+			<view class="row" @click="bindWechat">
+				<image class="row__icon" src="/static/icons/set-shield.png" mode="aspectFit" />
+				<view class="row__body">
+					<text class="row__label">微信绑定</text>
+					<text class="row__desc">{{ wechatBound ? '已绑定' : '未绑定' }}</text>
 				</view>
+				<text class="row__arrow">›</text>
 			</view>
 		</view>
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -195,5 +200,19 @@ export default {
 		line-height: 1;
 		color: #C9C4BC;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

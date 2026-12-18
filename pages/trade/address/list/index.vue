@@ -1,7 +1,11 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="收货地址" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
 			hairline-color="#EFE6D3" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view v-if="list.length" class="list">
 			<view v-for="item in list" :key="item.id" class="card" @click="choose(item)">
@@ -30,12 +34,16 @@
 			<text class="empty__desc">添加常用地址后，下单时可快速选择</text>
 		</view>
 
+		
+		
+	</view>
+		</scroll-view>
 		<view class="bar">
 			<view class="bar__btn" @click="add">＋ 新增收货地址</view>
 		</view>
 		<app-toast />
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -272,5 +280,19 @@ export default {
 	font-size: 32rpx;
 	color: #352811;
 	background: $gold-gradient;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

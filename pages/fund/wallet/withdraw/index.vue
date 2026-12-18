@@ -1,7 +1,11 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="提现" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
 			hairline-color="#EFE6D3" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="to" @click="openCards">
 			<text class="to__label">提现到</text>
@@ -37,6 +41,13 @@
 			<text v-for="(item, index) in notices" :key="index" class="notice__p">{{ index + 1 }}. {{ item }}</text>
 		</view>
 
+		
+
+		
+
+		
+	</view>
+		</scroll-view>
 		<view class="bar">
 			<view class="bar__btn" :class="{ 'is-disabled': !canSubmit || submitting }" @click="submit">{{ submitting ? '提交中…' : '提现' }}</view>
 			<view class="bar__records" @click="openRecords">
@@ -44,11 +55,9 @@
 				<text class="bar__records-text">查看提现记录</text>
 			</view>
 		</view>
-
 		<view v-if="tipText" class="tip">
 			<text class="tip__text">{{ tipText }}</text>
 		</view>
-
 		<view v-if="showPwd" class="mask" @click="showPwd = false">
 			<view class="dialog" @click.stop>
 				<text class="dialog__title">输入支付密码</text>
@@ -61,7 +70,7 @@
 			</view>
 		</view>
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -512,5 +521,19 @@ export default {
 		color: #352811;
 		font-weight: 600;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

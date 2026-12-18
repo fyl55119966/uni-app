@@ -1,32 +1,37 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="平台补贴" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="hero">
-			<text class="hero__label">剩余可抵扣补贴</text>
-			<view class="hero__amount">
-				<text class="hero__sign">¥</text>
-				<text class="hero__num">{{ money(subsidy.amount - subsidy.used) }}</text>
-			</view>
-			<text class="hero__status">{{ subsidy.status }}</text>
+	<view class="hero">
+		<text class="hero__label">剩余可抵扣补贴</text>
+		<view class="hero__amount">
+			<text class="hero__sign">¥</text>
+			<text class="hero__num">{{ money(subsidy.amount - subsidy.used) }}</text>
 		</view>
+		<text class="hero__status">{{ subsidy.status }}</text>
+	</view>
 
-		<view class="stats">
-			<view class="stats__item">
-				<text class="stats__label">已发放</text>
-				<text class="stats__value">¥{{ money(subsidy.amount) }}</text>
-			</view>
-			<view class="stats__item">
-				<text class="stats__label">已抵扣</text>
-				<text class="stats__value">¥{{ money(subsidy.used) }}</text>
-			</view>
+	<view class="stats">
+		<view class="stats__item">
+			<text class="stats__label">已发放</text>
+			<text class="stats__value">¥{{ money(subsidy.amount) }}</text>
 		</view>
+		<view class="stats__item">
+			<text class="stats__label">已抵扣</text>
+			<text class="stats__value">¥{{ money(subsidy.used) }}</text>
+		</view>
+	</view>
 
-		<view class="rules">
-			<text class="rules__title">使用规则</text>
-			<text v-for="(rule, i) in subsidy.rules" :key="i" class="rules__text">{{ rule }}</text>
-		</view>
+	<view class="rules">
+		<text class="rules__title">使用规则</text>
+		<text v-for="(rule, i) in subsidy.rules" :key="i" class="rules__text">{{ rule }}</text>
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -149,5 +154,19 @@ export default {
 		line-height: 34rpx;
 		color: #6F6A62;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

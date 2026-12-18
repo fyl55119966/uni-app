@@ -1,5 +1,8 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
 		<view class="top" :style="topStyle">
 			<gold-price v-if="isGold" :state="goldState" variant="top" />
 			<view v-if="stale" class="top__tags">
@@ -78,13 +81,26 @@
 
 		<view class="hold" />
 
+		
+
+		
+
+
+		
+
+		
+
+		
+
+		
+	</view>
+		</scroll-view>
 		<view class="buy">
 			<view class="buy__btn" @click="buy">
 				<text class="buy__main">立即购买</text>
 				<text class="buy__sub">Buy Now</text>
 			</view>
 		</view>
-
 		<view v-if="showClosed" class="closed-mask">
 			<view class="closed">
 				<text class="closed__title">请在以下时间段订购，很抱歉，给您带来的不便敬请谅解</text>
@@ -104,8 +120,6 @@
 				<view class="closed__btn" @click="showClosed = false">我知道了</view>
 			</view>
 		</view>
-
-
 		<view v-if="showRealnameTip" class="rn-mask">
 			<view class="rn">
 				<text class="rn__title">提示</text>
@@ -119,7 +133,6 @@
 				</view>
 			</view>
 		</view>
-
 		<view v-if="showRule" class="rule-mask" @click="closeRule" @touchmove.stop.prevent>
 			<view class="rule-dialog" @click.stop @touchmove.stop.prevent>
 				<text class="rule-dialog__title">金币订购规则</text>
@@ -128,7 +141,6 @@
 				<view class="rule-dialog__btn" @click="closeRule">确定</view>
 			</view>
 		</view>
-
 		<buy-sheet
 			:visible="buyVisible"
 			:coin="coin"
@@ -139,10 +151,9 @@
 			@gram-change="selectGram"
 			@confirm="onBuyConfirm"
 		/>
-
 		<page-footer active="coins" />
 	</view>
-</template>
+	</template>
 
 <script>
 import pageFooter from '@/components/page-footer/index.vue'
@@ -1157,5 +1168,19 @@ $spec-serif: "Songti SC", "STSong", Georgia, serif;
 		background: #F1AA30;
 		border-radius: 52rpx;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

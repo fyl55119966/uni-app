@@ -1,35 +1,40 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="注销账号" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="warn">
-			<text class="warn__title">注销前请确认</text>
-			<text class="warn__p">账号不能存在未支付订单、处理中提现、可用余额、金币克重或未完成发票申请。注销申请提交后需要等待系统检查。</text>
-			<text class="warn__p">短信验证码安全校验接入前，当前不会提交注销请求。</text>
+	<view class="warn">
+		<text class="warn__title">注销前请确认</text>
+		<text class="warn__p">账号不能存在未支付订单、处理中提现、可用余额、金币克重或未完成发票申请。注销申请提交后需要等待系统检查。</text>
+		<text class="warn__p">短信验证码安全校验接入前，当前不会提交注销请求。</text>
+	</view>
+
+	<view class="card">
+		<view class="field">
+			<text class="field__label">短信验证码</text>
+			<input v-model="code" class="field__input" type="number" maxlength="6" placeholder="请输入验证码"
+				placeholder-class="field__ph" />
+			<text class="field__code" :class="{ 'is-off': left > 0 }" @click="sendCode">{{ left > 0 ? left + 's' : '获取验证码' }}</text>
 		</view>
-
-		<view class="card">
-			<view class="field">
-				<text class="field__label">短信验证码</text>
-				<input v-model="code" class="field__input" type="number" maxlength="6" placeholder="请输入验证码"
-					placeholder-class="field__ph" />
-				<text class="field__code" :class="{ 'is-off': left > 0 }" @click="sendCode">{{ left > 0 ? left + 's' : '获取验证码' }}</text>
-			</view>
-			<view class="field">
-				<text class="field__label">注销原因</text>
-				<input v-model="reason" class="field__input" maxlength="120" placeholder="选填" placeholder-class="field__ph" />
-			</view>
+		<view class="field">
+			<text class="field__label">注销原因</text>
+			<input v-model="reason" class="field__input" maxlength="120" placeholder="选填" placeholder-class="field__ph" />
 		</view>
+	</view>
 
-		<view class="agree" @click="agreed = !agreed">
-			<view class="agree__box" :class="{ 'is-on': agreed }">
-				<text v-if="agreed" class="agree__tick">✓</text>
-			</view>
-			<text class="agree__text">我已阅读并理解账号注销须知</text>
+	<view class="agree" @click="agreed = !agreed">
+		<view class="agree__box" :class="{ 'is-on': agreed }">
+			<text v-if="agreed" class="agree__tick">✓</text>
 		</view>
+		<text class="agree__text">我已阅读并理解账号注销须知</text>
+	</view>
 
-		<view class="btn" :class="{ 'is-on': agreed }" @click="submit">申请注销账号</view>
+	<view class="btn" :class="{ 'is-on': agreed }" @click="submit">申请注销账号</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -213,5 +218,19 @@ export default {
 		color: #352811;
 		background: $gold-gradient;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

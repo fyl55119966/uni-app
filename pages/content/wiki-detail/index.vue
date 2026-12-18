@@ -1,22 +1,27 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="黄金百科" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view v-if="article" class="card">
-			<view class="card__head">
-				<text class="badge">问</text>
-				<text class="card__title">{{ article.title }}</text>
-			</view>
-			<view class="card__meta">
-				<text>来源：{{ article.author }}</text>
-				<text class="card__time">发布时间：{{ (article.publishedAt || '').slice(0, 10) }}</text>
-			</view>
-			<view class="card__hr" />
-			<rich-text v-if="article.content" class="card__body" :nodes="article.content" />
+	<view v-if="article" class="card">
+		<view class="card__head">
+			<text class="badge">问</text>
+			<text class="card__title">{{ article.title }}</text>
 		</view>
+		<view class="card__meta">
+			<text>来源：{{ article.author }}</text>
+			<text class="card__time">发布时间：{{ (article.publishedAt || '').slice(0, 10) }}</text>
+		</view>
+		<view class="card__hr" />
+		<rich-text v-if="article.content" class="card__body" :nodes="article.content" />
+	</view>
 
-		<text v-else-if="!loading" class="empty">内容加载失败，请稍后重试</text>
+	<text v-else-if="!loading" class="empty">内容加载失败，请稍后重试</text>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -167,4 +172,17 @@ export default {
 	color: #AA7920;
 }
 
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
+}
 </style>

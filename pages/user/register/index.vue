@@ -1,88 +1,93 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar
-			title="注册账号"
-			fixed
-			bg="#FFFAF0"
-			:hairline="true"
-			hairline-color="#F7F4E5"
-			back-icon="/static/icons/ic-back-dark.png"
-		/>
+		title="注册账号"
+		fixed
+		bg="#FFFAF0"
+		:hairline="true"
+		hairline-color="#F7F4E5"
+		back-icon="/static/icons/ic-back-dark.png"
+	/>
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="body">
-			<text class="title">创建招金所有金店账户</text>
-			<text class="desc">输入手机号后先填图形验证码，再获取短信验证码完成注册。</text>
+	<view class="body">
+		<text class="title">创建招金所有金店账户</text>
+		<text class="desc">输入手机号后先填图形验证码，再获取短信验证码完成注册。</text>
 
-			<view class="form">
-				<view class="row">
-					<text class="row__label">手机号</text>
-					<input
-						class="row__input"
-						v-model="phone"
-						type="number"
-						maxlength="11"
-						placeholder="请输入手机号"
-						placeholder-class="row__ph"
-					/>
-				</view>
+		<view class="form">
+			<view class="row">
+				<text class="row__label">手机号</text>
+				<input
+					class="row__input"
+					v-model="phone"
+					type="number"
+					maxlength="11"
+					placeholder="请输入手机号"
+					placeholder-class="row__ph"
+				/>
+			</view>
 
-				<view class="row">
-					<text class="row__label">图形码</text>
-					<input
-						class="row__input"
-						v-model="captcha"
-						maxlength="4"
-						placeholder="请输入图形验证码"
-						placeholder-class="row__ph"
-					/>
-					<view class="row__captcha" @click="refreshCaptcha">
-						<image v-if="captchaUrl" class="row__captcha-img" :src="captchaUrl" mode="aspectFit" />
-						<text v-else class="row__captcha-text">{{ captchaCode }}</text>
-					</view>
-				</view>
-
-				<view class="row">
-					<text class="row__label">验证码</text>
-					<input
-						class="row__input"
-						v-model="code"
-						type="number"
-						maxlength="6"
-						placeholder="请输入验证码"
-						placeholder-class="row__ph"
-					/>
-					<text class="row__link" :class="{ 'is-disabled': counting }" @click="sendCode">
-						{{ counting ? countdown + 's 后重发' : '获取验证码' }}
-					</text>
-				</view>
-
-				<view class="row">
-					<text class="row__label">登录密码</text>
-					<input
-						class="row__input"
-						v-model="password"
-						password
-						maxlength="20"
-						placeholder="请设置8位以上密码"
-						placeholder-class="row__ph"
-					/>
-				</view>
-
-				<view class="row">
-					<text class="row__label">邀请码</text>
-					<text class="row__code">{{ inviteCode || '扫码进入后自动填入' }}</text>
+			<view class="row">
+				<text class="row__label">图形码</text>
+				<input
+					class="row__input"
+					v-model="captcha"
+					maxlength="4"
+					placeholder="请输入图形验证码"
+					placeholder-class="row__ph"
+				/>
+				<view class="row__captcha" @click="refreshCaptcha">
+					<image v-if="captchaUrl" class="row__captcha-img" :src="captchaUrl" mode="aspectFit" />
+					<text v-else class="row__captcha-text">{{ captchaCode }}</text>
 				</view>
 			</view>
 
-			<view class="agree" @click="agreed = !agreed">
-				<view class="agree__box" :class="{ 'is-on': agreed }">
-					<text v-if="agreed" class="agree__tick">✓</text>
-				</view>
-				<text class="agree__text">我已阅读并同意《用户协议》和《隐私政策》</text>
+			<view class="row">
+				<text class="row__label">验证码</text>
+				<input
+					class="row__input"
+					v-model="code"
+					type="number"
+					maxlength="6"
+					placeholder="请输入验证码"
+					placeholder-class="row__ph"
+				/>
+				<text class="row__link" :class="{ 'is-disabled': counting }" @click="sendCode">
+					{{ counting ? countdown + 's 后重发' : '获取验证码' }}
+				</text>
 			</view>
 
-			<view class="submit" hover-class="submit--hover" @click="submit">完成注册</view>
+			<view class="row">
+				<text class="row__label">登录密码</text>
+				<input
+					class="row__input"
+					v-model="password"
+					password
+					maxlength="20"
+					placeholder="请设置8位以上密码"
+					placeholder-class="row__ph"
+				/>
+			</view>
+
+			<view class="row">
+				<text class="row__label">邀请码</text>
+				<text class="row__code">{{ inviteCode || '扫码进入后自动填入' }}</text>
+			</view>
 		</view>
+
+		<view class="agree" @click="agreed = !agreed">
+			<view class="agree__box" :class="{ 'is-on': agreed }">
+				<text v-if="agreed" class="agree__tick">✓</text>
+			</view>
+			<text class="agree__text">我已阅读并同意《用户协议》和《隐私政策》</text>
+		</view>
+
+		<view class="submit" hover-class="submit--hover" @click="submit">完成注册</view>
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -450,5 +455,19 @@ export default {
 	&--hover {
 		opacity: .92;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

@@ -1,7 +1,11 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="绑定银行卡" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
 			hairline-color="#EFE6D3" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="card">
 			<view class="row row--last">
@@ -30,11 +34,14 @@
 			<text class="secure__text">我们将对您的信息进行加密处理，保障您的资金与信息安全</text>
 		</view>
 
+		
+	</view>
+		</scroll-view>
 		<view class="bar">
 			<view class="bar__btn" :class="{ 'is-disabled': !canSubmit }" @click="submit">下一步</view>
 		</view>
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -184,5 +191,19 @@ export default {
 			color: #B7B3AC;
 		}
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

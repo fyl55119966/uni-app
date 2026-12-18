@@ -17,6 +17,22 @@
 		background: $gold-cream-50;
 		font-family: 'PingFang SC', 'Helvetica Neue', Helvetica, sans-serif;
 		color: $gold-ink-800;
+		scrollbar-width: none;
+		-ms-overflow-style: none;
+	}
+
+	/* 隐藏页面和滚动容器右侧滚动条，不影响正常滚动 */
+	::-webkit-scrollbar {
+		display: none;
+		width: 0;
+		height: 0;
+		color: transparent;
+	}
+
+	page::-webkit-scrollbar {
+		display: none;
+		width: 0;
+		height: 0;
 	}
 
 	view,

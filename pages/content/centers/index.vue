@@ -1,34 +1,38 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar
-			title="全国运营中心"
-			bg="#FFFAF0"
-			back-icon="/static/icons/ic-back-dark.png"
-			hairline
-			hairline-color="#EADFCA"
-		/>
-		<view class="list">
-			<view class="card">
-				<view
-					v-for="(item, index) in centers"
-					:key="index"
-					class="row"
-					hover-class="row--hover"
-					:hover-stay-time="80"
-					@tap="onCall(item)"
-				>
-					<view class="row__logo">
-						<image class="row__img" :src="item.image || defaultLogo" mode="aspectFit" />
-					</view>
-					<view class="row__body">
-						<text class="row__name">{{ item.name }}</text>
-						<text class="row__contact">{{ item.manager }}</text>
-						<text class="row__addr">{{ item.address }}</text>
-					</view>
+		title="全国运营中心"
+		bg="#FFFAF0"
+		back-icon="/static/icons/ic-back-dark.png"
+		hairline
+		hairline-color="#EADFCA" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
+	<view class="list">
+		<view class="card">
+			<view
+				v-for="(item, index) in centers"
+				:key="index"
+				class="row"
+				hover-class="row--hover"
+				:hover-stay-time="80"
+				@tap="onCall(item)"
+			>
+				<view class="row__logo">
+					<image class="row__img" :src="item.image || defaultLogo" mode="aspectFit" />
 				</view>
-				<view v-if="!loading && !centers.length" class="empty">暂无运营中心</view>
+				<view class="row__body">
+					<text class="row__name">{{ item.name }}</text>
+					<text class="row__contact">{{ item.manager }}</text>
+					<text class="row__addr">{{ item.address }}</text>
+				</view>
 			</view>
+			<view v-if="!loading && !centers.length" class="empty">暂无运营中心</view>
 		</view>
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -162,5 +166,19 @@ export default {
 	text-align: center;
 	font-size: 26rpx;
 	color: #8A8A8A;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

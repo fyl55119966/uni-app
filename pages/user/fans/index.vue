@@ -1,6 +1,10 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="粉丝" back-icon="/static/icons/ic-back-dark.png" :hairline="true" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="summary">
 			<view class="summary__cell">
@@ -82,12 +86,15 @@
 		</view>
 		<view v-if="loadingMore" class="more">加载中...</view>
 
+		
+	</view>
+		</scroll-view>
 		<view class="tabbar">
 			<image class="tabbar__icon" src="/static/icons/fans-me.png" mode="aspectFit" />
 			<text class="tabbar__text">我的粉丝</text>
 		</view>
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -473,4 +480,18 @@ export default {
 	}
 }
 
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
+}
 </style>

@@ -1,6 +1,10 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="订购详情" bg="#FFFAF0" back-icon="/static/icons/ic-back-dark.png" :back-icon-size="44" :back-to="fromOrders ? '' : '/pages/trade/orders/index?tab=all'" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view v-if="!order && !loaded" class="skeleton">
 			<view class="skeleton__status">
@@ -151,7 +155,15 @@
 				</view>
 			</view>
 
-			<view v-if="showBar" class="bar">
+			
+
+			
+		</block>
+		
+		
+	</view>
+		</scroll-view>
+		<view v-if="showBar" class="bar">
 				<view
 					v-if="canRefund || refundCooling || refundProcessing"
 					class="bar__btn bar__btn--ghost"
@@ -163,8 +175,7 @@
 				<view v-if="needAddress" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1 }" @click="pickAddress">选择收货地址</view>
 				<view v-if="payText" class="bar__btn bar__btn--primary" :class="{ 'bar__btn--single': actionCount === 1 }" @click="action">{{ payText }}</view>
 			</view>
-
-			<refund-sheet
+		<refund-sheet
 				:show="showRefund"
 				:order-no="orderNo"
 				:gold-state="goldState"
@@ -175,7 +186,6 @@
 				@close="showRefund = false"
 				@success="onRefunded"
 			/>
-		</block>
 		<view v-if="showBalanceSheet" class="bs-mask" @click="showBalanceSheet = false" @touchmove.stop.prevent>
 			<view class="bs" @click.stop @touchmove.stop.prevent>
 				<view class="bs__handle" />
@@ -202,7 +212,7 @@
 		</view>
 		<app-toast />
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -1175,4 +1185,18 @@ export default {
 	}
 }
 
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
+}
 </style>

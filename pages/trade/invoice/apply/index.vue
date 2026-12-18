@@ -1,7 +1,11 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="申请开票" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
 			hairline-color="#EFE6D3" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="card">
 			<view class="row" @click="pick">
@@ -31,11 +35,14 @@
 			<view class="line"><text class="line__label">开票金额</text><text class="line__value is-on">¥{{ money(selected.total) }}</text></view>
 		</view>
 
+		
+	</view>
+		</scroll-view>
 		<view class="bar">
 			<view class="bar__btn" :class="{ 'is-disabled': !selected }" @click="submit">提交开票申请</view>
 		</view>
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -238,5 +245,19 @@ export default {
 			color: #B7B3AC;
 		}
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

@@ -1,36 +1,41 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="优惠券" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="chips">
-			<view v-for="tab in tabs" :key="tab.key" class="chips__item" :class="{ 'is-active': active === tab.key }"
-				@click="active = tab.key">{{ tab.label }}</view>
+	<view class="chips">
+		<view v-for="tab in tabs" :key="tab.key" class="chips__item" :class="{ 'is-active': active === tab.key }"
+			@click="active = tab.key">{{ tab.label }}</view>
+	</view>
+
+	<view v-for="item in list" :key="item.id" class="coupon" :class="{ 'is-off': active !== 'unused' }">
+		<view class="coupon__left">
+			<view class="coupon__amount">
+				<text class="coupon__sign">¥</text>
+				<text class="coupon__num">{{ item.amount }}</text>
+			</view>
+			<text class="coupon__threshold">满 {{ item.threshold }} 元可用</text>
 		</view>
-
-		<view v-for="item in list" :key="item.id" class="coupon" :class="{ 'is-off': active !== 'unused' }">
-			<view class="coupon__left">
-				<view class="coupon__amount">
-					<text class="coupon__sign">¥</text>
-					<text class="coupon__num">{{ item.amount }}</text>
-				</view>
-				<text class="coupon__threshold">满 {{ item.threshold }} 元可用</text>
-			</view>
-			<view class="coupon__divider">
-				<view class="coupon__notch is-top" />
-				<view class="coupon__line" />
-				<view class="coupon__notch is-bottom" />
-			</view>
-			<view class="coupon__right">
-				<text class="coupon__title">{{ item.title }}</text>
-				<text class="coupon__scope">{{ item.scope }}</text>
-				<text class="coupon__valid">有效期至 {{ item.validUntil }}</text>
-			</view>
-			<text v-if="active === 'used'" class="coupon__stamp">已使用</text>
-			<text v-if="active === 'expired'" class="coupon__stamp">已过期</text>
+		<view class="coupon__divider">
+			<view class="coupon__notch is-top" />
+			<view class="coupon__line" />
+			<view class="coupon__notch is-bottom" />
 		</view>
+		<view class="coupon__right">
+			<text class="coupon__title">{{ item.title }}</text>
+			<text class="coupon__scope">{{ item.scope }}</text>
+			<text class="coupon__valid">有效期至 {{ item.validUntil }}</text>
+		</view>
+		<text v-if="active === 'used'" class="coupon__stamp">已使用</text>
+		<text v-if="active === 'expired'" class="coupon__stamp">已过期</text>
+	</view>
 
-		<text v-if="!list.length" class="empty">{{ emptyText }}</text>
+	<text v-if="!list.length" class="empty">{{ emptyText }}</text>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -222,5 +227,19 @@ export default {
 		font-size: 22rpx;
 		color: $gold-ink-300;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

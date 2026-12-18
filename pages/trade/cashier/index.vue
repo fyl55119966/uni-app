@@ -1,6 +1,10 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="收银台" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="pay-price">
 			<text class="pay-price__label">{{ stage === 'balance' ? '补尾款' : '支付定金' }}</text>
@@ -29,13 +33,17 @@
 			</view>
 		</view>
 
+		
+
+		
+	</view>
+		</scroll-view>
 		<view class="btn">
 			<view class="button" :class="{ 'is-disabled': loading }" @click="pay">
 				{{ loading ? '处理中…' : '确认支付' }}
 			</view>
 			<view class="wait-pay" @click="cancel">暂不支付</view>
 		</view>
-
 		<view v-if="showPwd" class="pwdpage">
 			<view class="pwdpage__head">
 				<text class="pwdpage__close" @click="showPwd = false">×</text>
@@ -63,7 +71,7 @@
 			</view>
 		</view>
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -647,5 +655,19 @@ export default {
 		font-size: 44rpx;
 		color: #8C8C8C;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

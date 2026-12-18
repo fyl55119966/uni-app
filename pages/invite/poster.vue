@@ -1,21 +1,26 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar
-			title="邀请海报"
-			fixed
-			bg="#FAF6EB"
-			:hairline="true"
-			hairline-color="#E7DFCB"
-			back-icon="/static/icons/ic-back-dark.png"
-		/>
+		title="邀请海报"
+		fixed
+		bg="#FAF6EB"
+		:hairline="true"
+		hairline-color="#E7DFCB"
+		back-icon="/static/icons/ic-back-dark.png"
+	/>
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="body">
-			<view class="poster">
-				<image class="poster__img" :src="src" mode="aspectFill" />
-			</view>
-
-			<view class="save" hover-class="save--hover" @click="savePoster">保存到相册</view>
+	<view class="body">
+		<view class="poster">
+			<image class="poster__img" :src="src" mode="aspectFill" />
 		</view>
+
+		<view class="save" hover-class="save--hover" @click="savePoster">保存到相册</view>
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -145,5 +150,19 @@ export default {
 	&--hover {
 		opacity: .9;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

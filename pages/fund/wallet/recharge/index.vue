@@ -1,6 +1,10 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="充值" bg="#FDF9F1" back-icon="/static/icons/ic-back-dark.png" custom-back @back="goBack" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="card card--record" @click="records">
 			<view class="record">
@@ -36,14 +40,18 @@
 			<text class="tips__text">资金安全有保障，充值过程中如有问题，可联系客服协助处理。</text>
 		</view>
 
+		
+
+		
+	</view>
+		</scroll-view>
 		<view class="bar">
 			<view class="bar__btn" :class="{ 'is-disabled': !canSubmit }" @click="submit">确认充值</view>
 		</view>
-
 		<view v-if="showGuide" class="mask" @click="showGuide = false">
 			<view class="sheet" @click.stop>
 				<text class="sheet__title">使用说明</text>
-				<scroll-view class="sheet__body" scroll-y>
+				<scroll-view class="sheet__body" scroll-y :show-scrollbar="false">
 					<text class="sheet__h">一、余额提交说明</text>
 					<text class="sheet__p">1、请确认数额及账户信息，确保正确无误！</text>
 					<text class="sheet__p">2、提交完成后，操作是无法撤销的，因此请在确认无误后再执行，以免发生不必要的损失</text>
@@ -65,7 +73,7 @@
 			</view>
 		</view>
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -395,6 +403,12 @@ export default {
 	&__body {
 		max-height: 60vh;
 		margin-top: 24rpx;
+
+		&::-webkit-scrollbar {
+			display: none;
+			width: 0;
+			height: 0;
+		}
 	}
 
 	&__h {
@@ -482,5 +496,19 @@ export default {
 			color: #B9B4AC;
 		}
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

@@ -1,53 +1,58 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="余额" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="wallet">
-			<text class="wallet__label">账户余额（元）</text>
-			<text class="wallet__num">{{ money(wallet.balance) }}</text>
-			<view class="wallet__meta">
-				<text class="wallet__meta-item">总金额：{{ moneyText(wallet.total) }}</text>
-				<text class="wallet__meta-item wallet__meta-item--right">已提现：{{ moneyText(wallet.withdrawn) }}</text>
+	<view class="wallet">
+		<text class="wallet__label">账户余额（元）</text>
+		<text class="wallet__num">{{ money(wallet.balance) }}</text>
+		<view class="wallet__meta">
+			<text class="wallet__meta-item">总金额：{{ moneyText(wallet.total) }}</text>
+			<text class="wallet__meta-item wallet__meta-item--right">已提现：{{ moneyText(wallet.withdrawn) }}</text>
+		</view>
+		<view class="wallet__actions">
+			<view class="wallet__btn" @click="recharge">
+				<image class="wallet__btn-ico" src="/static/icons/wal-recharge.png" mode="aspectFit" />
+				<text class="wallet__btn-text">充值</text>
 			</view>
-			<view class="wallet__actions">
-				<view class="wallet__btn" @click="recharge">
-					<image class="wallet__btn-ico" src="/static/icons/wal-recharge.png" mode="aspectFit" />
-					<text class="wallet__btn-text">充值</text>
-				</view>
-				<view class="wallet__btn" @click="withdraw">
-					<image class="wallet__btn-ico" src="/static/icons/wal-withdraw.png" mode="aspectFit" />
-					<text class="wallet__btn-text">提现</text>
-				</view>
+			<view class="wallet__btn" @click="withdraw">
+				<image class="wallet__btn-ico" src="/static/icons/wal-withdraw.png" mode="aspectFit" />
+				<text class="wallet__btn-text">提现</text>
 			</view>
 		</view>
+	</view>
 
-		<view class="section">
-			<text class="section__title">交易明细</text>
+	<view class="section">
+		<text class="section__title">交易明细</text>
 
-			<view class="sum">
-				<text class="sum__item">收入 ¥{{ money(income) }}</text>
-				<text class="sum__item">支出 ¥{{ money(expense) }}</text>
-			</view>
-
-			<text v-if="loading && !billList.length" class="empty">加载中...</text>
-			<text v-else-if="errorText" class="empty">{{ errorText }}</text>
-			<text v-else-if="!billList.length" class="empty">暂无交易明细</text>
-			<block v-else>
-				<view v-for="item in billList" :key="item.id" class="tx">
-					<view class="tx__body">
-						<text class="tx__title">{{ item.title }}</text>
-						<text class="tx__time">{{ txTime(item) }}</text>
-					</view>
-					<text class="tx__amount" :class="isOut(item) ? 'is-out' : ''">
-						{{ isOut(item) ? '-' : '+' }}¥{{ money(item.amount) }}
-					</text>
-				</view>
-			</block>
-
-			<text v-if="loading && billList.length" class="empty">加载中...</text>
-			<text v-else-if="!loading && !errorText && billList.length && !hasMore" class="more">没有更多了</text>
+		<view class="sum">
+			<text class="sum__item">收入 ¥{{ money(income) }}</text>
+			<text class="sum__item">支出 ¥{{ money(expense) }}</text>
 		</view>
+
+		<text v-if="loading && !billList.length" class="empty">加载中...</text>
+		<text v-else-if="errorText" class="empty">{{ errorText }}</text>
+		<text v-else-if="!billList.length" class="empty">暂无交易明细</text>
+		<block v-else>
+			<view v-for="item in billList" :key="item.id" class="tx">
+				<view class="tx__body">
+					<text class="tx__title">{{ item.title }}</text>
+					<text class="tx__time">{{ txTime(item) }}</text>
+				</view>
+				<text class="tx__amount" :class="isOut(item) ? 'is-out' : ''">
+					{{ isOut(item) ? '-' : '+' }}¥{{ money(item.amount) }}
+				</text>
+			</view>
+		</block>
+
+		<text v-if="loading && billList.length" class="empty">加载中...</text>
+		<text v-else-if="!loading && !errorText && billList.length && !hasMore" class="more">没有更多了</text>
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -425,5 +430,19 @@ export default {
 	text-align: center;
 	font-size: 24rpx;
 	color: #A9A49C;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

@@ -10,7 +10,7 @@
 
 			<text class="rsheet__title">确认退订信息</text>
 
-			<scroll-view v-if="preview" scroll-y class="rsheet__body" @touchmove.stop>
+			<scroll-view v-if="preview" scroll-y class="rsheet__body" :show-scrollbar="false" @touchmove.stop>
 				<view class="rprod">
 					<image class="rprod__img" :src="image || '/static/images/gold/coin-1g.png'" mode="aspectFill" />
 					<view class="rprod__main">
@@ -362,6 +362,12 @@ export default {
 	&__body {
 		max-height: 62vh;
 		overflow-y: auto;
+
+		&::-webkit-scrollbar {
+			display: none;
+			width: 0;
+			height: 0;
+		}
 	}
 
 	&__foot {

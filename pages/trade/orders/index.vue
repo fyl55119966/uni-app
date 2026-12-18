@@ -1,16 +1,13 @@
 <template>
-	<view class="page">
-		<view class="head" :style="headStyle">
-			<image class="head__back" src="/static/icons/ic-back-dark.png" mode="aspectFit" @click="back" />
-			<text class="head__title">我的订购</text>
-		</view>
+	
+	<view class="page-root">
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="head-holder" :style="headHolderStyle" />
 
-		<view class="subhead" :style="subheadStyle">
-			<text class="subhead__title">我的订购</text>
-			<gold-price :state="goldState" variant="subhead" />
-		</view>
+		
 		<view class="subhead-holder" />
 
 		<view class="tabs-wrap">
@@ -38,22 +35,9 @@
 			<text class="empty__text">暂无订购订单</text>
 		</view>
 
-		<view v-if="copySheet" class="fmodal" @click="copySheet = ''">
-			<view class="fmodal__box" @click.stop>
-				<text class="fmodal__title">复制订单号</text>
-				<text class="fmodal__desc">小程序未开通剪贴板权限，长按下面的订单号选中后再复制即可。</text>
-				<text class="fmodal__code" selectable>{{ copySheet }}</text>
-				<view class="fmodal__btn" @click="copySheet = ''">我知道了</view>
-			</view>
-		</view>
+		
 
-		<view v-if="showFilter" class="fmodal" @click="showFilter = false">
-			<view class="fmodal__box" @click.stop>
-				<text class="fmodal__title">筛选订单</text>
-				<text class="fmodal__desc">订单列表同时展示黄金订购和首饰商品订单，状态均以后端返回为准。</text>
-				<view class="fmodal__btn" @click="showFilter = false">确定</view>
-			</view>
-		</view>
+		
 
 		<view v-for="order in visible" :key="order.orderNo" class="ocard" @click="openDetail(order)">
 			<view class="ocard__top">
@@ -136,9 +120,35 @@
 
 		<view v-if="loading" class="loading">加载中…</view>
 		<view v-else-if="orderCount > pageSize && !hasMore" class="end">没有更多了</view>
+		
+	</view>
+		</scroll-view>
+		<view class="head" :style="headStyle">
+			<image class="head__back" src="/static/icons/ic-back-dark.png" mode="aspectFit" @click="back" />
+			<text class="head__title">我的订购</text>
+		</view>
+		<view class="subhead" :style="subheadStyle">
+			<text class="subhead__title">我的订购</text>
+			<gold-price :state="goldState" variant="subhead" />
+		</view>
+		<view v-if="copySheet" class="fmodal" @click="copySheet = ''">
+			<view class="fmodal__box" @click.stop>
+				<text class="fmodal__title">复制订单号</text>
+				<text class="fmodal__desc">小程序未开通剪贴板权限，长按下面的订单号选中后再复制即可。</text>
+				<text class="fmodal__code" selectable>{{ copySheet }}</text>
+				<view class="fmodal__btn" @click="copySheet = ''">我知道了</view>
+			</view>
+		</view>
+		<view v-if="showFilter" class="fmodal" @click="showFilter = false">
+			<view class="fmodal__box" @click.stop>
+				<text class="fmodal__title">筛选订单</text>
+				<text class="fmodal__desc">订单列表同时展示黄金订购和首饰商品订单，状态均以后端返回为准。</text>
+				<view class="fmodal__btn" @click="showFilter = false">确定</view>
+			</view>
+		</view>
 		<app-toast />
 	</view>
-</template>
+	</template>
 
 <script>
 import gEmpty from '@/components/g-empty/index.vue'
@@ -1108,5 +1118,19 @@ export default {
 
 .ocard__btn--primary.is-disabled {
 	opacity: 0.6;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

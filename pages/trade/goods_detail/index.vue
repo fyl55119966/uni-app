@@ -1,9 +1,9 @@
 <template>
-	<view class="page">
-		<view class="head">
-			<nav-bar title="商品详情" :bg="navBg" :color="navColor" :back-icon="navBackIcon" :hairline="scrolled"
-				hairline-color="#EFE6D3" :title-size="36" :fixed="true" :overlay="true" />
-		</view>
+	
+	<view class="page-root">
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view v-if="loading && !detail" class="state">
 			<text class="state__text">加载中…</text>
@@ -104,11 +104,19 @@
 
 		<view class="hold" />
 
+		
+
+		
+	</view>
+		</scroll-view>
+		<view class="head">
+			<nav-bar title="商品详情" :bg="navBg" :color="navColor" :back-icon="navBackIcon" :hairline="scrolled"
+				hairline-color="#EFE6D3" :title-size="36" :fixed="true" :overlay="true" />
+		</view>
 		<view v-if="detail" class="bar">
 			<view class="bar__rules" @click="showRules = true">订购规则</view>
 			<view class="bar__buy" @click="buy">立即订购</view>
 		</view>
-
 		<view v-if="showRules" class="buy-tip">
 			<view class="buy-tip__mask" @click="showRules = false" />
 			<view class="buy-tip__dialog">
@@ -118,7 +126,7 @@
 			</view>
 		</view>
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -636,4 +644,18 @@ export default {
 	}
 }
 
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
+}
 </style>

@@ -1,5 +1,8 @@
 <template>
-	<view class="page" v-if="payPriceShow">
+	
+	<view class="page-root">
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page" v-if="payPriceShow">
 		<view class="pay-price">
 			<view class="price">
 				<text class="unit">{{$t(`￥`)}}</text>
@@ -30,6 +33,11 @@
 				<view class="iconfont" :class="active==index?'icon-xuanzhong11 font-num':'icon-weixuan'"></view>
 			</view>
 		</view>
+		
+		
+		<view v-show="false" v-html="formContent"></view>
+	</view>
+		</scroll-view>
 		<view v-if="wxPayVisible" class="wxpay-mask" @click="cancelWxPay">
 			<view class="wxpay" @click.stop>
 				<view class="wxpay__head">
@@ -53,10 +61,8 @@
 			<view class="button acea-row row-center-wrapper" @click='goPay(number, paytype)'>{{$t(`确认支付`)}}</view>
 			<view class="wait-pay" @click="waitPay">{{$t(`暂不支付`)}}</view>
 		</view>
-		<view v-show="false" v-html="formContent"></view>
 	</view>
-	</view>
-</template>
+	</template>
 
 <script>
 	import countDown from '@/components/countDown';
@@ -996,4 +1002,18 @@
 			}
 		}
 	}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
+}
 </style>

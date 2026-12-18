@@ -1,7 +1,11 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="邀请有礼" bg="#FFFAF0" :hairline="true" hairline-color="#EDE2CD"
 			back-icon="/static/icons/ic-back-dark.png" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="body">
 			<!-- 头图卡 -->
@@ -164,6 +168,10 @@
 		</view>
 
 		<!-- 底栏 -->
+		
+		
+	</view>
+		</scroll-view>
 		<view class="bar">
 			<view class="bar__btn bar__btn--ghost" hover-class="bar__btn--hover" @click="savePoster">保存邀请海报</view>
 			<!-- #ifdef MP-WEIXIN -->
@@ -175,7 +183,7 @@
 		</view>
 		<app-toast />
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -1216,5 +1224,19 @@ $serif: Georgia, "Times New Roman", "Songti SC", "STSong", serif;
 			opacity: .86;
 		}
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

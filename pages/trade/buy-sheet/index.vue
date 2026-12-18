@@ -473,6 +473,12 @@
 			padding: 0 30rpx;
 			overflow-y: auto;
 			-webkit-overflow-scrolling: touch;
+
+			&::-webkit-scrollbar {
+				display: none;
+				width: 0;
+				height: 0;
+			}
 		}
 
 		&__title {

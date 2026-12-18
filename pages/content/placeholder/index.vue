@@ -1,9 +1,14 @@
 <template>
-	<view class="page">
-		<nav-bar :title="title" />
-		<view class="body">
-			<g-empty :text="title" :desc="desc" action-text="回首页" @action="home" />
-		</view>
+	<view class="page-root">
+		<nav-bar :title="title" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
+	<view class="body">
+		<g-empty :text="title" :desc="desc" action-text="回首页" @action="home" />
+	</view>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -39,5 +44,19 @@ export default {
 
 .body {
 	padding: 120rpx 60rpx 0;
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

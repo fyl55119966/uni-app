@@ -1,5 +1,8 @@
 <template>
-	<view class="page">
+	<view style="height: 100vh; overflow: hidden">
+		<scroll-view scroll-y enhanced :show-scrollbar="false" style="height: 100vh" refresher-enabled
+			:refresher-triggered="refreshing" @refresherrefresh="handleRefresh">
+			<view class="page">
 		<view class="hero">
 			<image class="hero__bg" :src="home.banner" mode="aspectFill" />
 			<view class="hero__shade" />
@@ -75,6 +78,9 @@
 
 		<view class="hold" />
 
+			</view>
+		</scroll-view>
+
 		<view v-if="showRealname" class="realname">
 			<text class="realname__text">实名认证后才可进行交易</text>
 			<view class="realname__btn" @click="openRealname">去实名</view>
@@ -114,7 +120,8 @@ export default {
 	data() {
 		return {
 			home: EMPTY,
-			showRealname: false
+			showRealname: false,
+			refreshing: false
 		}
 	},
 	onLoad(options) {
@@ -132,13 +139,18 @@ export default {
 		this.load()
 	},
 	async onPullDownRefresh() {
-		try {
-			await this.load()
-		} finally {
-			uni.stopPullDownRefresh()
-		}
+		this.handleRefresh()
 	},
 	methods: {
+		async handleRefresh() {
+			this.refreshing = true
+			try {
+				await this.load()
+			} finally {
+				this.refreshing = false
+				uni.stopPullDownRefresh()
+			}
+		},
 		async load() {
 			// 有缓存先用缓存渲染，再静默拉最新数据，避免每次进首页都先空白
 			const cached = readHomeCache()

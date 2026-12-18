@@ -1,10 +1,9 @@
 <template>
-	<view class="page" :style="pageStyle">
-		<view class="top" :style="topStyle">
-			<view class="top__bar">
-				<text class="top__title">我的</text>
-			</view>
-		</view>
+	
+	<view class="page-root">
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page" :style="pageStyle">
+		
 		<view class="top__sub">
 			<view class="top__left">
 				<image class="top__ico" src="/static/icons/mine-gear.png" mode="aspectFit" @click="goSettings" />
@@ -122,11 +121,23 @@
 		</view>
 		</template>
 
+		
+
+		
+		
+
+		
+	</view>
+		</scroll-view>
+		<view class="top" :style="topStyle">
+			<view class="top__bar">
+				<text class="top__title">我的</text>
+			</view>
+		</view>
 		<view class="fab" @click="openKf">
 			<image class="fab__img" src="/static/icons/fab-headset.png" mode="aspectFit" />
 			<text class="fab__text">客服</text>
 		</view>
-
 		<view v-if="kfVisible" class="kf-mask" @click="closeKf"></view>
 		<view v-if="kfVisible" class="kf-sheet">
 			<text class="kf-sheet__title">联系客服</text>
@@ -143,10 +154,9 @@
 			<view class="kf-sheet__online" @click="onlineKf">在线客服</view>
 			<text class="kf-sheet__cancel" @click="closeKf">取消</text>
 		</view>
-
 		<page-footer active="mine" />
 	</view>
-</template>
+	</template>
 
 <script>
 import pageFooter from '@/components/page-footer/index.vue'
@@ -849,5 +859,19 @@ export default {
 		line-height: 1.2;
 		color: #FBFBFB;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

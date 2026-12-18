@@ -339,6 +339,12 @@ export default {
 		max-height: 72vh;
 		margin-top: 26rpx;
 		overflow-y: auto;
+
+		&::-webkit-scrollbar {
+			display: none;
+			width: 0;
+			height: 0;
+		}
 	}
 
 	&__foot {

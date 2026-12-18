@@ -1,20 +1,25 @@
 <template>
-	<view class="page">
-		<nav-bar title="我的收藏" />
+	<view class="page-root">
+		<nav-bar title="我的收藏" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="summary">共 {{ list.length }} 件收藏</view>
+	<view class="summary">共 {{ list.length }} 件收藏</view>
 
-		<view v-for="item in list" :key="item.id" class="row">
-			<image class="row__img" :src="item.images ? item.images[0] : item.image" mode="aspectFill" @click="open(item)" />
-			<view class="row__body" @click="open(item)">
-				<text class="row__title">{{ item.title }}</text>
-				<text class="row__meta">{{ item.type === 'bar' ? '投资金条' : item.category || '黄金饰品' }}{{ item.gram ? ' · ' + item.gram + 'g' : '' }}</text>
-				<text class="row__price">¥{{ money(item.price) }}</text>
-			</view>
-			<text class="row__remove" @click="remove(item)">取消收藏</text>
+	<view v-for="item in list" :key="item.id" class="row">
+		<image class="row__img" :src="item.images ? item.images[0] : item.image" mode="aspectFill" @click="open(item)" />
+		<view class="row__body" @click="open(item)">
+			<text class="row__title">{{ item.title }}</text>
+			<text class="row__meta">{{ item.type === 'bar' ? '投资金条' : item.category || '黄金饰品' }}{{ item.gram ? ' · ' + item.gram + 'g' : '' }}</text>
+			<text class="row__price">¥{{ money(item.price) }}</text>
 		</view>
+		<text class="row__remove" @click="remove(item)">取消收藏</text>
+	</view>
 
-		<g-empty v-if="!list.length" text="还没有收藏" desc="在商品详情点「收藏」，方便下次找到" action-text="去逛逛" @action="go" />
+	<g-empty v-if="!list.length" text="还没有收藏" desc="在商品详情点「收藏」，方便下次找到" action-text="去逛逛" @action="go" />
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -121,5 +126,19 @@ export default {
 		font-size: 22rpx;
 		color: $gold-ink-400;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

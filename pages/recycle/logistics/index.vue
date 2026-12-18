@@ -1,6 +1,10 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
 		<nav-bar title="填写物流" bg="#FFFAF0" back-icon="/static/icons/ic-back-dark.png" />
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
+		
 
 		<view class="card">
 			<text class="card__title">寄送信息</text>
@@ -37,6 +41,10 @@
 			/>
 		</view>
 
+		
+		
+	</view>
+		</scroll-view>
 		<view class="bar">
 			<view class="bar__btn" :class="{ 'is-busy': submitting }" @click="submit">
 				{{ submitting ? '提交中…' : '确认提交' }}
@@ -44,7 +52,7 @@
 		</view>
 		<app-toast />
 	</view>
-</template>
+	</template>
 
 <script>
 import navBar from '@/components/nav-bar/index.vue'
@@ -220,5 +228,19 @@ export default {
 			opacity: 0.7;
 		}
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

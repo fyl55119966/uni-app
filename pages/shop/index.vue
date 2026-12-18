@@ -1,5 +1,8 @@
 <template>
-	<view class="page">
+	
+	<view class="page-root">
+		<scroll-view scroll-y class="page-scroll" :show-scrollbar="false" enhanced>
+			<view class="page">
 		<view class="top" :style="topStyle">
 			<gold-price :state="goldState" variant="top-shop" />
 			<text class="top__title">小店</text>
@@ -56,9 +59,12 @@
 			</view>
 		</view>
 
+		
+	</view>
+		</scroll-view>
 		<page-footer active="shop" />
 	</view>
-</template>
+	</template>
 
 <script>
 import pageFooter from '@/components/page-footer/index.vue'
@@ -466,5 +472,19 @@ export default {
 		font-weight: 600;
 		color: #352811;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

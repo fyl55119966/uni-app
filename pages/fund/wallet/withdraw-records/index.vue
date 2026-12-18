@@ -1,31 +1,36 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="提现记录" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view class="tabs">
-			<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
-				@click="active = tab.key">{{ tab.label }}</view>
+	<view class="tabs">
+		<view v-for="tab in tabs" :key="tab.key" class="tabs__item" :class="{ 'is-active': active === tab.key }"
+			@click="active = tab.key">{{ tab.label }}</view>
+	</view>
+
+	<view class="sync-wrap">
+		<view class="sync" @click="sync">
+			<text class="sync__text">同步提现状态</text>
 		</view>
+	</view>
 
-		<view class="sync-wrap">
-			<view class="sync" @click="sync">
-				<text class="sync__text">同步提现状态</text>
-			</view>
+	<view v-for="item in filtered" :key="item.id" class="card">
+		<view class="card__top">
+			<text class="card__amount">¥{{ money(item.amount) }}</text>
+			<text class="card__status" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
 		</view>
+		<view class="line"><text class="line__label">提现银行卡</text><text class="line__value">尾号 {{ item.cardTail }}</text></view>
+		<view class="line"><text class="line__label">服务费</text><text class="line__value">¥{{ money(item.fee) }}</text></view>
+		<view class="line"><text class="line__label">到账金额</text><text class="line__value">¥{{ money(item.arrival) }}</text></view>
+		<view class="line line--last"><text class="line__label">申请时间</text><text class="line__value">{{ formatTime(item.createdAt) }}</text></view>
+	</view>
 
-		<view v-for="item in filtered" :key="item.id" class="card">
-			<view class="card__top">
-				<text class="card__amount">¥{{ money(item.amount) }}</text>
-				<text class="card__status" :class="'is-' + item.status">{{ statusText(item.status) }}</text>
-			</view>
-			<view class="line"><text class="line__label">提现银行卡</text><text class="line__value">尾号 {{ item.cardTail }}</text></view>
-			<view class="line"><text class="line__label">服务费</text><text class="line__value">¥{{ money(item.fee) }}</text></view>
-			<view class="line"><text class="line__label">到账金额</text><text class="line__value">¥{{ money(item.arrival) }}</text></view>
-			<view class="line line--last"><text class="line__label">申请时间</text><text class="line__value">{{ formatTime(item.createdAt) }}</text></view>
-		</view>
-
-		<text v-if="!filtered.length" class="empty">暂无提现记录</text>
+	<text v-if="!filtered.length" class="empty">暂无提现记录</text>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -195,5 +200,19 @@ export default {
 		font-size: 24rpx;
 		color: #4D4841;
 	}
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>

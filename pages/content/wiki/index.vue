@@ -1,45 +1,50 @@
 <template>
-	<view class="page">
+	<view class="page-root">
 		<nav-bar title="百科知识" bg="#FFFAF0" color="#1F1F1F" back-icon="/static/icons/ic-back-dark.png" hairline
-			hairline-color="#EFE6D3" />
+		hairline-color="#EFE6D3" :fixed="false" />
+		<scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
+			<view class="page">
+	
 
-		<view v-if="loading" class="card card--skeleton">
-			<view v-for="n in 3" :key="'sk' + n" class="item item--sk" :class="{ 'is-last': n === 3 }">
-				<view class="item__row">
-					<view class="sk sk--badge" />
-					<view class="sk sk--title" />
-				</view>
-				<view class="item__row">
-					<view class="sk sk--badge" />
-					<view class="sk sk--text" />
-				</view>
-				<view class="item__meta">
-					<view class="sk sk--meta" />
-					<view class="sk sk--meta sk--meta-r" />
-				</view>
+	<view v-if="loading" class="card card--skeleton">
+		<view v-for="n in 3" :key="'sk' + n" class="item item--sk" :class="{ 'is-last': n === 3 }">
+			<view class="item__row">
+				<view class="sk sk--badge" />
+				<view class="sk sk--title" />
+			</view>
+			<view class="item__row">
+				<view class="sk sk--badge" />
+				<view class="sk sk--text" />
+			</view>
+			<view class="item__meta">
+				<view class="sk sk--meta" />
+				<view class="sk sk--meta sk--meta-r" />
 			</view>
 		</view>
+	</view>
 
-		<view v-else-if="articles.length" class="card">
-			<view v-for="(item, index) in articles" :key="item.id" class="item" :class="{ 'is-last': index === articles.length - 1 }"
-				@click="open(item)">
-				<view class="item__row">
-					<text class="badge">问</text>
-					<text class="item__title">{{ item.title }}</text>
-				</view>
-				<view v-if="item.excerpt" class="item__row">
-					<text class="badge badge--a">答</text>
-					<text class="item__excerpt">{{ item.excerpt }}</text>
-				</view>
-				<view class="item__meta">
-					<text class="item__source">{{ item.source }}</text>
-					<text class="item__right">{{ item.date }}</text>
-					<text class="item__views">{{ item.views }}人浏览</text>
-				</view>
+	<view v-else-if="articles.length" class="card">
+		<view v-for="(item, index) in articles" :key="item.id" class="item" :class="{ 'is-last': index === articles.length - 1 }"
+			@click="open(item)">
+			<view class="item__row">
+				<text class="badge">问</text>
+				<text class="item__title">{{ item.title }}</text>
+			</view>
+			<view v-if="item.excerpt" class="item__row">
+				<text class="badge badge--a">答</text>
+				<text class="item__excerpt">{{ item.excerpt }}</text>
+			</view>
+			<view class="item__meta">
+				<text class="item__source">{{ item.source }}</text>
+				<text class="item__right">{{ item.date }}</text>
+				<text class="item__views">{{ item.views }}人浏览</text>
 			</view>
 		</view>
+	</view>
 
-		<text v-else class="empty">暂无百科内容</text>
+	<text v-else class="empty">暂无百科内容</text>
+</view>
+		</scroll-view>
 	</view>
 </template>
 
@@ -234,5 +239,19 @@ export default {
 	0% { opacity: 1; }
 	50% { opacity: 0.55; }
 	100% { opacity: 1; }
+}
+
+
+.page-root {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	overflow: hidden;
+}
+
+.page-scroll {
+	flex: 1;
+	width: 100%;
+	height: 0;
 }
 </style>
